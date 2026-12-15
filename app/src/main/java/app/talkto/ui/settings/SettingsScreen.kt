@@ -60,7 +60,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(val settings: SettingsRepository, val cleanup: app.talkto.cleanup.CleanupService, val store: app.talkto.speech.ModelStore) : ViewModel()
+class SettingsViewModel @Inject constructor(val settings: SettingsRepository, val cleanup: app.talkto.cleanup.CleanupService, val store: app.talkto.speech.ModelStore, val notes: app.talkto.data.NoteRepository, val dictations: app.talkto.data.DictationRepository) : ViewModel()
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -90,6 +90,8 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
             }
 
             } }
+            Group(stringResource(R.string.settings_animation)) { AnimationControls(vm.settings) }
+            Group(stringResource(R.string.settings_mic)) { MicControls(vm.settings) }
             Group(stringResource(R.string.settings_language)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("en" to R.string.language_english, "auto" to R.string.language_auto).forEachIndexed { i, (v, label) ->
@@ -99,6 +101,7 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
 
             } }
             Group(stringResource(R.string.settings_cleanup)) { CleanupGroup(vm.settings, vm.cleanup, vm.store, onModels) }
+            Group(stringResource(R.string.settings_export)) { ExportGroup(vm.settings, vm.notes, vm.dictations) }
             Group(stringResource(R.string.settings_bubble)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.bubble_body), style = MaterialTheme.typography.bodyMedium)
             var bubbleOn by remember { mutableStateOf(vm.settings.bubbleOn && Settings.canDrawOverlays(context)) }
@@ -132,6 +135,9 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
             } }
             Group(stringResource(R.string.settings_keyboard)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.keyboard_body), style = MaterialTheme.typography.bodyMedium)
+            var imeColour by remember { mutableStateOf(vm.settings.imeColour) }
+            SwitchRow(stringResource(R.string.keyboard_colour), imeColour, true) { imeColour = it; vm.settings.imeColour = it }
+            Text(stringResource(R.string.keyboard_colour_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(stringResource(R.string.keyboard_enable)) }
                 OutlinedButton({ context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker() }) { Text(stringResource(R.string.keyboard_choose)) }

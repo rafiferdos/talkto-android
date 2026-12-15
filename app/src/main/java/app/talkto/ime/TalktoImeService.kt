@@ -1,5 +1,11 @@
 package app.talkto.ime
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.CornerDownLeft
+import com.composables.icons.lucide.Delete
+import com.composables.icons.lucide.Keyboard
+import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.Square
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,12 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Backspace
-import androidx.compose.material.icons.automirrored.outlined.KeyboardReturn
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -81,6 +81,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     @Inject lateinit var store: ModelStore
     @Inject lateinit var dictations: DictationRepository
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var cleanup: app.talkto.cleanup.CleanupService
 
     private val registry = LifecycleRegistry(this)
     private val saved = SavedStateRegistryController.create(this)
@@ -148,7 +149,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
         }
         if (engine !is FakeSpeechEngine && !store.isInstalled(store.selected)) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
-        val r = Recorder(onLevel = { level = it })
+        val r = Recorder(onLevel = { level = it }, source = app.talkto.speech.MicSource(app.talkto.speech.MicDevices.find(this, settings.micDeviceId)))
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
         recorder = r; phase = Phase.Listening; message = ""
@@ -156,11 +157,31 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     }
 
     @Volatile private var started = 0
+    /** The last result with each tone's colour behind its words, when the setting is on and the words were not rewritten; fields that keep no styling show plain text. */
+    @Volatile private var typed: CharSequence? = null
+
+    private fun toneSpanned(enrich: String, plain: String): CharSequence? {
+        val runs = app.talkto.model.ToneRuns.of(enrich)
+        if (runs.none { it.tone != null } || runs.joinToString(" ") { it.text }.replace(Regex("""\s+"""), " ") != plain.replace(Regex("""\s+"""), " ")) return null
+        val b = android.text.SpannableStringBuilder()
+        for (r in runs) {
+            if (b.isNotEmpty()) b.append(' ')
+            val from = b.length
+            b.append(r.text)
+            app.talkto.model.ToneStyle.of(r.tone)?.let { look ->
+                fun argb(c: app.talkto.model.Rgb) = android.graphics.Color.rgb((c.r * 255).toInt(), (c.g * 255).toInt(), (c.b * 255).toInt())
+                b.setSpan(android.text.style.BackgroundColorSpan(argb(look.bg)), from, b.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                b.setSpan(android.text.style.ForegroundColorSpan(argb(look.fg)), from, b.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        return b
+    }
 
     private fun stopAndType() {
         val r = recorder ?: return
         val mine = started
         val hidden = inPassword || noHistory
+        val target = currentInputEditorInfo?.packageName   // where the words are going, for the Smart cleanup style
         recorder = null
         phase = Phase.Transcribing
         scope.launch {
@@ -173,14 +194,18 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 val t0 = System.currentTimeMillis()
                 val res = engine.transcribe(f, store.selected, settings.language)
                 val words = dictations.words()
-                val out = WordList.apply(res.text, words).trim()
-                if (out.isEmpty()) { fail(R.string.voice_error_empty); return@launch }
+                val spoken = WordList.apply(res.text, words).trim()
+                if (spoken.isEmpty()) { fail(R.string.voice_error_empty); return@launch }
+                // Optional AI cleanup (never for password fields); any failure types the words as they were said.
+                val cleaned = if (hidden || !cleanup.enabled) null else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(target), voiceNote = false).takeIf { it.error == null }
+                val out = cleaned?.text ?: spoken
                 if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, store.selected, null, System.currentTimeMillis() - t0, "ok", null))
+                typed = if (cleaned == null && settings.imeColour) toneSpanned(WordList.apply(res.enrichText, words), out) else null
                 out
             } catch (e: Exception) { fail(R.string.voice_error_mic); return@launch }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 if (mine != session || inPassword) { phase = Phase.Idle; return@withContext }   // the field changed while transcribing: never type into another app
-                currentInputConnection?.commitText("$text ", 1)
+                currentInputConnection?.commitText(typed?.let { android.text.SpannableStringBuilder(it).append(" ") } ?: "$text ", 1)
                 phase = Phase.Done; message = InsertPreview.of(text)
             }
         }
@@ -216,12 +241,12 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                     style = MaterialTheme.typography.bodyMedium, color = if (phase == Phase.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    IconButton(::switchKeyboard) { Icon(Icons.Outlined.Keyboard, stringResource(R.string.ime_switch)) }
+                    IconButton(::switchKeyboard) { Icon(Lucide.Keyboard, stringResource(R.string.ime_switch)) }
                     if (phase == Phase.Transcribing) CircularProgressIndicator(Modifier.size(72.dp))
                     else FilledIconButton(::toggle, Modifier.size(72.dp), enabled = !inPassword) {
-                        Icon(if (phase == Phase.Listening) Icons.Filled.Stop else Icons.Outlined.Mic, stringResource(if (phase == Phase.Listening) R.string.voice_stop else R.string.ime_mic), Modifier.size(32.dp + 12.dp * levelUi.coerceIn(0f, 1f)))
+                        Icon(if (phase == Phase.Listening) Lucide.Square else Lucide.Mic, stringResource(if (phase == Phase.Listening) R.string.voice_stop else R.string.ime_mic), Modifier.size(32.dp + 12.dp * levelUi.coerceIn(0f, 1f)))
                     }
-                    Row { IconButton(::backspace) { Icon(Icons.AutoMirrored.Outlined.Backspace, stringResource(R.string.ime_backspace)) }; IconButton(::enter) { Icon(Icons.AutoMirrored.Outlined.KeyboardReturn, stringResource(R.string.ime_enter)) } }
+                    Row { IconButton(::backspace) { Icon(Lucide.Delete, stringResource(R.string.ime_backspace)) }; IconButton(::enter) { Icon(Lucide.CornerDownLeft, stringResource(R.string.ime_enter)) } }
                 }
             }
         }

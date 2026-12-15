@@ -17,7 +17,31 @@ interface PcmSource {
     fun stop()
 }
 
-class MicSource : PcmSource {
+/** The input devices worth offering: the phone's own microphones, wired, USB and Bluetooth headsets. */
+object MicDevices {
+    private val kinds = setOf(
+        android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC, android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+        android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
+    )
+
+    fun list(context: android.content.Context): List<android.media.AudioDeviceInfo> =
+        context.getSystemService(android.media.AudioManager::class.java).getDevices(android.media.AudioManager.GET_DEVICES_INPUTS).filter { it.type in kinds }
+
+    fun find(context: android.content.Context, id: Int): android.media.AudioDeviceInfo? = if (id == 0) null else list(context).firstOrNull { it.id == id }
+
+    fun label(d: android.media.AudioDeviceInfo): String {
+        val kind = when (d.type) {
+            android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Phone microphone"
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headset"
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "USB microphone"
+            else -> "Bluetooth headset"
+        }
+        val name = d.productName?.toString().orEmpty()
+        return if (name.isBlank() || d.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC) kind else "$kind ($name)"
+    }
+}
+
+class MicSource(private val preferred: android.media.AudioDeviceInfo? = null) : PcmSource {
     private var record: AudioRecord? = null
 
     @SuppressLint("MissingPermission")   // the caller checks RECORD_AUDIO before starting
@@ -25,6 +49,7 @@ class MicSource : PcmSource {
         val min = AudioRecord.getMinBufferSize(Wav.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, Wav.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 16384) * 2)
         check(r.state == AudioRecord.STATE_INITIALIZED) { "microphone unavailable" }
+        preferred?.let { r.setPreferredDevice(it) }   // a device that went away is ignored by Android
         record = r; r.startRecording()
     }
 

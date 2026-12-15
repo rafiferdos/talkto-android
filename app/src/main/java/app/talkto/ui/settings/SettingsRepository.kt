@@ -95,4 +95,28 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     var onboarded: Boolean
         get() = prefs.getBoolean("onboarded", false)
         set(v) { prefs.edit().putBoolean("onboarded", v).apply() }
+
+    // ---- animation, microphone, keyboard ----
+    private val _orb = MutableStateFlow(app.talkto.design.OrbPrefs(prefs.getFloat("orb_speed", 1f).coerceIn(0.5f, 2f), prefs.getFloat("orb_glow", 1f).coerceIn(0f, 2f)))
+    /** Speed (0.5..2) and glow (0..2) of the orb, as the desktop's animation settings. */
+    val orb: StateFlow<app.talkto.design.OrbPrefs> = _orb
+    fun setOrb(speed: Float, glow: Float) {
+        _orb.value = app.talkto.design.OrbPrefs(speed.coerceIn(0.5f, 2f), glow.coerceIn(0f, 2f))
+        prefs.edit().putFloat("orb_speed", _orb.value.speed).putFloat("orb_glow", _orb.value.glow).apply()
+    }
+
+    /** The microphone to prefer (an Android audio device id); 0 lets Android choose. */
+    var micDeviceId: Int
+        get() = prefs.getInt("mic_device", 0)
+        set(v) { prefs.edit().putInt("mic_device", v).apply() }
+
+    /** The voice keyboard types each tone's words with that tone's colour behind them, where the field keeps styled text. */
+    var imeColour: Boolean
+        get() = prefs.getBoolean("ime_colour", false)
+        set(v) { prefs.edit().putBoolean("ime_colour", v).apply() }
+
+    /** The folder picked for Markdown export (a Storage Access Framework tree URI), or empty. */
+    var exportTree: String
+        get() = prefs.getString("export_tree", "") ?: ""
+        set(v) { prefs.edit().putString("export_tree", v).apply() }
 }

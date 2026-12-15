@@ -54,6 +54,11 @@ internal fun frameTick(freeze: Boolean = false, onFrame: (Double) -> Unit): Muta
  * [level] is the raw microphone level (0..1); [tone] tints it toward what the speech model heard; [pulse] plays a short surge when it changes.
  * Square: give it a size. Android 13+ draws it with a shader; older phones get a simpler glow in the same colours.
  */
+/** How fast the strands move and how much they glow, 0.5 to 2 (Settings > Animation); every orb follows it unless told otherwise. */
+data class OrbPrefs(val speed: Float = 1f, val glow: Float = 1f)
+
+val LocalOrbPrefs = androidx.compose.runtime.staticCompositionLocalOf { OrbPrefs() }
+
 @Composable
 fun StrandsOrb(
     level: Float,
@@ -61,8 +66,8 @@ fun StrandsOrb(
     mode: OrbMode = OrbMode.Listening,
     tone: String? = null,
     palette: OrbPalette = OrbLook.paletteOf("siri"),
-    speed: Float = 1f,
-    glow: Float = 1f,
+    speed: Float = LocalOrbPrefs.current.speed,
+    glow: Float = LocalOrbPrefs.current.glow,
     pulse: Int = 0,
     animate: Boolean = true,
 ) {

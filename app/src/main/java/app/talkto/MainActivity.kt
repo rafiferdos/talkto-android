@@ -30,8 +30,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) request = LaunchRequest.from(this, intent)
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()
+            val orb by settings.orb.collectAsStateWithLifecycle()
             TalktoTheme(theme) {
-                CompositionLocalProvider(LocalFileStore provides files) { AppNav(request) { request = null } }
+                CompositionLocalProvider(LocalFileStore provides files, app.talkto.design.LocalOrbPrefs provides orb) { AppNav(request) { request = null } }
             }
         }
     }

@@ -27,12 +27,12 @@ import app.talkto.model.ToneStyle
 @Composable
 fun ToneSpine(mood: List<MoodSegment>, plain: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val gap = 2.dp.toPx()
+        val gap = 3.dp.toPx()
         val total = mood.sumOf { it.words }.coerceAtLeast(1)
         val usable = size.height - gap * (mood.size - 1).coerceAtLeast(0)
         var y = 0f
         for (seg in mood) {
-            val h = (usable * seg.words / total).coerceAtLeast(3.dp.toPx())
+            val h = (usable * seg.words / total).coerceAtLeast(9.dp.toPx())
             val c = ToneStyle.of(seg.tone)?.bg?.let { Color(it.r, it.g, it.b) } ?: plain
             drawRoundRect(c, Offset(0f, y), Size(size.width, h), CornerRadius(size.width / 2))
             y += h + gap

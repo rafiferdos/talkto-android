@@ -86,9 +86,9 @@ fun NoteCard(
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected }
                 .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp).height(IntrinsicSize.Min),
         ) {
-            Box(Modifier.width(4.dp).fillMaxHeight()) {
-                if (selected) Box(Modifier.fillMaxHeight().width(4.dp).background(scheme.primary, RoundedCornerShape(2.dp)))
-                else ToneSpine(mood ?: listOf(MoodSegment(null, 1)), tape, Modifier.fillMaxHeight().width(4.dp).then(if (mood != null) Modifier.testTag("mood-strip") else Modifier))
+            Box(Modifier.width(5.dp).fillMaxHeight()) {
+                if (selected) Box(Modifier.fillMaxHeight().width(5.dp).background(scheme.primary, RoundedCornerShape(2.dp)))
+                else ToneSpine(mood ?: listOf(MoodSegment(null, 1)), tape, Modifier.fillMaxHeight().width(5.dp).then(if (mood != null) Modifier.testTag("mood-strip") else Modifier))
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {

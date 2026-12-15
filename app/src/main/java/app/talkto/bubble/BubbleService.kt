@@ -1,5 +1,16 @@
 package app.talkto.bubble
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.EyeOff
+import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Undo2
+import com.composables.icons.lucide.X
 import android.Manifest
 import android.animation.ValueAnimator
 import android.app.Dialog
@@ -42,17 +53,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -225,7 +225,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private fun host(content: @Composable () -> Unit) = ComposeView(this).apply {
         setViewTreeLifecycleOwner(this@BubbleService); setViewTreeSavedStateRegistryOwner(this@BubbleService); setViewTreeViewModelStoreOwner(this@BubbleService)
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent { TalktoTheme(settings.theme.value) { content() } }
+        setContent { TalktoTheme(settings.theme.value) { androidx.compose.runtime.CompositionLocalProvider(app.talkto.design.LocalOrbPrefs provides settings.orb.value) { content() } } }
     }
 
     private fun addBubble() {
@@ -457,23 +457,23 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                 Phase.Listening -> {
                     val rec = controller.state.collectAsStateWithLifecycle().value as? VoiceState.Recording
                     val paused = rec?.paused == true
-                    Chip(Icons.Filled.DeleteOutline, stringResource(R.string.bubble_discard), "bubble-discard") { controller.discard() }
-                    Chip(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, stringResource(if (paused) R.string.bubble_resume else R.string.bubble_pause), "bubble-pause") { if (paused) controller.resume() else controller.pause() }
+                    Chip(Lucide.Trash2, stringResource(R.string.bubble_discard), "bubble-discard") { controller.discard() }
+                    Chip(if (paused) Lucide.Play else Lucide.Pause, stringResource(if (paused) R.string.bubble_resume else R.string.bubble_pause), "bubble-pause") { if (paused) controller.resume() else controller.pause() }
                 }
                 Phase.Result -> {
                     val failed = controller.state.collectAsStateWithLifecycle().value.let { it is VoiceState.Failed || it == VoiceState.NoModel }
                     if (failed) {
-                        Chip(Icons.Filled.Close, stringResource(R.string.voice_dismiss), "bubble-dismiss") { dismissResult() }
+                        Chip(Lucide.X, stringResource(R.string.voice_dismiss), "bubble-dismiss") { dismissResult() }
                     } else {
-                        Chip(if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy, stringResource(if (copied) R.string.bubble_copied else R.string.bubble_copy), "bubble-copy") { copyToClipboard(controller.lastText.ifBlank { controller.live.value.noteText() }); copied = true }
-                        Chip(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.bubble_open_note), "bubble-open") { val id = lastNoteId; dismissResult(); openApp(Intent(this@BubbleService, MainActivity::class.java).putExtra(LaunchRequest.EXTRA_NOTE_ID, id)) }
-                        Chip(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.bubble_undo), "bubble-undo") { val id = lastNoteId; scope.launch { controller.undo(id); dismissResult() } }
+                        Chip(if (copied) Lucide.Check else Lucide.Copy, stringResource(if (copied) R.string.bubble_copied else R.string.bubble_copy), "bubble-copy") { copyToClipboard(controller.lastText.ifBlank { controller.live.value.noteText() }); copied = true }
+                        Chip(Lucide.ExternalLink, stringResource(R.string.bubble_open_note), "bubble-open") { val id = lastNoteId; dismissResult(); openApp(Intent(this@BubbleService, MainActivity::class.java).putExtra(LaunchRequest.EXTRA_NOTE_ID, id)) }
+                        Chip(Lucide.Undo2, stringResource(R.string.bubble_undo), "bubble-undo") { val id = lastNoteId; scope.launch { controller.undo(id); dismissResult() } }
                     }
                 }
                 Phase.Menu -> {
-                    Chip(Icons.Filled.Mic, stringResource(R.string.bubble_menu_new), "bubble-menu-new") { closeMenu(); openApp(Intent(this@BubbleService, MainActivity::class.java).setAction(LaunchRequest.ACTION_START_VOICE).putExtra(LaunchRequest.EXTRA_TOKEN, LaunchRequest.token(this@BubbleService))) }
-                    Chip(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.bubble_menu_open), "bubble-menu-open") { closeMenu(); openApp(Intent(this@BubbleService, MainActivity::class.java)) }
-                    Chip(Icons.Filled.VisibilityOff, stringResource(R.string.bubble_menu_hide), "bubble-menu-hide") { settings.bubbleOn = false; stopSelf() }
+                    Chip(Lucide.Mic, stringResource(R.string.bubble_menu_new), "bubble-menu-new") { closeMenu(); openApp(Intent(this@BubbleService, MainActivity::class.java).setAction(LaunchRequest.ACTION_START_VOICE).putExtra(LaunchRequest.EXTRA_TOKEN, LaunchRequest.token(this@BubbleService))) }
+                    Chip(Lucide.ExternalLink, stringResource(R.string.bubble_menu_open), "bubble-menu-open") { closeMenu(); openApp(Intent(this@BubbleService, MainActivity::class.java)) }
+                    Chip(Lucide.EyeOff, stringResource(R.string.bubble_menu_hide), "bubble-menu-hide") { settings.bubbleOn = false; stopSelf() }
                 }
                 else -> Unit
             }
@@ -501,7 +501,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             Box(
                 Modifier.scale(if (targetActive) 1.25f else 1f).background(if (targetActive) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.55f), CircleShape).fillMaxSize(),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Close, null, tint = Color.White) }
+            ) { Icon(Lucide.X, null, tint = Color.White) }
         }
     }
 

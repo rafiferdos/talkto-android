@@ -93,7 +93,7 @@ class VoiceController @Inject constructor(
     /** The demo engine needs no model; the real one needs the selected pack. */
     private val needsModel get() = engine !is FakeSpeechEngine
     /** The microphone; with the demo engine (no speech model, no microphone to rely on) a pretend voice, so the live page can be seen. Tests replace it. */
-    internal var sourceFactory: () -> PcmSource = { if (engine is FakeSpeechEngine) DemoSource() else MicSource() }
+    internal var sourceFactory: () -> PcmSource = { if (engine is FakeSpeechEngine) DemoSource() else MicSource(settings?.let { app.talkto.speech.MicDevices.find(context, it.micDeviceId) }) }
 
     private sealed interface Event {
         data class Final(val span: Span) : Event

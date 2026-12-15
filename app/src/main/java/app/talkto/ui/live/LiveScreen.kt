@@ -1,5 +1,12 @@
 package app.talkto.ui.live
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Type
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -18,13 +25,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -183,7 +183,7 @@ fun LiveContent(
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.copy(alpha = 0.86f), 0.55f to Ink.copy(alpha = 0.62f), 1f to Ink.copy(alpha = 0.05f))))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onMinimize, Modifier.testTag("live-minimize")) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.live_minimize), tint = Paper) }
+                IconButton(onMinimize, Modifier.testTag("live-minimize")) { Icon(Lucide.ChevronDown, stringResource(R.string.live_minimize), tint = Paper) }
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
                     Text(
                         stringResource(when { transcribing -> R.string.voice_transcribing; paused -> R.string.live_paused; else -> R.string.live_listening }),
@@ -192,9 +192,9 @@ fun LiveContent(
                     val secs = recording?.seconds ?: 0
                     Text("%d:%02d".format(secs / 60, secs % 60), color = if (secs >= 570) Color(0xFFFFB454) else Paper.copy(alpha = 0.65f), style = MaterialTheme.typography.labelLarge)
                 }
-                IconButton({ sizeNow = nextSize(sizeNow); onTextSp(sizeNow) }, Modifier.testTag("live-size")) { Icon(Icons.Filled.TextFields, stringResource(R.string.live_text_size), tint = Paper) }
+                IconButton({ sizeNow = nextSize(sizeNow); onTextSp(sizeNow) }, Modifier.testTag("live-size")) { Icon(Lucide.Type, stringResource(R.string.live_text_size), tint = Paper) }
                 IconButton(onCopy, enabled = !live.isEmpty, modifier = Modifier.testTag("live-copy")) {
-                    Icon(Icons.Filled.ContentCopy, stringResource(R.string.live_copy), tint = if (copied) ToneColors.rgb("Happy")!!.toColor() else Paper.copy(alpha = if (live.isEmpty) 0.35f else 1f))
+                    Icon(Lucide.Copy, stringResource(R.string.live_copy), tint = if (copied) ToneColors.rgb("Happy")!!.toColor() else Paper.copy(alpha = if (live.isEmpty) 0.35f else 1f))
                 }
             }
 
@@ -214,7 +214,7 @@ fun LiveContent(
             }
 
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                RoundButton(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, stringResource(if (paused) R.string.live_resume else R.string.live_pause), "live-pause", enabled = recording != null, onClick = if (paused) onResume else onPause)
+                RoundButton(if (paused) Lucide.Play else Lucide.Pause, stringResource(if (paused) R.string.live_resume else R.string.live_pause), "live-pause", enabled = recording != null, onClick = if (paused) onResume else onPause)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val doneDesc = stringResource(R.string.live_done_desc)
                     Box(
@@ -226,7 +226,7 @@ fun LiveContent(
                     }
                     Text(stringResource(R.string.live_done), color = Paper.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
                 }
-                RoundButton(Icons.Filled.DeleteOutline, stringResource(R.string.live_discard), "live-discard", enabled = recording != null) { confirmDiscard = true }
+                RoundButton(Lucide.Trash2, stringResource(R.string.live_discard), "live-discard", enabled = recording != null) { confirmDiscard = true }
             }
         }
     }

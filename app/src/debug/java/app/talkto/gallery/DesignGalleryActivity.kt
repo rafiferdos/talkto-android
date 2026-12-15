@@ -1,5 +1,7 @@
 package app.talkto.gallery
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -20,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -97,7 +97,7 @@ private fun Gallery(settings: ThemeSettings, onChange: (ThemeSettings) -> Unit, 
     val dark = isDark(settings.mode, isSystemInDarkTheme())
     Scaffold(
         topBar = { TopAppBar(title = { Text("Design gallery") }) },
-        floatingActionButton = { ExtendedFloatingActionButton(onClick = {}, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New note") }) },
+        floatingActionButton = { ExtendedFloatingActionButton(onClick = {}, icon = { Icon(Lucide.Plus, null) }, text = { Text("New note") }) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),

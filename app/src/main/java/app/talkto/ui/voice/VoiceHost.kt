@@ -1,5 +1,7 @@
 package app.talkto.ui.voice
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Square
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -89,7 +89,7 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
                     Text(stringResource(if (s.paused) R.string.live_paused else R.string.voice_listening), style = MaterialTheme.typography.titleMedium)
                     Text("%d:%02d".format(s.seconds / 60, s.seconds % 60), style = MaterialTheme.typography.bodyMedium, color = if (s.seconds >= 570) Color(0xFFB36B00) else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                FilledIconButton(vm::stop, Modifier.testTag("voice-stop")) { Icon(Icons.Filled.Stop, stringResource(R.string.voice_stop)) }
+                FilledIconButton(vm::stop, Modifier.testTag("voice-stop")) { Icon(Lucide.Square, stringResource(R.string.voice_stop)) }
             }
             VoiceState.Transcribing -> if (!onLivePage) Card(onOpenLive) {
                 CircularProgressIndicator(Modifier.size(32.dp))

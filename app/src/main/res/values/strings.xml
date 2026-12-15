@@ -339,4 +339,21 @@
     <string name="onboarding_bubble_title">A bubble over every app</string>
     <string name="onboarding_bubble_body">Optional: a small orb you can tap anywhere. The top of the screen turns into your words as you speak. It needs permission to show over other apps.</string>
     <string name="onboarding_bubble_allow">Show the bubble</string>
+    <string name="settings_animation">Animation</string>
+    <string name="settings_mic">Microphone</string>
+    <string name="animation_speed">Speed %1$d%%</string>
+    <string name="animation_glow">Glow %1$d%%</string>
+    <string name="mic_auto">Automatic</string>
+    <string name="mic_note">Automatic lets Android choose. A headset that is plugged in or connected shows up here.</string>
+    <string name="keyboard_colour">Colour the typed words by tone</string>
+    <string name="keyboard_colour_note">With a tone model the voice keyboard types each sentence on its tone colour. Many fields keep only plain text.</string>
+    <string name="settings_export">Export to Markdown</string>
+    <string name="export_body">Write your notes or your dictation history as Markdown files into a folder you pick, for example an Obsidian vault. A file that already exists is never overwritten.</string>
+    <string name="export_no_folder">No folder chosen yet</string>
+    <string name="export_choose">Choose a folder</string>
+    <string name="export_change">Change the folder</string>
+    <string name="export_notes">Export notes</string>
+    <string name="export_history">Export history</string>
+    <string name="export_done">Exported %1$d files.</string>
+    <string name="export_failed">Export failed: %1$s</string>
 </resources>
