@@ -178,6 +178,8 @@
     <string name="live_tone_action">Models</string>
     <string name="live_return">Recording. Tap to see your words.</string>
 
+    <string name="widget_description">One tap to start a voice note.</string>
+
     <!-- Floating bubble -->
     <string name="settings_bubble">Floating bubble</string>
     <string name="bubble_body">A small orb over your other apps. Tap it to start a voice note; drag it to the edge to park it, or onto the cross to put it away. It needs permission to display over other apps.</string>

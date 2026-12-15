@@ -8,6 +8,8 @@ import javax.inject.Inject
 
 @HiltAndroidApp
 class TalktoApp : Application() {
+    override fun onCreate() { super.onCreate(); Shortcuts.publish(this) }
+
     @Inject lateinit var engine: SpeechEngine
 
     /** A loaded speech model is 1.6 GB or more: give it back as soon as the system asks for memory. */
