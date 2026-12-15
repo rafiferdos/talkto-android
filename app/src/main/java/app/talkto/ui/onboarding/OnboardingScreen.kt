@@ -51,7 +51,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.bubble.BubbleService
-import app.talkto.design.StrandsOrb
+import app.talkto.design.TalktoOrb
 import app.talkto.model.AutoPick
 import app.talkto.model.CleanupHardware
 import app.talkto.model.HardwareProfile
@@ -89,13 +89,13 @@ fun OnboardingScreen(onDone: () -> Unit, vm: OnboardingViewModel = hiltViewModel
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = true) { page ->
                 when (page) {
-                    0 -> Page(stringResource(R.string.onboarding_welcome_title), stringResource(R.string.onboarding_welcome_body), { StrandsOrb(0f, Modifier.size(180.dp)) }) {
+                    0 -> Page(stringResource(R.string.onboarding_welcome_title), stringResource(R.string.onboarding_welcome_body), { TalktoOrb(0f, Modifier.size(180.dp)) }) {
                         Button({ scope.launch { pager.animateScrollToPage(1) } }, Modifier.fillMaxWidth().testTag("onboarding-next")) { Text(stringResource(R.string.onboarding_start)) }
                     }
                     1 -> {
                         var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
                         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; if (it) scope.launch { pager.animateScrollToPage(2) } }
-                        Page(stringResource(R.string.onboarding_mic_title), stringResource(R.string.onboarding_mic_body), { StrandsOrb(0.4f, Modifier.size(140.dp)) }) {
+                        Page(stringResource(R.string.onboarding_mic_title), stringResource(R.string.onboarding_mic_body), { TalktoOrb(0.4f, Modifier.size(140.dp)) }) {
                             if (granted) Text(stringResource(R.string.onboarding_mic_done), color = MaterialTheme.colorScheme.primary)
                             Button({ if (granted) scope.launch { pager.animateScrollToPage(2) } else ask.launch(Manifest.permission.RECORD_AUDIO) }, Modifier.fillMaxWidth().testTag("onboarding-mic")) { Text(stringResource(if (granted) R.string.onboarding_next else R.string.onboarding_mic_allow)) }
                         }
@@ -105,7 +105,7 @@ fun OnboardingScreen(onDone: () -> Unit, vm: OnboardingViewModel = hiltViewModel
                         val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                             if (Settings.canDrawOverlays(context)) { vm.settings.bubbleOn = true; BubbleService.start(context) }
                         }
-                        Page(stringResource(R.string.onboarding_bubble_title), stringResource(R.string.onboarding_bubble_body), { StrandsOrb(0f, Modifier.size(96.dp)) }) {
+                        Page(stringResource(R.string.onboarding_bubble_title), stringResource(R.string.onboarding_bubble_body), { TalktoOrb(0f, Modifier.size(96.dp)) }) {
                             OutlinedButton({ if (Settings.canDrawOverlays(context)) { vm.settings.bubbleOn = true; BubbleService.start(context) } else allow.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }, Modifier.fillMaxWidth().testTag("onboarding-bubble")) { Text(stringResource(R.string.onboarding_bubble_allow)) }
                             Button({ finish() }, Modifier.fillMaxWidth().testTag("onboarding-done")) { Text(stringResource(R.string.onboarding_finish)) }
                         }
@@ -124,7 +124,7 @@ private fun ModelPage(vm: OnboardingViewModel, next: () -> Unit) {
     val changes by vm.downloads.changes.collectAsStateWithLifecycle()
     val installed = remember(changes) { vm.store.isInstalled(m.id) }
     val p = progress[m.id]
-    Page(stringResource(R.string.onboarding_model_title), stringResource(R.string.onboarding_model_body, m.name, if (m.downloadMb >= 1024) "%.1f GB".format(m.downloadMb / 1024.0) else "${m.downloadMb} MB"), { StrandsOrb(0f, Modifier.size(120.dp), animate = p != null) }) {
+    Page(stringResource(R.string.onboarding_model_title), stringResource(R.string.onboarding_model_body, m.name, if (m.downloadMb >= 1024) "%.1f GB".format(m.downloadMb / 1024.0) else "${m.downloadMb} MB"), { TalktoOrb(0f, Modifier.size(120.dp), animate = p != null) }) {
         if (p != null) { if (p >= 0) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth()) }
         errors[m.id]?.let { Text(stringResource(R.string.models_failed, it), color = MaterialTheme.colorScheme.error) }
         when {

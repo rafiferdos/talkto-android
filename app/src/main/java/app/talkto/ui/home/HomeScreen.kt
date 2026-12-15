@@ -41,7 +41,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import app.talkto.design.DayHeader
-import app.talkto.design.StrandsOrb
+import app.talkto.design.TalktoOrb
 import app.talkto.design.glass
 import app.talkto.design.glassSource
 import app.talkto.design.rememberGlass
@@ -570,7 +570,7 @@ private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, o
         IconButton({ onNew(NoteKind.Text) }, Modifier.size(52.dp).testTag("new-text")) { Icon(Lucide.FileText, stringResource(R.string.new_note_text), Modifier.size(22.dp), tint = scheme.onSurface) }
         if (onVoice != null) Box(
             Modifier.size(64.dp).clip(CircleShape).testTag("new-voice").clickable(onClickLabel = stringResource(R.string.new_voice), onClick = onVoice).semantics { contentDescription = "Voice note" },
-        ) { StrandsOrb(0f, Modifier.fillMaxSize(), animate = false) }
+        ) { TalktoOrb(0f, Modifier.fillMaxSize(), animate = false) }
         IconButton({ onNew(NoteKind.List) }, Modifier.size(52.dp).testTag("new-list")) { Icon(Lucide.ListChecks, stringResource(R.string.new_note_list), Modifier.size(22.dp), tint = scheme.onSurface) }
     }
 }

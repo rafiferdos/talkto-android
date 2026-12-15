@@ -31,8 +31,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()
             val orb by settings.orb.collectAsStateWithLifecycle()
+            val orbStyle by settings.orbStyle.collectAsStateWithLifecycle()
             TalktoTheme(theme) {
-                CompositionLocalProvider(LocalFileStore provides files, app.talkto.design.LocalOrbPrefs provides orb) { AppNav(request) { request = null } }
+                CompositionLocalProvider(LocalFileStore provides files, app.talkto.design.LocalOrbPrefs provides orb, app.talkto.design.LocalOrbStyle provides orbStyle) { AppNav(request) { request = null } }
             }
         }
     }

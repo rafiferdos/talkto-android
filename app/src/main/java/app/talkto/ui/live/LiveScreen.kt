@@ -74,7 +74,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.design.GradientWaves
-import app.talkto.design.StrandsOrb
+import app.talkto.design.TalktoOrb
 import app.talkto.design.ToneSentences
 import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.LiveTranscript
@@ -222,7 +222,7 @@ fun LiveContent(
                             .semantics { contentDescription = doneDesc; role = Role.Button }
                             .clickable(enabled = recording != null, onClick = onDone),
                     ) {
-                        StrandsOrb(level, Modifier.fillMaxSize(), mode = when { transcribing -> OrbMode.Thinking; paused -> OrbMode.Idle; else -> OrbMode.Listening }, tone = newestTone, palette = palette, pulse = live.segments.size)
+                        TalktoOrb(level, Modifier.fillMaxSize(), mode = when { transcribing -> OrbMode.Thinking; paused -> OrbMode.Idle; else -> OrbMode.Listening }, tone = newestTone, palette = palette, pulse = live.segments.size)
                     }
                     Text(stringResource(R.string.live_done), color = Paper.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
                 }

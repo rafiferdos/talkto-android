@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
@@ -39,9 +44,7 @@ fun AnimationControls(settings: SettingsRepository) {
     var speed by remember { mutableStateOf(settings.orb.value.speed) }
     var glow by remember { mutableStateOf(settings.orb.value.glow) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CompositionLocalProvider(LocalOrbPrefs provides OrbPrefs(speed, glow)) { StrandsOrb(0.45f, Modifier.size(120.dp), palette = OrbLook.paletteOf(settings.orbPalette)) }
-        }
+        OrbGallery(settings, speed, glow)
         Text(stringResource(R.string.animation_speed, (speed * 100).toInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(speed, { speed = it }, Modifier.testTag("orb-speed"), valueRange = 0.5f..2f, onValueChangeFinished = { settings.setOrb(speed, glow) })
         Text(stringResource(R.string.animation_glow, (glow * 100).toInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -89,5 +92,37 @@ fun SpeedControls(settings: SettingsRepository, store: app.talkto.speech.ModelSt
             Text(stringResource(R.string.settings_auto_title_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(autoTitle, { autoTitle = it; settings.autoTitle = it }, Modifier.testTag("auto-title"))
+    }
+}
+
+/** Every orb look, live: a big preview that follows a pretend voice, and a row to pick from. The choice applies to the bubble, the dock, the live page and the keyboard. */
+@Composable
+private fun OrbGallery(settings: SettingsRepository, speed: Float, glow: Float) {
+    var style by remember { mutableStateOf(settings.orbStyle.value) }
+    val palette = OrbLook.paletteOf(settings.orbPalette)
+    val level by androidx.compose.runtime.produceState(0.2f) {
+        var t = 0.0
+        var last = 0L
+        while (true) { androidx.compose.runtime.withFrameNanos { now -> if (last != 0L) t += (now - last) / 1e9; last = now }; value = app.talkto.model.FakeVoice.level(t) }
+    }
+    CompositionLocalProvider(LocalOrbPrefs provides OrbPrefs(speed, glow)) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            CompositionLocalProvider(app.talkto.design.LocalOrbStyle provides style) { app.talkto.design.TalktoOrb(level, Modifier.size(140.dp).testTag("orb-preview"), palette = palette) }
+        }
+        Text(app.talkto.model.OrbStyles.of(style).let { it.name + " · " + it.source }, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
+            items(app.talkto.model.OrbStyles.all, key = { it.id }) { s ->
+                val chosen = s.id == style
+                Column(
+                    Modifier.width(92.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                        .border(if (chosen) 2.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                        .clickable { style = s.id; settings.setOrbStyle(s.id) }.padding(10.dp).testTag("orb-style-${s.id}"),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CompositionLocalProvider(app.talkto.design.LocalOrbStyle provides s.id) { app.talkto.design.TalktoOrb(0.3f, Modifier.size(64.dp), palette = palette) }
+                    Text(s.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+            }
+        }
     }
 }

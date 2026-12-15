@@ -96,7 +96,7 @@ import app.talkto.AppVisibility
 import app.talkto.LaunchRequest
 import app.talkto.MainActivity
 import app.talkto.R
-import app.talkto.design.StrandsOrb
+import app.talkto.design.TalktoOrb
 import app.talkto.design.TalktoTheme
 import app.talkto.design.ToneSentences
 import app.talkto.model.BubbleMath
@@ -229,7 +229,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private fun host(content: @Composable () -> Unit) = ComposeView(this).apply {
         setViewTreeLifecycleOwner(this@BubbleService); setViewTreeSavedStateRegistryOwner(this@BubbleService); setViewTreeViewModelStoreOwner(this@BubbleService)
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent { TalktoTheme(settings.theme.value) { androidx.compose.runtime.CompositionLocalProvider(app.talkto.design.LocalOrbPrefs provides settings.orb.value) { content() } } }
+        setContent { TalktoTheme(settings.theme.value) { androidx.compose.runtime.CompositionLocalProvider(app.talkto.design.LocalOrbPrefs provides settings.orb.value, app.talkto.design.LocalOrbStyle provides settings.orbStyle.value) { content() } } }
     }
 
     private fun addBubble() {
@@ -428,7 +428,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         val live by controller.live.collectAsStateWithLifecycle()
         val rec = state as? VoiceState.Recording
         val busy = rec != null || state is VoiceState.Transcribing
-        StrandsOrb(
+        TalktoOrb(
             level = rec?.level ?: 0f,
             modifier = Modifier.fillMaxSize(),
             mode = when { state is VoiceState.Transcribing -> OrbMode.Thinking; rec != null && !rec.paused -> OrbMode.Listening; else -> OrbMode.Idle },

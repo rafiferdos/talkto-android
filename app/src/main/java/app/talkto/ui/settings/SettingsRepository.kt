@@ -105,6 +105,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         prefs.edit().putFloat("orb_speed", _orb.value.speed).putFloat("orb_glow", _orb.value.glow).apply()
     }
 
+    private val _orbStyle = MutableStateFlow(app.talkto.model.OrbStyles.of(prefs.getString("orb_style", null)).id)
+    /** Which orb look is drawn everywhere (an OrbStyles id). */
+    val orbStyle: StateFlow<String> = _orbStyle
+    fun setOrbStyle(id: String) {
+        _orbStyle.value = app.talkto.model.OrbStyles.of(id).id
+        prefs.edit().putString("orb_style", _orbStyle.value).apply()
+    }
+
     /** The microphone to prefer (an Android audio device id); 0 lets Android choose. */
     var micDeviceId: Int
         get() = prefs.getInt("mic_device", 0)

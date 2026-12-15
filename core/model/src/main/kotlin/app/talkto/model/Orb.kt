@@ -163,3 +163,35 @@ object FakeVoice {
         return (syllables * 0.35 * texture).toFloat()
     }
 }
+
+/** One of the orb looks the user can choose in Settings > Animation. [source] says who draws it, for the licence page. */
+data class OrbStyle(val id: String, val name: String, val source: String)
+
+object OrbStyles {
+    const val DEFAULT = "strands"
+
+    val all: List<OrbStyle> = listOf(
+        OrbStyle("strands", "Strands", "talkto"),
+        OrbStyle("metaballs", "Metaballs", "Mirage"),
+        OrbStyle("mesh", "Mesh", "Mirage"),
+        OrbStyle("smoke", "Smoke ring", "Mirage"),
+        OrbStyle("pulse", "Pulse", "Mirage"),
+        OrbStyle("blob", "Blob", "Mirage"),
+        OrbStyle("sphere", "Sphere", "Mirage"),
+        OrbStyle("ripple", "Ripple", "Mirage"),
+        OrbStyle("orbits", "Orbits", "Kraft"),
+        OrbStyle("globe", "Globe", "Kraft"),
+        OrbStyle("rubik", "Cube", "Kraft"),
+        OrbStyle("wave", "Wave", "Kraft"),
+        OrbStyle("web", "Web", "Kraft"),
+        OrbStyle("braid", "Braid", "Kraft"),
+        OrbStyle("ribbon", "Ribbon", "Kraft"),
+        OrbStyle("ring", "Ring", "Kraft"),
+        OrbStyle("morph", "Morph", "Kraft"),
+    )
+
+    fun of(id: String?): OrbStyle = all.firstOrNull { it.id == id } ?: all[0]
+
+    /** Mirage looks are drawn by a shader and need Android 13; older phones get Strands. */
+    fun needsShader(s: OrbStyle) = s.source == "Mirage"
+}
