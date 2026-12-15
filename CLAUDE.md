@@ -1,0 +1,25 @@
+# talkto for Android
+
+Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-first Keep-style notes, local speech-to-text (KittenML multimodal.cpp over JNI) that also senses tone. Everything stays on the phone. The approved plan is `docs/plans/2026-12-13-talkto-android.md`; read its section 9 (milestones) before starting work.
+
+## Rules
+- Never use or suggest WSL or Ubuntu. Windows host: PowerShell, Git Bash, CMake + Ninja + the NDK's Windows clang.
+- Report measured numbers only. A milestone that misses its exit test is reported as failed.
+- Look up current API docs (Context7) before writing code that uses a library. Versions here postdate older knowledge.
+- Tests never touch real data: debug build is `app.talkto.debug`; only uninstall or clear `app.talkto*` packages on a device.
+- Never press Send in Messages or WhatsApp; type into drafts only. Models are downloaded in the app, never bundled.
+
+## Toolchain (this PC)
+- SDK `D:\dev\android-sdk` (set `sdk.dir` in the git-ignored `local.properties`), AVDs in `D:\dev\android-avd` (`ANDROID_AVD_HOME`). Install or extend with `pwsh scripts\setup-android-sdk.ps1 -Packages 'a,b'` (comma string, not an array; `sdkmanager` is deprecated and uses `platforms/android-37.2` style ids).
+- NDK `27.3.13750724` (r27d, what the engine's CI uses). JDK 17 (Temurin).
+- Emulator `talkto_api36` (x86_64 Play image, 3 GB, 4 cores): `emulator -avd talkto_api36 -no-window -no-audio -gpu host -no-snapshot`. Speech only runs on the arm64 phone; the emulator uses a fake engine.
+- Build: `.\gradlew.bat :app:assembleDebug`; install with `adb install -r app\build\outputs\apk\debug\app-debug.apk`; run `adb shell am start -n app.talkto.debug/app.talkto.MainActivity`.
+
+## Build quirks found (keep)
+- AGP 9 has built-in Kotlin: do **not** apply `org.jetbrains.kotlin.android`. Use `compileSdk { version = release(37) { minorApiLevel = 2 } }`: current Compose UI 1.13 and core-ktx 1.19 require compileSdk 37.1+. `targetSdk` stays 36.
+- Hilt 2.61 (latest) bundles kotlin-metadata-jvm 2.4.x and fails on Kotlin 2.5 ("maximum supported version is 2.4.0"). `app/build.gradle.kts` forces `kotlin-metadata-jvm` to the Kotlin version on every configuration. Drop that block once Hilt ships a newer reader.
+- Gradle 9.9.4, Kotlin 2.5.0, KSP 2.3.15, Compose BOM 2026.12.00; pins live in `gradle/libs.versions.toml`.
+- Gradle daemon is capped (`-Xmx3g`, Kotlin 2 GB): 15 GB RAM shared with the emulator.
+
+## Status
+M0 done on the emulator; the Vivo X200 was not connected, so device checks are pending. See `git log` for the milestone trail.

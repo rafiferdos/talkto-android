@@ -3,7 +3,7 @@
 param(
     [string]$Sdk = 'D:\dev\android-sdk',
     [string]$CmdlineToolsZip = 'commandlinetools-win-17093898_latest.zip',
-    [string[]]$Packages = @(),
+    [string]$Packages = '',   # comma-separated, e.g. 'platform-tools,emulator' (pwsh -File cannot pass arrays)
     [switch]$ListOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -27,5 +27,6 @@ if ($ListOnly) { & $sdkmanager --sdk_root=$Sdk --list; exit 0 }
 
 # 'y' answers every licence prompt; the licences are Google's standard SDK terms.
 (1..30 | ForEach-Object { 'y' }) | & $sdkmanager --sdk_root=$Sdk --licenses | Out-Null
-if ($Packages.Count -gt 0) { & $sdkmanager --sdk_root=$Sdk @Packages }
+$list = @($Packages -split ',' | ForEach-Object { $_.Trim(" '`"") } | Where-Object { $_ })
+if ($list.Count -gt 0) { & $sdkmanager --sdk_root=$Sdk @list }
 & $sdkmanager --sdk_root=$Sdk --list_installed
