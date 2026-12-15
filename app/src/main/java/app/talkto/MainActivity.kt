@@ -36,6 +36,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.foreground.value = true
+        app.talkto.bubble.BubbleService.ensure(this, settings)   // the app is on screen, so the bubble's foreground service may start
+    }
+
+    override fun onStop() { AppVisibility.foreground.value = false; super.onStop() }
+
     /** The tile, a share or a notification tap arrives here (the activity is single-task). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

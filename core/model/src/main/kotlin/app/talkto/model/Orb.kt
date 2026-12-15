@@ -63,6 +63,9 @@ class OrbDynamics {
     /** Plays the intro again (the orb has just appeared). */
     fun restart() { intro = 0f; surge = 0f; level = 0f; swirl = 0f; toneMix = 0f }
 
+    /** Settles to a calm, fully drawn orb at once (before the animation is switched off, so a still picture is never caught mid-spike). */
+    fun rest() { level = 0f; surge = 0f; swirl = 0f; intro = 1f }
+
     fun pulse(amount: Float = 1f) { surge = maxOf(surge, amount.coerceIn(0f, 1f)) }
 
     /** Eases the colour toward a tone's tint; null (or a calm, unknown tone) goes back to the default colour. */

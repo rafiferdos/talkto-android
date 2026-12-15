@@ -44,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -199,7 +201,7 @@ fun LiveContent(
             val text = liveText(live)
             LaunchedEffect(text) { scroll.animateScrollTo(scroll.maxValue) }
             Box(
-                Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+                Modifier.weight(1f).fillMaxWidth().fadeEdges(24.dp).pointerInput(Unit) {
                     detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) { sizeNow = (sizeNow * zoom).coerceIn(28f, 64f); onTextSp(sizeNow) } }
                 },
             ) {
@@ -272,6 +274,16 @@ private fun LightIconsOnDarkPage() {
         onDispose { if (before != null) controller.isAppearanceLightStatusBars = before; view.keepScreenOn = false }
     }
 }
+
+/** Fades the top and bottom edge of a scrolling area to transparent, so text does not end in a hard line. */
+private fun Modifier.fadeEdges(height: androidx.compose.ui.unit.Dp): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val h = height.toPx().coerceAtMost(size.height / 2)
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = h), size = androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
 
 private fun nextSize(now: Float): Float = listOf(32f, 44f, 56f, 64f).firstOrNull { it > now + 1f } ?: 32f
 

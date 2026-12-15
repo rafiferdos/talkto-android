@@ -54,7 +54,9 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
     androidx.compose.runtime.LaunchedEffect(recording) { if (recording && !onLive) nav.navigate(Routes.LIVE) { launchSingleTop = true } }
     androidx.compose.runtime.LaunchedEffect(request) {
         when (request) {
-            is app.talkto.LaunchRequest.StartVoice -> { startVoice(); onRequestHandled() }
+            // Already recording (the bubble, the notification): show the recording instead of starting another.
+            is app.talkto.LaunchRequest.StartVoice -> { if (voice.state.value is VoiceState.Recording || voice.state.value is VoiceState.Transcribing) nav.navigate(Routes.LIVE) { launchSingleTop = true } else startVoice(); onRequestHandled() }
+            is app.talkto.LaunchRequest.ShowLive -> { if (voice.state.value is VoiceState.Recording || voice.state.value is VoiceState.Transcribing) nav.navigate(Routes.LIVE) { launchSingleTop = true }; onRequestHandled() }
             is app.talkto.LaunchRequest.OpenNote -> { nav.navigate(Routes.note(request.id)); onRequestHandled() }
             null -> Unit
         }

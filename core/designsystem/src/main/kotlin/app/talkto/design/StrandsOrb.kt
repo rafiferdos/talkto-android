@@ -26,14 +26,14 @@ import app.talkto.model.Rgb
 
 /**
  * Calls [onFrame] with the seconds since the previous frame, once per display frame, and returns a counter to read in a draw block so it redraws.
- * With reduced motion it draws two frames (so the picture is settled) and then stops: a frozen picture costs nothing.
+ * With reduced motion, or when [freeze] is set, it draws two frames (so the picture is settled) and then stops: a frozen picture costs nothing.
  */
 @Composable
-internal fun frameTick(onFrame: (Double) -> Unit): MutableLongState {
+internal fun frameTick(freeze: Boolean = false, onFrame: (Double) -> Unit): MutableLongState {
     val tick = remember { mutableLongStateOf(0L) }
     val callback = rememberUpdatedState(onFrame)
-    val reduced = LocalReducedMotion.current
-    LaunchedEffect(reduced) {
+    val still = LocalReducedMotion.current || freeze
+    LaunchedEffect(still) {
         var last = 0L
         var frames = 0
         while (true) {
@@ -43,7 +43,7 @@ internal fun frameTick(onFrame: (Double) -> Unit): MutableLongState {
                 callback.value(dt)
                 tick.longValue = now
             }
-            if (reduced && ++frames >= 2) break
+            if (still && ++frames >= 2) break
         }
     }
     return tick
@@ -64,9 +64,10 @@ fun StrandsOrb(
     speed: Float = 1f,
     glow: Float = 1f,
     pulse: Int = 0,
+    animate: Boolean = true,
 ) {
-    if (Build.VERSION.SDK_INT >= 33) StrandsGpu(level, modifier, mode, tone, palette, speed, glow, pulse)
-    else StrandsFallback(level, modifier, palette)
+    if (Build.VERSION.SDK_INT >= 33) StrandsGpu(level, modifier, mode, tone, palette, speed, glow, pulse, animate)
+    else StrandsFallback(level, modifier, palette, animate)
 }
 
 private class StrandsState {
@@ -77,14 +78,15 @@ private class StrandsState {
 
 @RequiresApi(33)
 @Composable
-private fun StrandsGpu(level: Float, modifier: Modifier, mode: OrbMode, tone: String?, palette: OrbPalette, speed: Float, glow: Float, pulse: Int) {
-    val reduced = LocalReducedMotion.current
+private fun StrandsGpu(level: Float, modifier: Modifier, mode: OrbMode, tone: String?, palette: OrbPalette, speed: Float, glow: Float, pulse: Int, animate: Boolean) {
+    val reduced = LocalReducedMotion.current || !animate
     val st = remember { StrandsState() }
     val levelNow = rememberUpdatedState(level)
     val modeNow = rememberUpdatedState(mode)
     LaunchedEffect(tone) { st.dyn.setTone(tone) }
+    LaunchedEffect(animate) { if (!animate) st.dyn.rest() }
     LaunchedEffect(pulse) { if (pulse > 0) st.dyn.pulse(1f) }
-    val tick = frameTick { dt ->
+    val tick = frameTick(!animate) { dt ->
         val sp = speed * (if (reduced) 0.25f else 1f)
         st.dyn.step(dt, modeNow.value, levelNow.value, reduced)
         st.wave += dt * sp * (0.9 + 2.6 * st.dyn.level)   // the ribbons run faster the louder you speak, without ever jumping
@@ -121,11 +123,11 @@ private fun StrandsGpu(level: Float, modifier: Modifier, mode: OrbMode, tone: St
 
 /** Android 10 to 12: a glowing disc whose size follows the voice, in the palette's colours. */
 @Composable
-private fun StrandsFallback(level: Float, modifier: Modifier, palette: OrbPalette) {
-    val reduced = LocalReducedMotion.current
+private fun StrandsFallback(level: Float, modifier: Modifier, palette: OrbPalette, animate: Boolean) {
+    val reduced = LocalReducedMotion.current || !animate
     val st = remember { StrandsState() }
     val levelNow = rememberUpdatedState(level)
-    val tick = frameTick { dt -> st.dyn.step(dt, OrbMode.Listening, levelNow.value, reduced); st.time += dt.toFloat() }
+    val tick = frameTick(!animate) { dt -> st.dyn.step(dt, OrbMode.Listening, levelNow.value, reduced); st.time += dt.toFloat() }
     Canvas(modifier) {
         tick.longValue
         val a = palette.sample(st.time * 0.04f); val b = palette.sample(st.time * 0.04f + 1f / 3)

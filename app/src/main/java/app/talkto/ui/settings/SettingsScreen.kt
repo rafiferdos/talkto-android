@@ -50,7 +50,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import app.talkto.bubble.BubbleService
 import app.talkto.design.Accent
+import app.talkto.model.OrbLook
 import app.talkto.design.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -89,6 +93,36 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("en" to R.string.language_english, "auto" to R.string.language_auto).forEachIndexed { i, (v, label) ->
                     SegmentedButton(language == v, { language = v; vm.settings.language = v }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(label)) }
+                }
+            }
+
+            Section(R.string.settings_bubble)
+            Text(stringResource(R.string.bubble_body), style = MaterialTheme.typography.bodyMedium)
+            var bubbleOn by remember { mutableStateOf(vm.settings.bubbleOn && Settings.canDrawOverlays(context)) }
+            var orbPalette by remember { mutableStateOf(vm.settings.orbPalette) }
+            var bubbleSize by remember { mutableStateOf(vm.settings.bubbleSize) }
+            val restartBubble = { if (bubbleOn) { BubbleService.stop(context); BubbleService.start(context) } }
+            val allowOverlay = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                if (Settings.canDrawOverlays(context)) { vm.settings.bubbleOn = true; bubbleOn = true; BubbleService.start(context) }
+            }
+            SwitchRow(stringResource(R.string.bubble_switch), bubbleOn, true) { want ->
+                when {
+                    !want -> { vm.settings.bubbleOn = false; bubbleOn = false; BubbleService.stop(context) }
+                    Settings.canDrawOverlays(context) -> { vm.settings.bubbleOn = true; bubbleOn = true; BubbleService.start(context) }
+                    else -> allowOverlay.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                }
+            }
+            Text(stringResource(R.string.bubble_colours), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OrbLook.palettes.forEach { p ->
+                    FilterChip(orbPalette == p.id, { orbPalette = p.id; vm.settings.orbPalette = p.id; restartBubble() }, { Text(p.name) },
+                        leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(p.a.r, p.a.g, p.a.b))) })
+                }
+            }
+            Text(stringResource(R.string.bubble_size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                OrbLook.sizes.forEachIndexed { i, sz ->
+                    SegmentedButton(bubbleSize == sz.id, { bubbleSize = sz.id; vm.settings.bubbleSize = sz.id; restartBubble() }, SegmentedButtonDefaults.itemShape(i, OrbLook.sizes.size)) { Text(sz.name) }
                 }
             }
 

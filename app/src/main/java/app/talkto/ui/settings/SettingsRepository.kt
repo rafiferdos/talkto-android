@@ -42,4 +42,22 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     var orbPalette: String
         get() = prefs.getString("orb_palette", "siri") ?: "siri"
         set(v) { prefs.edit().putString("orb_palette", v).apply() }
+
+    /** The floating bubble is switched on (it needs the "display over other apps" permission). */
+    var bubbleOn: Boolean
+        get() = prefs.getBoolean("bubble_on", false)
+        set(v) { prefs.edit().putBoolean("bubble_on", v).apply() }
+
+    /** An [app.talkto.model.OrbLook] size id. */
+    var bubbleSize: String
+        get() = prefs.getString("bubble_size", "medium") ?: "medium"
+        set(v) { prefs.edit().putString("bubble_size", v).apply() }
+
+    /** Where the bubble was left, in pixels; -1 means "not placed yet". */
+    var bubbleX: Int
+        get() = prefs.getInt("bubble_x", -1)
+        set(v) { prefs.edit().putInt("bubble_x", v).apply() }
+    var bubbleY: Int
+        get() = prefs.getInt("bubble_y", -1)
+        set(v) { prefs.edit().putInt("bubble_y", v).apply() }
 }

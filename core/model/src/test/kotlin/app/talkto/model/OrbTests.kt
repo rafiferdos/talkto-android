@@ -15,6 +15,14 @@ class OrbDynamicsTest {
     }
 
     @Test
+    fun `rest drops a loud, half-drawn orb to calm and complete at once`() {
+        val d = run(OrbMode.Listening, 0.5f, 0.4); d.pulse(1f)
+        assertTrue(d.level > 0.2f && d.intro < 1f)
+        d.rest()
+        assertEquals(0f, d.level); assertEquals(0f, d.surge); assertEquals(0f, d.swirl); assertEquals(1f, d.intro)
+    }
+
+    @Test
     fun `the intro takes about two seconds and stops at one`() {
         val d = run(OrbMode.Idle, 0f, 1.1)
         assertTrue(d.intro in 0.4f..0.6f, "${d.intro}")
