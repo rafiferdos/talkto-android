@@ -92,4 +92,30 @@ class LivePipelineTest {
         assertTrue("$done", done is VoiceState.Done)
         assertTrue(fx.repo.get((done as VoiceState.Done).noteId)!!.body.isNotBlank())
     }
+
+    private suspend fun speakInto(noteId: Long): VoiceState.Done {
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 30))
+        c.appendTo = noteId
+        c.beginRecording()
+        withTimeout(20_000) { while (c.live.value.segments.isEmpty()) delay(40) }
+        c.stop()
+        return c.untilDone() as VoiceState.Done
+    }
+
+    @Test fun continuing_a_text_note_by_voice_adds_the_words_on_a_new_line() = runBlocking {
+        val note = fx.note("Diary", "Monday was fine.")
+        val done = speakInto(note.id)
+        assertTrue(done.appended); assertEquals(note.id, done.noteId)
+        val after = fx.repo.get(note.id)!!
+        assertEquals("Monday was fine.\nI am so angry about this", after.body)
+        assertEquals("Angry", after.tone)
+        assertEquals(1, fx.repo.query(NoteFilter()).size)   // no second note
+    }
+
+    @Test fun continuing_a_list_by_voice_adds_an_item() = runBlocking {
+        val list = fx.list("Shopping", "milk")
+        speakInto(list.id)
+        val after = fx.repo.get(list.id)!!
+        assertEquals(listOf("milk", "I am so angry about this"), after.items.map { it.text })
+    }
 }

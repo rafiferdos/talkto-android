@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,24 +49,31 @@ import javax.inject.Inject
 @HiltViewModel
 class VoiceViewModel @Inject constructor(private val controller: VoiceController) : ViewModel() {
     val state = controller.state
-    fun start() = controller.requestStart()
+    fun start(appendTo: Long? = null) = controller.requestStart(appendTo)
     fun stop() = controller.stop()
     fun acknowledge() = controller.acknowledge()
 }
 
-/** Returns a function that asks for the microphone (and notifications) if needed and then starts a voice note. */
+/** Starts a voice note after asking for the microphone (and notifications) if needed. Call it for a new note, or [append] to continue one. */
+class VoiceStarter(private val go: (Long?) -> Unit) {
+    operator fun invoke() = go(null)
+    fun append(noteId: Long) = go(noteId)
+}
+
 @Composable
-fun rememberVoiceStarter(vm: VoiceViewModel = hiltViewModel()): () -> Unit {
+fun rememberVoiceStarter(vm: VoiceViewModel = hiltViewModel()): VoiceStarter {
+    var target by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.RECORD_AUDIO] == true) vm.start()
+        if (granted[Manifest.permission.RECORD_AUDIO] == true) vm.start(target)
     }
     val context = LocalContext.current
-    return {
+    return VoiceStarter { appendTo ->
+        target = appendTo
         val needed = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter { context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
-        if (Manifest.permission.RECORD_AUDIO in needed || needed.isNotEmpty() && Build.VERSION.SDK_INT >= 33) ask.launch(needed.toTypedArray()) else vm.start()
+        if (Manifest.permission.RECORD_AUDIO in needed || needed.isNotEmpty() && Build.VERSION.SDK_INT >= 33) ask.launch(needed.toTypedArray()) else vm.start(appendTo)
     }
 }
 

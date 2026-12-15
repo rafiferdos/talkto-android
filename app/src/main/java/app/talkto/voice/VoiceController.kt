@@ -46,7 +46,7 @@ sealed interface VoiceState {
     data object Idle : VoiceState
     data class Recording(val seconds: Int, val level: Float, val paused: Boolean = false) : VoiceState
     data object Transcribing : VoiceState
-    data class Done(val noteId: Long, val tone: String?) : VoiceState
+    data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false) : VoiceState
     data class Failed(val kind: Failure) : VoiceState
     data object NoModel : VoiceState
 }
@@ -82,6 +82,8 @@ class VoiceController @Inject constructor(
     private var segmenter = Segmenter()
     private val lock = Any()
     @Volatile private var liveFailed = false
+    /** Set when the recording continues an existing note: the words are added to it instead of making a new note. */
+    @Volatile internal var appendTo: Long? = null
     private val partialQueued = AtomicBoolean(false)
     /** The demo engine needs no model; the real one needs the selected pack. */
     private val needsModel get() = engine !is FakeSpeechEngine
@@ -95,9 +97,10 @@ class VoiceController @Inject constructor(
     }
 
     /** Called from the UI (the activity is visible, so the service may start). False if it cannot, with the reason in [state]. */
-    fun requestStart(): Boolean {
+    fun requestStart(appendTo: Long? = null): Boolean {
         if (_state.value is VoiceState.Recording || _state.value is VoiceState.Transcribing) return false
         if (needsModel && !store.isInstalled(store.selected)) { _state.value = VoiceState.NoModel; return false }
+        this.appendTo = appendTo
         ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
         return true
     }
@@ -168,7 +171,7 @@ class VoiceController @Inject constructor(
     /** Stops without keeping anything: no note, no history, no audio. */
     fun discard() {
         val r = recorder ?: return
-        recorder = null; ticker?.cancel(); worker?.cancel(); events.close()
+        recorder = null; ticker?.cancel(); worker?.cancel(); events.close(); appendTo = null
         scope.launch { r.stop(); _live.value = LiveTranscript(); _state.value = VoiceState.Idle }
     }
 
@@ -182,6 +185,7 @@ class VoiceController @Inject constructor(
             val done = CompletableDeferred<Unit>()
             events.trySend(Event.Finish(done)); done.await(); events.close()
             _state.value = try { finishLive(pcm) } catch (e: Exception) { VoiceState.Failed(Failure.Engine) }
+            appendTo = null
         }
     }
 
@@ -219,8 +223,23 @@ class VoiceController @Inject constructor(
             DictationRecord(0, Instant.now(), ms.toLong(), rawText, text, tags, store.selected, audio, System.currentTimeMillis() - started, "ok", null),
         )
         val noteAudio = files.voiceNoteAudioPath(text.take(30)).also { files.file(it).writeBytes(files.resolve(audio).readBytes()) }
+        val existing = appendTo?.let { notes.get(it) }
+        if (existing != null) {
+            val merged = appendedTo(existing, text, enrich)
+            notes.upsert(merged)
+            files.file(noteAudio).delete()   // the note keeps the recording it already had; the new one is in the history
+            return VoiceState.Done(existing.id, merged.tone, appended = true)
+        }
         val note = notes.upsert(Note.blank().copy(body = text, enrichText = enrich, tone = tone, audioPath = noteAudio, sourceDictationId = dictId))
         return VoiceState.Done(note.id, tone)
+    }
+
+    /** The desktop's rule for dictating into a note: a list gets a new item, text gets the words on a new line. */
+    private fun appendedTo(n: Note, text: String, enrich: String): Note {
+        val enriched = listOfNotNull(n.enrichText?.takeIf { it.isNotBlank() }, enrich).joinToString("\n")
+        val tone = AnnotatedTranscript.parse(enriched).dominantTone
+        return if (n.kind == app.talkto.model.NoteKind.List) n.copy(items = n.items + app.talkto.model.NoteItem(0, text, false), enrichText = enriched, tone = tone)
+        else n.copy(body = (n.body.trimEnd() + "\n" + text).trimStart(), enrichText = enriched, tone = tone)
     }
 
     private fun toFloats(pcm: ByteArray): FloatArray =

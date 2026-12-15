@@ -118,7 +118,7 @@ class LiveViewModel @Inject constructor(
 
 /** The full-screen page you are taken to while speaking: waves behind, your words in big type, coloured by tone. */
 @Composable
-fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long) -> Unit, onModels: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
+fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long, Boolean) -> Unit, onModels: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
@@ -126,7 +126,7 @@ fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long) -> Unit, onModels: () -> 
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(state) {
         when (val s = state) {
-            is VoiceState.Done -> { onOpenNote(s.noteId); vm.acknowledge() }
+            is VoiceState.Done -> { onOpenNote(s.noteId, s.appended); vm.acknowledge() }
             is VoiceState.Failed, VoiceState.NoModel, VoiceState.Idle -> onClose()   // the message is shown by the host on the screen behind
             else -> Unit
         }

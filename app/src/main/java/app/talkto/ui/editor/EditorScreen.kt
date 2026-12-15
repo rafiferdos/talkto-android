@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Unarchive
@@ -90,7 +91,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EditorScreen(onBack: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
+fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: EditorViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val c = NoteColorTokens.of(s.color, LocalIsDark.current)
@@ -132,6 +133,7 @@ fun EditorScreen(onBack: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
                     IconButton({ colours = true }) { Icon(Icons.Outlined.Palette, stringResource(R.string.action_colour), tint = c.text) }
                     DropdownMenu(colours, { colours = false }) { ColourPicker(selected = s.color, onPick = { colours = false; vm.setColor(it) }) }
                 }
+                if (onVoice != null && s.id != 0L) IconButton({ scope.launch { vm.flush(); onVoice(s.id) } }, Modifier.testTag("editor-voice")) { Icon(Icons.Outlined.Mic, stringResource(R.string.editor_continue_voice), tint = c.text) }
                 IconButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Icon(Icons.Outlined.Image, stringResource(R.string.editor_add_image), tint = c.text) }
                 Box {
                     IconButton({ labels = true }) { Icon(Icons.AutoMirrored.Outlined.Label, stringResource(R.string.editor_labels), tint = c.text) }

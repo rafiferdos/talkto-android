@@ -68,7 +68,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 onOpenNote = { nav.navigate(Routes.note(it)) },
                 onNewNote = { kind, label -> nav.navigate(Routes.newNote(kind.name, label)) },
                 onEditLabels = { nav.navigate(Routes.LABELS) },
-                onVoice = startVoice,
+                onVoice = { startVoice() },
                 onModels = { nav.navigate(Routes.MODELS) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
                 onHistory = { nav.navigate(Routes.HISTORY) },
@@ -78,7 +78,11 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
         composable(Routes.LIVE) {
             LiveScreen(
                 onClose = { nav.popBackStack() },
-                onOpenNote = { id -> nav.navigate(Routes.note(id)) { popUpTo(Routes.LIVE) { inclusive = true } } },
+                onOpenNote = { id, appended ->
+                    // After continuing a note by voice, replace the (now stale) editor under the live page with a fresh one.
+                    if (appended) nav.popBackStack(Routes.NOTE, inclusive = true)
+                    nav.navigate(Routes.note(id)) { popUpTo(Routes.LIVE) { inclusive = true } }
+                },
                 onModels = { nav.navigate(Routes.MODELS) },
             )
         }
@@ -95,7 +99,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 navArgument("label") { type = NavType.StringType; defaultValue = "" },
             ),
         ) {
-            EditorScreen(onBack = { nav.popBackStack() })
+            EditorScreen(onBack = { nav.popBackStack() }, onVoice = { id -> startVoice.append(id) })
         }
     }
     VoiceHost(onOpenNote = { nav.navigate(Routes.note(it)) }, onOpenModels = { nav.navigate(Routes.MODELS) }, modifier = Modifier.align(Alignment.BottomCenter), onLivePage = onLive, onOpenLive = { nav.navigate(Routes.LIVE) { launchSingleTop = true } })

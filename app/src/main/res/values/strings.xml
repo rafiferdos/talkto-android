@@ -136,6 +136,7 @@
     <string name="editor_remove_image">Remove picture</string>
     <string name="editor_labels">Labels</string>
     <string name="editor_no_labels">Create labels from the drawer first</string>
+    <string name="editor_continue_voice">Add by voice</string>
     <string name="editor_delete">Delete</string>
     <string name="editor_empty_trashed">Empty note moved to the trash</string>
 
