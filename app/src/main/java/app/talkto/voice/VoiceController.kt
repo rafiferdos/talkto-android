@@ -175,7 +175,7 @@ class VoiceController @Inject constructor(
         try {
             val res = engine.transcribe(toFloats(pcm), store.selected, settings?.language ?: "en")
             val words = dictations.words()
-            val text = WordList.apply(res.text, words).trim()
+            val text = WordList.apply(res.text, words).replace(Regex("""\s+"""), " ").trim()
             if (text.isEmpty()) { _live.value = _live.value.copy(partial = ""); return }
             _live.value = _live.value + LiveSegment.of(text, WordList.apply(res.enrichText, words), res.text, res.tags)
         } catch (e: Exception) {
@@ -233,7 +233,7 @@ class VoiceController @Inject constructor(
         val started = System.currentTimeMillis()
         val result = engine.transcribe(toFloats(pcm), store.selected, settings?.language ?: "en")
         val words = dictations.words()
-        val text = WordList.apply(result.text, words).trim()
+        val text = WordList.apply(result.text, words).replace(Regex("""\s+"""), " ").trim()
         if (text.isEmpty()) return VoiceState.Failed(Failure.Empty)
         return persist(pcm, result.text, text, WordList.apply(result.enrichText, words), result.tags, started)
     }

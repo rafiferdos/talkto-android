@@ -26,12 +26,14 @@ import app.talkto.model.ToneStyle
  */
 @Composable
 fun ToneSpine(mood: List<MoodSegment>, plain: Color, modifier: Modifier = Modifier) {
+    // Neighbouring stretches of the same tone are one stretch, so calm speech is one quiet run and not a row of slivers.
+    val runs = mood.fold(ArrayList<MoodSegment>()) { acc, seg -> if (acc.isNotEmpty() && acc.last().tone == seg.tone) acc[acc.lastIndex] = MoodSegment(seg.tone, acc.last().words + seg.words) else acc += seg; acc }
     Canvas(modifier) {
         val gap = 3.dp.toPx()
-        val total = mood.sumOf { it.words }.coerceAtLeast(1)
-        val usable = size.height - gap * (mood.size - 1).coerceAtLeast(0)
+        val total = runs.sumOf { it.words }.coerceAtLeast(1)
+        val usable = size.height - gap * (runs.size - 1).coerceAtLeast(0)
         var y = 0f
-        for (seg in mood) {
+        for (seg in runs) {
             val h = (usable * seg.words / total).coerceAtLeast(9.dp.toPx())
             val c = ToneStyle.of(seg.tone)?.bg?.let { Color(it.r, it.g, it.b) } ?: plain
             drawRoundRect(c, Offset(0f, y), Size(size.width, h), CornerRadius(size.width / 2))

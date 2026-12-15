@@ -144,8 +144,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
             }
             item(key = "title") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(5.dp).height(34.dp).background(tape, RoundedCornerShape(3.dp)))
-                    Spacer(Modifier.width(14.dp))
+                    if (s.color != "Default") { Box(Modifier.width(5.dp).height(34.dp).background(tape, RoundedCornerShape(3.dp))); Spacer(Modifier.width(14.dp)) }
                     Field(s.title, vm::setTitle, stringResource(R.string.editor_title_hint), MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), text, secondary, Modifier.weight(1f), tag = "editor-title")
                 }
             }
@@ -193,7 +192,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
             HorizontalDivider(color = ruleColor())
         }
         // bottom bar
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(glass, strength = 0.72f).onSizeChanged { bottomPx = it.height }) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(glass, strength = 0.94f).onSizeChanged { bottomPx = it.height }) {
             HorizontalDivider(color = ruleColor())
             Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box {

@@ -98,7 +98,7 @@ fun NoteCard(
                     if (note.kind == NoteKind.List) Checklist(note, if (compact) 2 else MAX_ITEMS)
                     else if (note.body.isNotBlank()) Text(
                         note.body, style = MaterialTheme.typography.bodyMedium, color = if (note.title.isBlank()) scheme.onSurface else scheme.onSurfaceVariant,
-                        maxLines = if (compact) 1 else if (note.title.isBlank()) 4 else 3, overflow = TextOverflow.Ellipsis,
+                        maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (!compact && note.labels.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

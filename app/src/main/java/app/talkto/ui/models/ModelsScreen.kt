@@ -97,6 +97,8 @@ data class ModelRow(val info: ModelInfo, val installed: Boolean, val progress: F
 
 @HiltViewModel
 class ModelsViewModel @Inject constructor(private val store: ModelStore, private val downloads: ModelDownloads, private val settings: app.talkto.ui.settings.SettingsRepository) : ViewModel() {
+    /** The speech model Auto would pick for this phone. */
+    val recommendedId: String = app.talkto.model.AutoPick.speech(app.talkto.model.HardwareProfile(CleanupHardware.totalMb, 0), true, settings.language)
     /** 0 = speech models, 1 = cleanup models. */
     val tab = MutableStateFlow(0)
     private val cleanupChoice = MutableStateFlow(settings.cleanupModel)
@@ -165,13 +167,13 @@ private fun SortAndFilter(vm: ModelsViewModel) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RankBy.entries.forEach { r -> FilterChip(by == r, { vm.rank.value = r }, { Text(stringResource(when (r) { RankBy.Recommended -> R.string.sort_recommended; RankBy.Size -> R.string.sort_size; RankBy.Languages -> R.string.sort_languages })) }, Modifier.testTag("sort-${r.name}")) }
         }
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { item {
             ModelFilter.entries.filter { it != ModelFilter.All }.forEach { f ->
                 FilterChip(flt == f, { vm.filter.value = if (flt == f) ModelFilter.All else f }, {
                     Text(stringResource(when (f) { ModelFilter.Downloaded -> R.string.filter_downloaded; ModelFilter.EnglishOnly -> R.string.filter_english; ModelFilter.ManyLanguages -> R.string.filter_many; ModelFilter.SensesTone -> R.string.filter_senses_tone; ModelFilter.Under500Mb -> R.string.filter_under_500; ModelFilter.All -> R.string.filter_all }))
                 }, Modifier.testTag("filter-${f.name}"))
             }
-        }
+        } }
     }
 }
 
@@ -221,7 +223,7 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onRemove: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(r.info.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                Text(stringResource(if (r.info.tones) R.string.models_tone_yes else R.string.models_tone_no), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(if (r.info.tones) R.string.models_tone_yes else R.string.models_tone_no), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(r.info.blurb, style = MaterialTheme.typography.bodyMedium)
             Text(r.info.license, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -239,7 +241,10 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onRemove: () -> Unit) {
                 else -> {
                     if (r.partial) Text(stringResource(R.string.models_paused), style = MaterialTheme.typography.bodySmall)
                     r.error?.let { Text(stringResource(R.string.models_failed, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    Button({ vm.download(r.info.id) }, Modifier.testTag("download-${r.info.id}")) { Text(stringResource(R.string.models_download, sizeText(r.info.downloadMb))) }
+                    val label = stringResource(R.string.models_download, sizeText(r.info.downloadMb))
+                    // Only the model this phone would pick gets the filled button; the others are quieter.
+                    if (r.info.id == vm.recommendedId) Button({ vm.download(r.info.id) }, Modifier.testTag("download-${r.info.id}")) { Text(label) }
+                    else androidx.compose.material3.FilledTonalButton({ vm.download(r.info.id) }, Modifier.testTag("download-${r.info.id}")) { Text(label) }
                 }
             }
         }

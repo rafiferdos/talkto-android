@@ -180,7 +180,7 @@ fun LiveContent(
 
     Box(Modifier.fillMaxSize().background(Ink).testTag("live-page")) {
         GradientWaves(if (paused) 0f else level, Modifier.fillMaxSize(), tint = ToneColors.rgb(newestTone))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.copy(alpha = 0.86f), 0.55f to Ink.copy(alpha = 0.62f), 1f to Ink.copy(alpha = 0.05f))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.copy(alpha = 0.94f), 0.55f to Ink.copy(alpha = 0.84f), 1f to Ink.copy(alpha = 0.62f))))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onMinimize, Modifier.testTag("live-minimize")) { Icon(Lucide.ChevronDown, stringResource(R.string.live_minimize), tint = Paper) }

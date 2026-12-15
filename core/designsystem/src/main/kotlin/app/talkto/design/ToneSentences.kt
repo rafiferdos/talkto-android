@@ -58,15 +58,15 @@ fun ToneSentence(text: String, tone: String?, textSize: TextUnit, plain: Color, 
     }
     val pop by animateFloatAsState(1f, spring(0.55f, Spring.StiffnessMedium), label = "pop")
     val badge = textSize.value.dp * 0.95f
-    Box(modifier.padding(top = badge * 0.7f, start = badge * 0.6f).scale(0.92f + 0.08f * pop).alpha(pop.coerceIn(0f, 1f)), contentAlignment = Alignment.TopStart) {
+    Box(modifier.padding(top = badge * 0.7f, start = badge * 0.3f).scale(0.92f + 0.08f * pop).alpha(pop.coerceIn(0f, 1f)), contentAlignment = Alignment.TopStart) {
         Text(
             text,
-            Modifier.testTag("sentence").background(look.bg.toColor(), RoundedCornerShape(textSize.value.dp * 0.55f)).padding(horizontal = textSize.value.dp * 0.6f, vertical = textSize.value.dp * 0.35f),
+            Modifier.testTag("sentence").background(look.bg.toColor(), RoundedCornerShape(textSize.value.dp * 0.55f)).padding(horizontal = textSize.value.dp * 0.45f, vertical = textSize.value.dp * 0.28f),
             color = look.fg.toColor(), fontSize = textSize, lineHeight = textSize * 1.18f, fontWeight = FontWeight.SemiBold,
         )
         Text(
             look.emoji,
-            Modifier.testTag("sentence-emoji").semantics { contentDescription = tone ?: "" }.offset(x = -badge * 0.45f, y = -badge * 0.62f).scale(pop),
+            Modifier.testTag("sentence-emoji").semantics { contentDescription = tone ?: "" }.offset(x = -badge * 0.3f, y = -badge * 0.62f).scale(pop),
             fontSize = textSize * 0.95f,
         )
     }
