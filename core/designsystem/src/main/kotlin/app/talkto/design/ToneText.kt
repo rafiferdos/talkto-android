@@ -30,7 +30,7 @@ import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.OrbTone
 import app.talkto.model.ToneKind
 
-private fun tint(tone: String): Color = OrbTone.tint(tone).let { Color(it.r, it.g, it.b) }
+private fun tint(tone: String): Color = (app.talkto.model.ToneColors.rgb(tone) ?: OrbTone.tint(tone)).let { Color(it.r, it.g, it.b) }
 
 /**
  * "How it sounded": words inside an emotion or delivery span get a tinted highlight (Calm is the neutral voice and is not tinted),

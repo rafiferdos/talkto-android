@@ -4,7 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -38,7 +36,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
-import app.talkto.model.OrbTone
+import app.talkto.design.StrandsOrb
+import app.talkto.model.OrbMode
 import app.talkto.voice.Failure
 import app.talkto.voice.VoiceController
 import app.talkto.voice.VoiceState
@@ -72,19 +71,19 @@ fun rememberVoiceStarter(vm: VoiceViewModel = hiltViewModel()): () -> Unit {
 
 /** The recording card and the result messages, drawn over whatever screen is open. */
 @Composable
-fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Modifier = Modifier, vm: VoiceViewModel = hiltViewModel()) {
+fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Modifier = Modifier, onLivePage: Boolean = false, onOpenLive: () -> Unit = {}, vm: VoiceViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
         when (val s = state) {
-            is VoiceState.Recording -> Card {
-                Orb(s.level)
+            is VoiceState.Recording -> if (!onLivePage) Card(onOpenLive) {
+                StrandsOrb(s.level, Modifier.size(56.dp), mode = if (s.paused) OrbMode.Idle else OrbMode.Listening)
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.voice_listening), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(if (s.paused) R.string.live_paused else R.string.voice_listening), style = MaterialTheme.typography.titleMedium)
                     Text("%d:%02d".format(s.seconds / 60, s.seconds % 60), style = MaterialTheme.typography.bodyMedium, color = if (s.seconds >= 570) Color(0xFFB36B00) else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 FilledIconButton(vm::stop, Modifier.testTag("voice-stop")) { Icon(Icons.Filled.Stop, stringResource(R.string.voice_stop)) }
             }
-            VoiceState.Transcribing -> Card {
+            VoiceState.Transcribing -> if (!onLivePage) Card(onOpenLive) {
                 CircularProgressIndicator(Modifier.size(32.dp))
                 Text(stringResource(R.string.voice_transcribing), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             }
@@ -103,8 +102,8 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
 }
 
 @Composable
-private fun Card(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) = Surface(
-    Modifier.fillMaxWidth().testTag("voice-card"), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHighest, tonalElevation = 6.dp, shadowElevation = 6.dp,
+private fun Card(onClick: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) = Surface(
+    Modifier.fillMaxWidth().testTag("voice-card").clickable(onClickLabel = stringResource(R.string.live_return), onClick = onClick), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHighest, tonalElevation = 6.dp, shadowElevation = 6.dp,
 ) { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp), content = content) }
 
 @Composable
@@ -115,18 +114,5 @@ private fun Message(text: String, action: String, onAction: () -> Unit, onDismis
             Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyMedium)
             TextButton(onAction) { Text(action, color = MaterialTheme.colorScheme.inversePrimary) }
         }
-    }
-}
-
-/** A glowing ball that swells with the voice (the AGSL orb of M9 replaces it). */
-@Composable
-private fun Orb(level: Float) {
-    val tint = OrbTone.DEFAULT
-    val c = Color(tint.r, tint.g, tint.b)
-    Canvas(Modifier.size(56.dp)) {
-        val r = size.minDimension / 2 * (0.62f + 0.38f * kotlin.math.sqrt(level.coerceIn(0f, 1f) * 3f).coerceAtMost(1f))
-        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.9f), c.copy(alpha = 0.25f), Color.Transparent), center = Offset(size.width / 2, size.height / 2), radius = size.minDimension / 2), radius = size.minDimension / 2)
-        drawCircle(Color(0xFF14161C), radius = r)
-        drawCircle(c, radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
     }
 }

@@ -32,4 +32,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     var language: String
         get() = prefs.getString("language", "en")!!.takeIf { it == "auto" } ?: "en"
         set(v) { prefs.edit().putString("language", if (v == "auto") "auto" else "en").apply() }
+
+    /** Size of the words on the live page, 28..64 sp. */
+    var liveTextSp: Float
+        get() = prefs.getFloat("live_text_sp", 44f).coerceIn(28f, 64f)
+        set(v) { prefs.edit().putFloat("live_text_sp", v.coerceIn(28f, 64f)).apply() }
+
+    /** Which Strands palette the orb wears (an [app.talkto.model.OrbLook] palette id). */
+    var orbPalette: String
+        get() = prefs.getString("orb_palette", "siri") ?: "siri"
+        set(v) { prefs.edit().putString("orb_palette", v).apply() }
 }

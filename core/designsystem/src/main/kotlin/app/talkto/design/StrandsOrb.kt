@@ -24,18 +24,26 @@ import app.talkto.model.OrbMode
 import app.talkto.model.OrbPalette
 import app.talkto.model.Rgb
 
-/** Calls [onFrame] with the seconds since the previous frame, once per display frame, and returns a counter to read in a draw block so it redraws. */
+/**
+ * Calls [onFrame] with the seconds since the previous frame, once per display frame, and returns a counter to read in a draw block so it redraws.
+ * With reduced motion it draws two frames (so the picture is settled) and then stops: a frozen picture costs nothing.
+ */
 @Composable
 internal fun frameTick(onFrame: (Double) -> Unit): MutableLongState {
     val tick = remember { mutableLongStateOf(0L) }
     val callback = rememberUpdatedState(onFrame)
-    LaunchedEffect(Unit) {
+    val reduced = LocalReducedMotion.current
+    LaunchedEffect(reduced) {
         var last = 0L
-        while (true) androidx.compose.runtime.withFrameNanos { now ->
-            val dt = if (last == 0L) 0.0 else ((now - last) / 1e9).coerceAtMost(0.1)
-            last = now
-            callback.value(dt)
-            tick.longValue = now
+        var frames = 0
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { now ->
+                val dt = if (last == 0L) 0.0 else ((now - last) / 1e9).coerceAtMost(0.1)
+                last = now
+                callback.value(dt)
+                tick.longValue = now
+            }
+            if (reduced && ++frames >= 2) break
         }
     }
     return tick

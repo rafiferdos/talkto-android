@@ -121,4 +121,15 @@ class FakeSpeechEngine(
     }
 
     override fun unload() = Unit
+
+    companion object {
+        /** What the demo engine "hears", one sentence per spoken phrase, with the tones Kitten would mark. */
+        val DEMO_SCRIPT = listOf(
+            "Okay so I just got the news [Pause_medium] [Excitement]we actually won the contract![/Excitement]",
+            "[Angry]But the delivery date is completely wrong and nobody told me[/Angry]",
+            "[Laughing]honestly that is hilarious[/Laughing] [Pause_medium] I could not believe it",
+            "[Sad]I really thought we had more time[/Sad]",
+            "[Calm]Anyway, let us fix it tomorrow morning and move on.[/Calm]",
+        )
+    }
 }

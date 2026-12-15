@@ -158,6 +158,24 @@
     <string name="voice_permission">talkto needs the microphone to record voice notes.</string>
     <string name="voice_unsupported">Speech recognition needs an ARM64 phone with dot-product support; this build uses a demo transcript instead.</string>
 
+    <!-- Live page -->
+    <string name="live_speak_hint">Start speaking…</string>
+    <string name="live_listening">Listening</string>
+    <string name="live_paused">Paused</string>
+    <string name="live_done">Done</string>
+    <string name="live_done_desc">Done: save the voice note</string>
+    <string name="live_pause">Pause</string>
+    <string name="live_resume">Resume</string>
+    <string name="live_discard">Discard</string>
+    <string name="live_discard_q">Discard this recording?</string>
+    <string name="live_discard_text">Nothing is saved.</string>
+    <string name="live_copy">Copy text</string>
+    <string name="live_minimize">Keep recording and go back</string>
+    <string name="live_text_size">Text size</string>
+    <string name="live_tone_hint">Words are coloured by tone with the Small or Medium model.</string>
+    <string name="live_tone_action">Models</string>
+    <string name="live_return">Recording. Tap to see your words.</string>
+
     <!-- Models -->
     <string name="drawer_models">Models</string>
     <string name="models_title">Speech models</string>

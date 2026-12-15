@@ -19,5 +19,5 @@ object SpeechModule {
 
     /** The real engine on an ARM64 phone with dot-product and FP16 (the CPU the native build needs), a demo transcript elsewhere (emulator). */
     @Provides @Singleton fun engine(@ApplicationContext c: Context, store: ModelStore): SpeechEngine =
-        if (NativeSpeechEngine.supported()) NativeSpeechEngine(c, store) else FakeSpeechEngine()
+        if (NativeSpeechEngine.supported()) NativeSpeechEngine(c, store) else FakeSpeechEngine(script = FakeSpeechEngine.DEMO_SCRIPT)
 }
