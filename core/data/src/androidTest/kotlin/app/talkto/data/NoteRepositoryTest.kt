@@ -179,6 +179,15 @@ class NoteRepositoryTest {
         assertFalse(s.query(NoteFilter()).single().labels.contains("home"))
     }
 
+    @Test fun a_label_can_be_created_before_any_note_uses_it() = runTest {
+        s.createLabel("  errands ")
+        s.createLabel("ERRANDS")   // same name in another case: no second label
+        assertEquals(listOf("errands"), s.labels())
+        assertThrowsSuspend<IllegalArgumentException> { s.createLabel("   ") }
+        val n = s.upsert(note("a").copy(labels = listOf("Errands")))
+        assertEquals(listOf("errands"), n.labels)   // the existing spelling wins
+    }
+
     @Test fun manual_order_wins_inside_a_group_and_a_new_note_goes_on_top() = runTest {
         val a = s.upsert(note("a")); clock.advance(Duration.ofSeconds(1))
         val b = s.upsert(note("b")); clock.advance(Duration.ofSeconds(1))

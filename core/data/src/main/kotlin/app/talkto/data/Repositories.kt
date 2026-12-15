@@ -183,6 +183,13 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
 
     suspend fun labels(): List<String> = dao.labelNames()
 
+    /** Creates a label that no note carries yet (the Edit labels screen). An existing name (any case) is left as it is. */
+    suspend fun createLabel(name: String) {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "A label needs a name." }
+        dao.ensureLabel(clean)
+    }
+
     fun observeLabels(): Flow<List<String>> = db.invalidationTracker.createFlow("labels").map { dao.labelNames() }
 
     /** Renames a label; refuses a name another label already has (case-insensitive). */

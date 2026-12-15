@@ -1,4 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">talkto</string>
+
+    <!-- Drawer -->
+    <string name="drawer_notes">Notes</string>
+    <string name="drawer_archive">Archive</string>
+    <string name="drawer_trash">Trash</string>
+    <string name="drawer_labels">Labels</string>
+    <string name="drawer_edit_labels">Edit labels</string>
+    <string name="open_drawer">Open navigation drawer</string>
+
+    <!-- Search and filters -->
+    <string name="search_hint">Search your notes</string>
+    <string name="search_clear">Clear search</string>
+    <string name="filter_lists">Lists</string>
+    <string name="filter_images">Images</string>
+    <string name="filter_voice">Voice</string>
+    <string name="filter_colour">Colour</string>
+    <string name="view_as_list">List view</string>
+    <string name="view_as_grid">Grid view</string>
+
+    <!-- Sections -->
+    <string name="section_pinned">Pinned</string>
+    <string name="section_others">Others</string>
+
+    <!-- Empty states -->
+    <string name="empty_notes">Notes you add appear here</string>
+    <string name="empty_archive">Your archived notes appear here</string>
+    <string name="empty_trash">No notes in the trash</string>
+    <string name="empty_trash_hint">Notes you delete stay here for 7 days.</string>
+    <string name="empty_search">No matching notes</string>
+    <string name="empty_search_hint">Try other words, or turn off a filter.</string>
+    <string name="empty_label">No notes with the label \"%1$s\" yet</string>
+
+    <!-- Trash banner -->
+    <string name="trash_banner">Notes in the trash are deleted after 7 days.</string>
+    <string name="empty_trash_action">Empty trash</string>
+
+    <!-- Selection bar -->
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="action_clear_selection">Clear selection</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Unarchive</string>
+    <string name="action_trash">Move to trash</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_delete_forever">Delete forever</string>
+    <string name="action_colour">Colour</string>
+    <string name="action_more">More</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_duplicate">Make a copy</string>
+    <string name="action_copy_text">Copy text</string>
+
+    <!-- New note -->
+    <string name="new_note">New note</string>
+    <string name="new_note_text">Note</string>
+    <string name="new_note_list">List</string>
+    <string name="close_menu">Close menu</string>
+
+    <!-- Snackbars -->
+    <string name="undo">Undo</string>
+    <plurals name="snack_archived">
+        <item quantity="one">Note archived</item>
+        <item quantity="other">%d notes archived</item>
+    </plurals>
+    <plurals name="snack_unarchived">
+        <item quantity="one">Note unarchived</item>
+        <item quantity="other">%d notes unarchived</item>
+    </plurals>
+    <plurals name="snack_trashed">
+        <item quantity="one">Note moved to the trash</item>
+        <item quantity="other">%d notes moved to the trash</item>
+    </plurals>
+    <plurals name="snack_restored">
+        <item quantity="one">Note restored</item>
+        <item quantity="other">%d notes restored</item>
+    </plurals>
+    <plurals name="snack_deleted">
+        <item quantity="one">Note deleted</item>
+        <item quantity="other">%d notes deleted</item>
+    </plurals>
+    <string name="snack_copied">Copied to the clipboard</string>
+    <string name="snack_duplicated">Copy made</string>
+    <string name="snack_trash_emptied">Trash emptied</string>
+
+    <!-- Delete forever dialog (singular for one note, unlike the desktop) -->
+    <plurals name="delete_forever_title">
+        <item quantity="one">Delete this note forever?</item>
+        <item quantity="other">Delete these %d notes forever?</item>
+    </plurals>
+    <plurals name="delete_forever_text">
+        <item quantity="one">The note, its pictures and recording are removed. This can\'t be undone.</item>
+        <item quantity="other">The notes, their pictures and recordings are removed. This can\'t be undone.</item>
+    </plurals>
+    <string name="empty_trash_title">Empty the trash?</string>
+    <string name="empty_trash_text">Every note in the trash, with its pictures and recordings, is removed. This can\'t be undone.</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- Cards -->
+    <string name="card_untitled">Untitled</string>
+    <string name="card_pinned">Pinned</string>
+    <string name="card_has_audio">Voice note</string>
+    <plurals name="card_completed">
+        <item quantity="one">%d completed item</item>
+        <item quantity="other">%d completed items</item>
+    </plurals>
+    <string name="card_more_items">+%d more</string>
+
+    <!-- Edit labels -->
+    <string name="labels_title">Edit labels</string>
+    <string name="labels_create_hint">Create new label</string>
+    <string name="labels_create">Create</string>
+    <string name="labels_rename">Rename</string>
+    <string name="labels_delete">Delete label</string>
+    <string name="labels_empty">Labels you create appear here</string>
+    <string name="labels_exists">A label with this name already exists</string>
+    <string name="navigate_back">Navigate back</string>
+
+    <!-- Editor placeholder until M6 -->
+    <string name="editor_soon">The editor arrives in the next step</string>
 </resources>

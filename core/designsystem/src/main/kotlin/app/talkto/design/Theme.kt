@@ -95,6 +95,9 @@ fun ColorScheme.toAmoled(): ColorScheme = copy(
  */
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
+/** True while the app's own theme (not the system's) is dark: note cards pick their light or dark colour variant from it. */
+val LocalIsDark = staticCompositionLocalOf { false }
+
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
@@ -139,7 +142,7 @@ fun TalktoTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable 
             }
         }
     }
-    CompositionLocalProvider(LocalReducedMotion provides reduced) {
+    CompositionLocalProvider(LocalReducedMotion provides reduced, LocalIsDark provides dark) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = if (reduced) MotionScheme.standard() else MotionScheme.expressive(),
