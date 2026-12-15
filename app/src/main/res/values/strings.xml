@@ -121,6 +121,20 @@
     <string name="labels_exists">A label with this name already exists</string>
     <string name="navigate_back">Navigate back</string>
 
-    <!-- Editor placeholder until M6 -->
-    <string name="editor_soon">The editor arrives in the next step</string>
+    <!-- Editor -->
+    <string name="editor_title_hint">Title</string>
+    <string name="editor_body_hint">Note</string>
+    <string name="editor_item_hint">List item</string>
+    <string name="editor_add_item">Add item</string>
+    <string name="editor_remove_item">Remove item</string>
+    <string name="editor_check_item">Done</string>
+    <string name="editor_show_completed">Completed items</string>
+    <string name="editor_to_list">Show checkboxes</string>
+    <string name="editor_to_text">Hide checkboxes</string>
+    <string name="editor_add_image">Add picture</string>
+    <string name="editor_remove_image">Remove picture</string>
+    <string name="editor_labels">Labels</string>
+    <string name="editor_no_labels">Create labels from the drawer first</string>
+    <string name="editor_delete">Delete</string>
+    <string name="editor_empty_trashed">Empty note moved to the trash</string>
 </resources>

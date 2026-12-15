@@ -1,19 +1,13 @@
 package app.talkto.nav
 
 import android.net.Uri
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import app.talkto.R
+import app.talkto.ui.editor.EditorScreen
 import app.talkto.ui.home.EditLabelsScreen
 import app.talkto.ui.home.HomeRoute
 
@@ -45,8 +39,7 @@ fun AppNav() {
                 navArgument("label") { type = NavType.StringType; defaultValue = "" },
             ),
         ) {
-            // The editor lands in M6; until then a card opens this placeholder so the route and the transition target exist.
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.editor_soon)) }
+            EditorScreen(onBack = { nav.popBackStack() })
         }
     }
 }

@@ -1,0 +1,175 @@
+package app.talkto.ui.editor
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.talkto.data.NoteRepository
+import app.talkto.model.FileStore
+import app.talkto.model.Note
+import app.talkto.model.NoteItem
+import app.talkto.model.NoteKind
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+data class EditItem(val key: Long, val text: String, val checked: Boolean)
+
+data class EditorState(
+    val loaded: Boolean = false,
+    val id: Long = 0,
+    val kind: NoteKind = NoteKind.Text,
+    val title: String = "",
+    val body: String = "",
+    val items: List<EditItem> = emptyList(),
+    val color: String = "Default",
+    val labels: List<String> = emptyList(),
+    val images: List<String> = emptyList(),
+    val pinned: Boolean = false,
+    val archived: Boolean = false,
+    val allLabels: List<String> = emptyList(),
+    /** Key of the checklist row that should take the keyboard focus next. */
+    val focusKey: Long? = null,
+) {
+    val isEmpty get() = title.isBlank() && body.isBlank() && items.all { it.text.isBlank() } && images.isEmpty()
+}
+
+/**
+ * Edits one note. Every change is saved 600 ms after the last one (and at once on [flush]). A new note that is still empty is never
+ * stored; an existing note emptied by the user goes to the trash. Rules carried over from the desktop editor.
+ */
+@OptIn(FlowPreview::class)
+@HiltViewModel
+class EditorViewModel @Inject constructor(
+    private val notes: NoteRepository,
+    private val files: FileStore,
+    @ApplicationContext private val context: Context,
+    saved: SavedStateHandle,
+) : ViewModel() {
+    private val argId: Long = saved["id"] ?: 0L
+    private val argKind: String = saved["kind"] ?: "Text"
+    private val argLabel: String = saved["label"] ?: ""
+
+    private val _state = MutableStateFlow(EditorState())
+    val state: StateFlow<EditorState> = _state
+    private var original: Note? = null
+    private var nextKey = 1L
+    private var saveJob: Job? = null
+    private val lock = Mutex()
+    @Volatile private var deleted = false
+    /** True once the user left with an emptied existing note and it was trashed (the screen shows the message). */
+    val trashedEmpty = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            val existing = if (argId != 0L) notes.get(argId) else null
+            original = existing
+            val kind = existing?.kind ?: if (argKind == "List") NoteKind.List else NoteKind.Text
+            _state.value = EditorState(
+                loaded = true, id = existing?.id ?: 0, kind = kind, title = existing?.title.orEmpty(), body = existing?.body.orEmpty(),
+                items = existing?.items?.map { EditItem(nextKey++, it.text, it.checked) } ?: if (kind == NoteKind.List) listOf(EditItem(nextKey++, "", false)) else emptyList(),
+                color = existing?.color ?: "Default", labels = existing?.labels ?: listOfNotNull(argLabel.ifBlank { null }),
+                images = existing?.images.orEmpty(), pinned = existing?.pinned ?: false, archived = existing?.archived ?: false,
+            )
+            notes.observeLabels().collect { l -> _state.value = _state.value.copy(allLabels = l) }
+        }
+    }
+
+    private fun change(f: (EditorState) -> EditorState) { _state.value = f(_state.value); scheduleSave() }
+
+    fun setTitle(t: String) = change { it.copy(title = t) }
+    fun setBody(t: String) = change { it.copy(body = t) }
+    fun setColor(c: String) = change { it.copy(color = c) }
+    fun togglePin() = change { it.copy(pinned = !it.pinned, archived = false) }
+    fun toggleArchive() = change { it.copy(archived = !it.archived, pinned = false) }
+    fun toggleLabel(name: String) = change { it.copy(labels = if (name in it.labels) it.labels - name else it.labels + name) }
+    fun removeImage(path: String) = change { it.copy(images = it.images - path) }
+
+    fun setItemText(key: Long, text: String) = change { s -> s.copy(items = s.items.map { if (it.key == key) it.copy(text = text) else it }) }
+
+    /** Ticking moves an item to the end of the completed ones; unticking puts it back among the open ones, last. */
+    fun toggleItem(key: Long) = change { s ->
+        val item = s.items.firstOrNull { it.key == key } ?: return@change s
+        val rest = s.items - item
+        s.copy(items = rest + item.copy(checked = !item.checked))
+    }
+
+    /** Enter in a row: a new empty row right after it, which takes the focus. */
+    fun addItemAfter(key: Long?) = change { s ->
+        val k = nextKey++
+        val at = if (key == null) s.items.indexOfLast { !it.checked } else s.items.indexOfFirst { it.key == key }
+        val items = s.items.toMutableList().also { it.add((at + 1).coerceAtMost(it.size), EditItem(k, "", false)) }
+        s.copy(items = items, focusKey = k)
+    }
+
+    /** Backspace on an empty row removes it and moves the focus to the row above. */
+    fun removeItem(key: Long) = change { s ->
+        val i = s.items.indexOfFirst { it.key == key }
+        val above = s.items.getOrNull(i - 1)?.key
+        s.copy(items = s.items.filter { it.key != key }, focusKey = above)
+    }
+
+    fun focusHandled() { _state.value = _state.value.copy(focusKey = null) }
+
+    /** Text to checklist: one row per line. Checklist to text: the rows joined by newlines. */
+    fun toggleKind() = change { s ->
+        if (s.kind == NoteKind.Text) {
+            val rows = s.body.lines().filter { it.isNotBlank() }.map { EditItem(nextKey++, it.trim(), false) }
+            s.copy(kind = NoteKind.List, items = rows.ifEmpty { listOf(EditItem(nextKey++, "", false)) }, body = "")
+        } else s.copy(kind = NoteKind.Text, body = s.items.filter { it.text.isNotBlank() }.joinToString("\n") { it.text }, items = emptyList())
+    }
+
+    fun addImage(uri: Uri) {
+        viewModelScope.launch {
+            val path = withContext(Dispatchers.IO) {
+                runCatching {
+                    val type = context.contentResolver.getType(uri).orEmpty()
+                    val rel = files.imagePath(if (type.endsWith("png")) "png" else if (type.endsWith("webp")) "webp" else "jpg")
+                    context.contentResolver.openInputStream(uri)!!.use { i -> files.file(rel).outputStream().use { o -> i.copyTo(o) } }
+                    rel
+                }.getOrNull()
+            }
+            if (path != null) change { it.copy(images = it.images + path) }
+        }
+    }
+
+    private fun scheduleSave() {
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch { delay(600); save() }
+    }
+
+    /** Saves now (leaving the screen, going to the background). */
+    suspend fun flush() { saveJob?.cancel(); save(final = true) }
+
+    private suspend fun save(final: Boolean = false): Unit = lock.withLock {
+        val s = _state.value
+        if (!s.loaded || deleted) return@withLock
+        if (s.isEmpty) {
+            if (s.id != 0L && final) { notes.trash(s.id); trashedEmpty.value = true }
+            return@withLock
+        }
+        val base = original ?: Note.blank(s.kind)
+        val saved = notes.upsert(
+            base.copy(
+                id = s.id, title = s.title, body = if (s.kind == NoteKind.Text) s.body else "", kind = s.kind, color = s.color, pinned = s.pinned, archived = s.archived,
+                items = if (s.kind == NoteKind.List) s.items.map { NoteItem(0, it.text, it.checked) } else emptyList(), labels = s.labels, images = s.images,
+                trashedAt = null,
+            ),
+        )
+        original = saved
+        if (s.id == 0L) _state.value = _state.value.copy(id = saved.id)
+    }
+
+    fun trashNote() { deleted = true; saveJob?.cancel(); viewModelScope.launch { _state.value.id.takeIf { it != 0L }?.let { notes.trash(it) } } }
+}
