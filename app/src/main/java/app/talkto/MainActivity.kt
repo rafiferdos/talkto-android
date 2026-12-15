@@ -1,30 +1,45 @@
 package app.talkto
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.design.TalktoTheme
-import app.talkto.design.ThemeSettings
 import app.talkto.model.FileStore
 import app.talkto.nav.AppNav
 import app.talkto.ui.LocalFileStore
+import app.talkto.ui.settings.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var files: FileStore
+    @Inject lateinit var settings: SettingsRepository
+    private var request by mutableStateOf<LaunchRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) request = LaunchRequest.from(intent)
         setContent {
-            // ThemeSettings come from Settings > Appearance in M10; the defaults are system mode with dynamic colour.
-            TalktoTheme(ThemeSettings()) {
-                CompositionLocalProvider(LocalFileStore provides files) { AppNav() }
+            val theme by settings.theme.collectAsStateWithLifecycle()
+            TalktoTheme(theme) {
+                CompositionLocalProvider(LocalFileStore provides files) { AppNav(request) { request = null } }
             }
         }
+    }
+
+    /** The tile, a share or a notification tap arrives here (the activity is single-task). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        request = LaunchRequest.from(intent)
     }
 }

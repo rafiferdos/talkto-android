@@ -12,9 +12,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.talkto.ui.editor.EditorScreen
+import app.talkto.ui.history.HistoryScreen
+import app.talkto.ui.history.WordListScreen
 import app.talkto.ui.home.EditLabelsScreen
 import app.talkto.ui.home.HomeRoute
 import app.talkto.ui.models.ModelsScreen
+import app.talkto.ui.settings.SettingsScreen
 import app.talkto.ui.voice.VoiceHost
 import app.talkto.ui.voice.rememberVoiceStarter
 
@@ -22,15 +25,25 @@ object Routes {
     const val HOME = "home"
     const val LABELS = "labels/edit"
     const val MODELS = "models"
+    const val SETTINGS = "settings"
+    const val HISTORY = "history"
+    const val WORDS = "words"
     const val NOTE = "note/{id}?kind={kind}&label={label}"
     fun note(id: Long) = "note/$id"
     fun newNote(kind: String, label: String?) = "note/0?kind=$kind&label=${Uri.encode(label.orEmpty())}"
 }
 
 @Composable
-fun AppNav() {
+fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Unit = {}) {
     val nav = rememberNavController()
     val startVoice = rememberVoiceStarter()
+    androidx.compose.runtime.LaunchedEffect(request) {
+        when (request) {
+            is app.talkto.LaunchRequest.StartVoice -> { startVoice(); onRequestHandled() }
+            is app.talkto.LaunchRequest.OpenNote -> { nav.navigate(Routes.note(request.id)); onRequestHandled() }
+            null -> Unit
+        }
+    }
     Box(Modifier.fillMaxSize()) {
     NavHost(nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
@@ -40,9 +53,15 @@ fun AppNav() {
                 onEditLabels = { nav.navigate(Routes.LABELS) },
                 onVoice = startVoice,
                 onModels = { nav.navigate(Routes.MODELS) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
+                onHistory = { nav.navigate(Routes.HISTORY) },
+                onWords = { nav.navigate(Routes.WORDS) },
             )
         }
         composable(Routes.LABELS) { EditLabelsScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.HISTORY) { HistoryScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.WORDS) { WordListScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.MODELS) { ModelsScreen(onBack = { nav.popBackStack() }) }
         composable(
             Routes.NOTE,

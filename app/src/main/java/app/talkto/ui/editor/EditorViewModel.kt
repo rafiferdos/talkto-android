@@ -39,6 +39,9 @@ data class EditorState(
     val pinned: Boolean = false,
     val archived: Boolean = false,
     val allLabels: List<String> = emptyList(),
+    /** A voice note keeps its recording and its annotated transcript; both are read-only here. */
+    val audioPath: String? = null,
+    val enrichText: String? = null,
     /** Key of the checklist row that should take the keyboard focus next. */
     val focusKey: Long? = null,
 ) {
@@ -80,7 +83,7 @@ class EditorViewModel @Inject constructor(
                 loaded = true, id = existing?.id ?: 0, kind = kind, title = existing?.title.orEmpty(), body = existing?.body.orEmpty(),
                 items = existing?.items?.map { EditItem(nextKey++, it.text, it.checked) } ?: if (kind == NoteKind.List) listOf(EditItem(nextKey++, "", false)) else emptyList(),
                 color = existing?.color ?: "Default", labels = existing?.labels ?: listOfNotNull(argLabel.ifBlank { null }),
-                images = existing?.images.orEmpty(), pinned = existing?.pinned ?: false, archived = existing?.archived ?: false,
+                images = existing?.images.orEmpty(), audioPath = existing?.audioPath, enrichText = existing?.enrichText, pinned = existing?.pinned ?: false, archived = existing?.archived ?: false,
             )
             notes.observeLabels().collect { l -> _state.value = _state.value.copy(allLabels = l) }
         }
@@ -164,7 +167,7 @@ class EditorViewModel @Inject constructor(
             base.copy(
                 id = s.id, title = s.title, body = if (s.kind == NoteKind.Text) s.body else "", kind = s.kind, color = s.color, pinned = s.pinned, archived = s.archived,
                 items = if (s.kind == NoteKind.List) s.items.map { NoteItem(0, it.text, it.checked) } else emptyList(), labels = s.labels, images = s.images,
-                trashedAt = null,
+                trashedAt = null, audioPath = s.audioPath ?: base.audioPath, enrichText = s.enrichText ?: base.enrichText,
             ),
         )
         original = saved

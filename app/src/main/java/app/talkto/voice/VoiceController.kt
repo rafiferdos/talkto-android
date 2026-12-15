@@ -56,6 +56,7 @@ class VoiceController @Inject constructor(
     private val files: FileStore,
     private val engine: SpeechEngine,
     private val store: ModelStore,
+    private val settings: app.talkto.ui.settings.SettingsRepository? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
@@ -106,7 +107,7 @@ class VoiceController @Inject constructor(
         if (AudioLevel.peak(pcm) < 0.01f) return VoiceState.Failed(Failure.Silent)
         val floats = FloatArray(pcm.size / 2).also { f -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in f.indices) f[i] = b.getShort(i * 2) / 32768f }
         val started = System.currentTimeMillis()
-        val result = engine.transcribe(floats, store.selected, "en")
+        val result = engine.transcribe(floats, store.selected, settings?.language ?: "en")
         val words = dictations.words()
         val text = WordList.apply(result.text, words).trim()
         if (text.isEmpty()) return VoiceState.Failed(Failure.Empty)

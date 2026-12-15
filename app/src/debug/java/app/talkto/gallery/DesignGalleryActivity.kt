@@ -109,6 +109,16 @@ private fun Gallery(settings: ThemeSettings, onChange: (ThemeSettings) -> Unit, 
                     }
                 }
             }
+            if (section == "all" || section == "tone") item {
+                Heading("How it sounded")
+                val c = NoteColorTokens.of("Default", dark)
+                Surface(color = c.fill, shape = MaterialTheme.shapes.medium, modifier = Modifier.padding(top = 8.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)) {
+                    app.talkto.design.ToneText(
+                        app.talkto.model.AnnotatedTranscript.parse("[Sad][Whispering]I'm ((sorry)) about that, really (truly)[/Whispering][/Sad] [Sigh] okay [Pause_long] then [Excitement]this is great news[/Excitement] [Pause_medium] [Calm]see you soon[/Calm] [Accent='british-english']"),
+                        c.text, c.secondary, Modifier.padding(16.dp),
+                    )
+                }
+            }
             if (section == "all" || section == "type") item { TypeScale() }
             if (section == "all" || section == "components") item { Components() }
         }

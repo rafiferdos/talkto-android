@@ -51,11 +51,14 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.FindReplace
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RestoreFromTrash
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.AlertDialog
@@ -122,8 +125,11 @@ fun HomeRoute(
     onEditLabels: () -> Unit,
     onVoice: (() -> Unit)? = null,
     onModels: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
+    onHistory: (() -> Unit)? = null,
+    onWords: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
-) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels)
+) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels, onSettings, onHistory, onWords)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,6 +140,9 @@ fun HomeScreen(
     onEditLabels: () -> Unit,
     onVoice: (() -> Unit)? = null,
     onModels: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
+    onHistory: (() -> Unit)? = null,
+    onWords: (() -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -163,7 +172,7 @@ fun HomeScreen(
         gesturesEnabled = !state.selecting,
         drawerContent = {
             ModalDrawerSheet {
-                DrawerContent(state, onSelect = { scope.launch { drawer.close() } }, vm = vm, onEditLabels = { scope.launch { drawer.close() }; onEditLabels() }, onModels = onModels?.let { m -> { scope.launch { drawer.close() }; m() } })
+                DrawerContent(state, onSelect = { scope.launch { drawer.close() } }, vm = vm, onEditLabels = { scope.launch { drawer.close() }; onEditLabels() }, onModels = onModels?.let { m -> { scope.launch { drawer.close() }; m() } }, onSettings = onSettings?.let { m -> { scope.launch { drawer.close() }; m() } }, onHistory = onHistory?.let { m -> { scope.launch { drawer.close() }; m() } }, onWords = onWords?.let { m -> { scope.launch { drawer.close() }; m() } })
             }
         },
     ) {
@@ -307,7 +316,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
 // ---- drawer, chips, banners -------------------------------------------------------------------------------------
 
 @Composable
-private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit, onModels: (() -> Unit)?) {
+private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit, onModels: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?, onWords: (() -> Unit)?) {
     Spacer(Modifier.height(24.dp))
     Text("talkto", Modifier.padding(horizontal = 28.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
     NavigationDrawerItem(
@@ -334,9 +343,21 @@ private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeView
         label = { Text(stringResource(R.string.drawer_trash)) }, icon = { Icon(Icons.Outlined.Delete, null) },
         selected = state.section == Section.Trash, onClick = { vm.openSection(Section.Trash); onSelect() }, modifier = Modifier.padding(horizontal = 12.dp),
     )
+    if (onHistory != null) NavigationDrawerItem(
+        label = { Text(stringResource(R.string.drawer_history)) }, icon = { Icon(Icons.Outlined.History, null) },
+        selected = false, onClick = onHistory, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-history"),
+    )
+    if (onWords != null) NavigationDrawerItem(
+        label = { Text(stringResource(R.string.drawer_words)) }, icon = { Icon(Icons.Outlined.FindReplace, null) },
+        selected = false, onClick = onWords, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-words"),
+    )
     if (onModels != null) NavigationDrawerItem(
         label = { Text(stringResource(R.string.drawer_models)) }, icon = { Icon(Icons.Outlined.Memory, null) },
         selected = false, onClick = onModels, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-models"),
+    )
+    if (onSettings != null) NavigationDrawerItem(
+        label = { Text(stringResource(R.string.drawer_settings)) }, icon = { Icon(Icons.Outlined.Settings, null) },
+        selected = false, onClick = onSettings, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-settings"),
     )
 }
 

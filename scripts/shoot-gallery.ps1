@@ -20,6 +20,8 @@ $shots = @(
     @{ name = 'controls-dark-ocean';     args = @('--es', 'mode', 'dark', '--es', 'accent', 'ocean', '--ez', 'dynamic', 'false', '--es', 'section', 'controls') },
     @{ name = 'controls-light-forest';   args = @('--es', 'mode', 'light', '--es', 'accent', 'forest', '--ez', 'dynamic', 'false', '--es', 'section', 'controls') },
     @{ name = 'controls-dynamic-light';  args = @('--es', 'mode', 'light', '--ez', 'dynamic', 'true', '--es', 'section', 'controls') },
+    @{ name = 'tone-light'; args = @('--es', 'mode', 'light', '--ez', 'dynamic', 'false', '--es', 'section', 'tone') },
+    @{ name = 'tone-dark'; args = @('--es', 'mode', 'dark', '--ez', 'dynamic', 'false', '--es', 'section', 'tone') },
     @{ name = 'controls-dynamic-amoled'; args = @('--es', 'mode', 'dark', '--ez', 'dynamic', 'true', '--ez', 'amoled', 'true', '--es', 'section', 'controls') }
 )
 foreach ($s in $shots) {

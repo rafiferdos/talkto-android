@@ -162,6 +162,9 @@ fun EditorScreen(onBack: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
             item(key = "title") {
                 Field(s.title, vm::setTitle, stringResource(R.string.editor_title_hint), MaterialTheme.typography.titleLarge, c.text, c.secondary, Modifier, tag = "editor-title")
             }
+            if (s.audioPath != null || s.enrichText != null) item(key = "voice") {
+                VoiceNotePanel(s.audioPath, s.enrichText, s.body, c.text, c.secondary)
+            }
             if (s.labels.isNotEmpty()) item(key = "labels") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                     s.labels.forEach { l -> Text(l, Modifier.border(1.dp, c.secondary.copy(alpha = 0.6f), CircleShape).clickable { vm.toggleLabel(l) }.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = c.secondary) }

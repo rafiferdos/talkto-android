@@ -175,4 +175,60 @@
     <string name="models_unavailable">Not available in this version yet.</string>
     <string name="models_failed">Download failed: %1$s</string>
     <string name="models_footer">Downloaded models use %1$s on this phone.</string>
+    <string name="voice_no_tone">No tone information for this recording: the model that heard it does not sense tone.</string>
+    <string name="player_play">Play recording</string>
+    <string name="player_pause">Pause recording</string>
+    <string name="editor_how_it_sounded">How it sounded</string>
+
+    <!-- Settings -->
+    <string name="drawer_settings">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_dynamic">Dynamic colour</string>
+    <string name="settings_needs_12">needs Android 12</string>
+    <string name="settings_amoled">AMOLED black</string>
+    <string name="settings_accent">Accent (used when dynamic colour is off)</string>
+    <string name="settings_language">Speech language</string>
+    <string name="language_english">English</string>
+    <string name="language_auto">Detect automatically</string>
+    <string name="settings_keepalive">Keep recording alive</string>
+    <string name="keepalive_body">Some phones, OriginOS and iQOO included, stop apps that run in the background. Recording with the screen off needs talkto to be left alone.</string>
+    <string name="keepalive_allow">Allow background activity</string>
+    <string name="keepalive_done">Allowed</string>
+    <string name="keepalive_app_info">Open app settings</string>
+    <string name="keepalive_steps">If recording still stops: in app settings allow background activity and autostart, set battery use to Unrestricted or High, and lock talkto in the recent apps list.</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="privacy_body">Everything stays on the phone: no account, cloud or sync. The only network use is downloading a speech model, when you ask for it.</string>
+    <!-- Voice keyboard -->
+    <string name="ime_label">talkto voice keyboard</string>
+    <string name="ime_hint">Tap the mic and speak</string>
+    <string name="ime_password">Voice typing is off in password fields</string>
+    <string name="ime_switch">Switch keyboard</string>
+    <string name="ime_mic">Start voice typing</string>
+    <string name="ime_backspace">Delete</string>
+    <string name="ime_enter">Enter</string>
+    <string name="settings_keyboard">Voice keyboard</string>
+    <string name="keyboard_enable">Turn on the keyboard</string>
+    <string name="keyboard_choose">Choose keyboard</string>
+    <string name="keyboard_body">Turn on talkto in the keyboard list, then pick it with the keyboard icon whenever you want to dictate into another app.</string>
+    <!-- History and word list -->
+    <string name="drawer_history">History</string>
+    <string name="drawer_words">Word list</string>
+    <string name="history_title">Dictation history</string>
+    <string name="history_search">Search what you said</string>
+    <string name="history_empty">Everything you dictate is kept here, on this phone.</string>
+    <string name="history_save_note">Save as note</string>
+    <string name="history_saved">Saved as a note.</string>
+    <string name="words_title">Word list</string>
+    <string name="words_intro">Fixes applied to everything you dictate, after transcription: names, jargon, spellings. Whole words only, any case.</string>
+    <string name="words_empty">No fixes yet. Tap + to add one.</string>
+    <string name="words_add">Add a fix</string>
+    <string name="words_edit">Edit fix</string>
+    <string name="words_find">Heard as</string>
+    <string name="words_replace">Write instead</string>
+    <string name="words_save">Save</string>
+    <string name="words_removed">(removed)</string>
 </resources>

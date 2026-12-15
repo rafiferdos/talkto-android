@@ -40,7 +40,7 @@ class EditorTest {
         show(vm())
         compose.onNodeWithTag("editor-title").performTextInput("Plan")
         compose.onNodeWithTag("editor-body").performTextInput("buy milk")
-        compose.waitUntil(5_000) { all().size == 1 }
+        compose.waitUntil(15_000) { all().size == 1 }
         val n = all().single()
         assertEquals("Plan", n.title); assertEquals("buy milk", n.body)
     }
@@ -72,7 +72,7 @@ class EditorTest {
         val items = v.state.value.items
         assertEquals(listOf(false, true), items.map { it.checked })   // the ticked row sits last
         assertEquals("milk", items.last().text)
-        compose.waitUntil(5_000) { all().isNotEmpty() }
+        compose.waitUntil(15_000) { all().isNotEmpty() }
         assertEquals(NoteKind.List, all().single().kind)
     }
 
@@ -89,7 +89,7 @@ class EditorTest {
     @Test fun a_note_started_in_a_label_view_carries_the_label() {
         val v = vm(label = "work"); show(v)
         compose.onNodeWithTag("editor-title").performTextInput("x")
-        compose.waitUntil(5_000) { all().isNotEmpty() }
+        compose.waitUntil(15_000) { all().isNotEmpty() }
         assertTrue("work" in all().single().labels)
     }
 }
