@@ -273,6 +273,9 @@ class DictationRepository(private val db: TalktoDatabase) {
     fun observe(query: String?, limit: Int = 200): Flow<List<DictationRecord>> =
         db.invalidationTracker.createFlow("dictations").map { search(query, limit) }
 
+    /** Replaces what a dictation says (and its tone marks), e.g. after the recording was heard again or cleaned up. The first version stays in raw_text. */
+    suspend fun updateText(id: Long, text: String, enrich: String?): Boolean = dao.updateText(id, text, enrich) > 0
+
     suspend fun delete(id: Long): Boolean = dao.delete(id) > 0
 
     /** Every dictation, oldest first: what an export writes. */

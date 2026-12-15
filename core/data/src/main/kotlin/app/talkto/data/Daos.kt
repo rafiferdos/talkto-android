@@ -70,6 +70,7 @@ interface DictationDao {
     suspend fun page(limit: Int, offset: Int): List<DictationRow>
     @Query("SELECT * FROM dictations WHERE text LIKE :pattern ESCAPE '\\' ORDER BY created_utc DESC, id DESC LIMIT :limit OFFSET :offset")
     suspend fun search(pattern: String, limit: Int, offset: Int): List<DictationRow>
+    @Query("UPDATE dictations SET text = :text, enrich_text = :enrich WHERE id = :id") suspend fun updateText(id: Long, text: String, enrich: String?): Int
     @Query("DELETE FROM dictations WHERE id = :id") suspend fun delete(id: Long): Int
     @Query("SELECT * FROM dictations ORDER BY id") suspend fun all(): List<DictationRow>
     @Query("SELECT id FROM dictations WHERE created_utc = :created AND raw_text = :raw LIMIT 1") suspend fun sameAs(created: String, raw: String): Long?

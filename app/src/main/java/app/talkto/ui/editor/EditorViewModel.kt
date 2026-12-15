@@ -93,6 +93,15 @@ class EditorViewModel @Inject constructor(
 
     fun setTitle(t: String) = change { it.copy(title = t) }
     fun setBody(t: String) = change { it.copy(body = t) }
+    /** Applies what the Refine sheet gave (or undid). Text goes to the body of a text note; a checklist keeps its rows. */
+    fun applyRefinement(r: app.talkto.refine.Refinement) = change { s ->
+        s.copy(
+            title = r.title ?: s.title,
+            body = if (r.text != null && s.kind == NoteKind.Text) r.text else s.body,
+            enrichText = r.enrich?.takeIf { it.isNotEmpty() } ?: s.enrichText,
+        )
+    }
+
     fun setColor(c: String) = change { it.copy(color = c) }
     fun togglePin() = change { it.copy(pinned = !it.pinned, archived = false) }
     fun toggleArchive() = change { it.copy(archived = !it.archived, pinned = false) }

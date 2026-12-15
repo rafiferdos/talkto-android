@@ -21,6 +21,38 @@ object AutoPick {
     }
 }
 
+/** How "Auto" weighs the downloaded models: the most accurate one that fits free memory, or the fastest. */
+enum class AutoProfile(val key: String) {
+    Manual("manual"), Quality("quality"), Speed("speed");
+    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Manual }
+}
+
+object AutoProfiles {
+    /** Memory the model needs, in MB, from its catalogue text ("1.6 GB", "900 MB"); 2 GB when it cannot be read. */
+    fun memoryMb(m: ModelInfo): Int {
+        val r = Regex("""([\d.]+)\s*(GB|MB)""", RegexOption.IGNORE_CASE).find(m.memory) ?: return 2000
+        val v = r.groupValues[1].toDoubleOrNull() ?: return 2000
+        return (if (r.groupValues[2].equals("GB", true)) v * 1024 else v).toInt()
+    }
+
+    /**
+     * The model Auto uses right now, among those downloaded and runnable here, or null when there is none (the caller keeps the user's choice).
+     * Models need 30% headroom over free memory; if none fits, the smallest is used. Quality takes the largest that fits (more parameters hear more),
+     * Speed the smallest download that still senses tone, else the smallest. A tone-sensing model wins a tie in both. Language other than English
+     * keeps only models that list more than English.
+     */
+    fun pick(profile: AutoProfile, hw: HardwareProfile, language: String, installed: Set<String>, available: (ModelInfo) -> Boolean = ModelCatalog::isSupported): String? {
+        if (profile == AutoProfile.Manual) return null
+        val all = ModelCatalog.all.filter { it.id in installed && available(it) && (language == "en" || (it.languageCount ?: 1) > 1) }
+        if (all.isEmpty()) return null
+        val fits = all.filter { memoryMb(it) * 1.3 <= hw.availMb }.ifEmpty { listOf(all.minBy { memoryMb(it) }) }
+        return when (profile) {
+            AutoProfile.Quality -> fits.maxWith(compareBy<ModelInfo>({ memoryMb(it) }, { if (it.tones) 1 else 0 }))
+            else -> (fits.filter { it.tones }.ifEmpty { fits }).minWith(compareBy<ModelInfo>({ it.downloadMb }, { memoryMb(it) }))
+        }.id
+    }
+}
+
 /** What the Models page can order by. Speed and accuracy are left out until they are measured on the phone. */
 enum class RankBy { Recommended, Size, Languages }
 

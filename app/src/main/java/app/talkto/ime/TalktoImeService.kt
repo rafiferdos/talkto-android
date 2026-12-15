@@ -148,7 +148,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
         }
-        if (engine !is FakeSpeechEngine && !store.isInstalled(store.selected)) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
+        if (engine !is FakeSpeechEngine && !store.isInstalled(store.active(settings.language))) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
         val r = Recorder(onLevel = { level = it }, source = app.talkto.speech.MicSource(app.talkto.speech.MicDevices.find(this, settings.micDeviceId), settings.micBoost))
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
@@ -192,14 +192,15 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 if (AudioLevel.peak(pcm) < app.talkto.model.Gain.NOISE_PEAK) { fail(R.string.voice_error_silent); return@launch }
                 val f = app.talkto.model.Gain.apply(FloatArray(pcm.size / 2).also { a -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in a.indices) a[i] = b.getShort(i * 2) / 32768f })
                 val t0 = System.currentTimeMillis()
-                val res = engine.transcribe(f, store.selected, settings.language)
+                val model = store.active(settings.language)
+                val res = engine.transcribe(f, model, settings.language)
                 val words = dictations.words()
                 val spoken = WordList.apply(res.text, words).trim()
                 if (spoken.isEmpty()) { fail(R.string.voice_error_empty); return@launch }
                 // Optional AI cleanup (never for password fields); any failure types the words as they were said.
                 val cleaned = if (hidden || !cleanup.enabled) null else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(target), voiceNote = false).takeIf { it.error == null }
                 val out = cleaned?.text ?: spoken
-                if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, store.selected, null, System.currentTimeMillis() - t0, "ok", null, res.enrichText, "keyboard"))
+                if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, model, null, System.currentTimeMillis() - t0, "ok", null, res.enrichText, "keyboard"))
                 typed = if (cleaned == null && settings.imeColour) toneSpanned(WordList.apply(res.enrichText, words), out) else null
                 out
             } catch (e: Exception) { fail(R.string.voice_error_mic); return@launch }

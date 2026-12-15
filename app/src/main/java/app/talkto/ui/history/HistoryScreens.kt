@@ -33,6 +33,7 @@ import com.composables.icons.lucide.FilePlus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Sparkles
 import com.composables.icons.lucide.Trash2
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -87,6 +88,12 @@ class HistoryViewModel @Inject constructor(private val dictations: DictationRepo
     val saved = MutableStateFlow(false)
     fun delete(id: Long) = viewModelScope.launch { controller.deleteDictation(id) }
 
+    /** Applies the Refine sheet: new words and tone marks for a dictation. The words first heard stay in raw_text. */
+    fun refine(r: DictationRecord, change: app.talkto.refine.Refinement) = viewModelScope.launch {
+        val text = change.text ?: return@launch
+        dictations.updateText(r.id, text, change.enrich?.takeIf { it.isNotEmpty() } ?: r.enrichText)
+    }
+
     /** "Save as note": a new note with the text, its tone marks and a copy of the recording. The history entry stays. */
     fun saveAsNote(r: DictationRecord) = viewModelScope.launch {
         controller.saveAsNote(r.id)
@@ -108,6 +115,13 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
     val today = remember(items) { LocalDate.now(zone) }
     val days = remember(items) { items.groupBy { it.createdAt.atZone(zone).toLocalDate() }.map { Day(it.key, it.value) } }
     var open by remember { mutableStateOf<Long?>(null) }
+    var refining by remember { mutableStateOf<DictationRecord?>(null) }
+    // Read the live row, so the sheet shows the text as it is after an Apply or an Undo.
+    refining?.let { r ->
+        val now = items.firstOrNull { it.id == r.id } ?: r
+        app.talkto.refine.RefineSheet(text = now.text, audioPath = now.audioPath, enrich = now.enrichText, title = null, canTitle = false, canRewrite = true,
+            onApply = { vm.refine(now, it) }, onDismiss = { refining = null })
+    }
     TalktoScreen(stringResource(R.string.history_title), stringResource(R.string.navigate_back), onBack) { slot ->
         LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
             item {
@@ -117,7 +131,7 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
             }
             for (day in days) {
                 item(key = "day-${day.date}") { DayHeader(app.talkto.ui.home.dayLabel(context, day.date, today), day.rows.size, Modifier.animateItem()) }
-                items(day.rows, key = { it.id }) { r -> DictationRow(r, open == r.id, { open = if (open == r.id) null else r.id }, { vm.saveAsNote(r) }, { vm.delete(r.id) }, Modifier.animateItem()) }
+                items(day.rows, key = { it.id }) { r -> DictationRow(r, open == r.id, { open = if (open == r.id) null else r.id }, { vm.saveAsNote(r) }, { vm.delete(r.id) }, { refining = r }, Modifier.animateItem()) }
             }
         }
     }
@@ -126,7 +140,7 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
 private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
-private fun DictationRow(r: DictationRecord, expanded: Boolean, onToggle: () -> Unit, onSaveNote: () -> Unit, onDelete: () -> Unit, modifier: Modifier) {
+private fun DictationRow(r: DictationRecord, expanded: Boolean, onToggle: () -> Unit, onSaveNote: () -> Unit, onDelete: () -> Unit, onRefine: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val plain = MaterialTheme.colorScheme.onSurface
     val runs = remember(r.enrichText) { ToneRuns.of(r.enrichText) }
@@ -145,6 +159,7 @@ private fun DictationRow(r: DictationRecord, expanded: Boolean, onToggle: () -> 
                     r.audioPath?.let { Player(it) }
                     Row {
                         IconButton({ context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("dictation", r.text)) }) { Icon(Lucide.Copy, stringResource(R.string.action_copy_text)) }
+                        IconButton(onRefine, Modifier.testTag("history-refine")) { Icon(Lucide.Sparkles, stringResource(R.string.refine_open)) }
                         IconButton(onSaveNote) { Icon(Lucide.FilePlus, stringResource(R.string.history_save_note)) }
                         IconButton(onDelete) { Icon(Lucide.Trash2, stringResource(R.string.editor_delete)) }
                     }

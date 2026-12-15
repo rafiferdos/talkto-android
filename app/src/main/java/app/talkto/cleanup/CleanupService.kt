@@ -9,6 +9,7 @@ import app.talkto.model.CleanupOptions
 import app.talkto.model.CleanupResult
 import app.talkto.model.CleanupStyles
 import app.talkto.model.RemoteCleanup
+import app.talkto.model.Titles
 import app.talkto.speech.CleanupPacks
 import app.talkto.speech.ModelStore
 import app.talkto.ui.settings.SettingsRepository
@@ -45,9 +46,31 @@ class CleanupService @Inject constructor(private val settings: SettingsRepositor
     suspend fun clean(text: String, app: AppKind = AppKind.Other, voiceNote: Boolean = false, totalMb: Int = CleanupHardware.totalMb): CleanupResult {
         if (!settings.cleanupOn || text.isBlank()) return CleanupResult(text, null)
         val style = CleanupStyles.resolve(CleanupStyles.parse(settings.cleanupStyle), app, voiceNote, text)
-        val prompt = CleanupStyles.prompt(style, settings.cleanupCustom)
-        return if (settings.cleanupSource == "server") server(prompt, text) else onPhone(prompt, text, totalMb)
+        return run(CleanupStyles.prompt(style, settings.cleanupCustom), text, totalMb)
     }
+
+    private suspend fun run(prompt: String, text: String, totalMb: Int): CleanupResult =
+        if (settings.cleanupSource == "server") server(prompt, text) else onPhone(prompt, text, totalMb)
+
+    /** The Refine button: clean [text] in [style] with the chosen engine, even when automatic cleanup is switched off. */
+    suspend fun refine(text: String, style: app.talkto.model.CleanupStyle, totalMb: Int = CleanupHardware.totalMb): CleanupResult {
+        if (text.isBlank()) return CleanupResult(text, null)
+        val resolved = if (style == app.talkto.model.CleanupStyle.Smart) app.talkto.model.CleanupStyle.Polish else style
+        return run(CleanupStyles.prompt(resolved, settings.cleanupCustom), text, totalMb)
+    }
+
+    /** Whether a model is set up to write titles and clean text: a server address, or a downloaded model on a build that can run it. */
+    val aiReady: Boolean get() = if (settings.cleanupSource == "server") settings.cleanupUrl.isNotBlank() else local.available
+
+    /** A model-written title, or null when none is set up or the reply was not a title. Never throws. */
+    suspend fun aiTitle(text: String, totalMb: Int = CleanupHardware.totalMb): String? {
+        if (text.isBlank() || !aiReady) return null
+        val r = runCatching { run(Titles.PROMPT, text.take(1_500), totalMb) }.getOrNull() ?: return null
+        return if (r.error == null) Titles.accept(r.text) else null
+    }
+
+    /** A title for [text]: the model's if one is set up and answers, else the first words. */
+    suspend fun title(text: String): String = aiTitle(text) ?: Titles.heuristic(text)
 
     private suspend fun server(prompt: String, text: String): CleanupResult = withContext(Dispatchers.IO) {
         RemoteCleanup.clean(CleanupOptions(settings.cleanupUrl, settings.cleanupServerModel, SecretBox.open(settings.cleanupKeySealed), prompt, 10_000), text)

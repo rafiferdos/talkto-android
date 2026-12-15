@@ -96,6 +96,28 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
         get() = prefs.getString("model", "kitten-asr-small-enhanced")!!
         set(v) { prefs.edit().putString("model", v).apply() }
 
+    /** "manual" (use [selected]), "quality" or "speed": Auto picks among the downloaded models each time you start recording. */
+    var autoProfile: String
+        get() = prefs.getString("auto_profile", "manual")!!
+        set(v) { prefs.edit().putString("auto_profile", v).apply() }
+
+    private val appContext = context.applicationContext
+
+    /** What the phone has free right now. */
+    fun hardware(): app.talkto.model.HardwareProfile {
+        val info = android.app.ActivityManager.MemoryInfo()
+        appContext.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
+        return app.talkto.model.HardwareProfile((info.totalMem / 1_048_576).toInt(), (info.availMem / 1_048_576).toInt())
+    }
+
+    /** The model to use for the next recording: the Auto pick for the chosen profile, else the user's choice. */
+    fun active(language: String = "en"): String {
+        val profile = app.talkto.model.AutoProfile.of(autoProfile)
+        if (profile == app.talkto.model.AutoProfile.Manual) return selected
+        val installed = app.talkto.model.ModelCatalog.all.map { it.id }.filter { isInstalled(it) }.toSet()
+        return app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed) ?: selected
+    }
+
     fun remove(engineId: String) { packDir(engineId)?.deleteRecursively() }
 
     /** Downloads every missing file; collecting the flow downloads, cancelling it pauses (the `.part` files stay for the next try). */

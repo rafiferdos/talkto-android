@@ -70,3 +70,24 @@ fun MicControls(settings: SettingsRepository) {
     }
     Text(stringResource(R.string.mic_note), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/** Settings > Speed and quality: Auto (best quality or fastest, by the free memory of the phone at that moment) or the model chosen on the Models page; and automatic titles. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SpeedControls(settings: SettingsRepository, store: app.talkto.speech.ModelStore) {
+    var profile by remember { mutableStateOf(store.autoProfile) }
+    var autoTitle by remember { mutableStateOf(settings.autoTitle) }
+    Text(stringResource(R.string.settings_speed_body), style = MaterialTheme.typography.bodyMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("quality" to R.string.speed_auto_quality, "speed" to R.string.speed_auto_speed, "manual" to R.string.speed_manual).forEach { (id, label) ->
+            FilterChip(profile == id, { profile = id; store.autoProfile = id }, { Text(stringResource(label)) }, Modifier.testTag("speed-$id"))
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_auto_title), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.settings_auto_title_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(autoTitle, { autoTitle = it; settings.autoTitle = it }, Modifier.testTag("auto-title"))
+    }
+}

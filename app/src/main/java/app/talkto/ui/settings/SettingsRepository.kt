@@ -120,6 +120,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         get() = prefs.getBoolean("type_into_field", true)
         set(v) { prefs.edit().putBoolean("type_into_field", v).apply() }
 
+    /** Give a new voice note a title from its first words (a cleanup model writes a better one when it can). */
+    var autoTitle: Boolean
+        get() = prefs.getBoolean("auto_title", true)
+        set(v) { prefs.edit().putBoolean("auto_title", v).apply() }
+
     /** Boost quiet voices: the phone's automatic gain control while recording (on by default). */
     var micBoost: Boolean
         get() = prefs.getBoolean("mic_boost", true)

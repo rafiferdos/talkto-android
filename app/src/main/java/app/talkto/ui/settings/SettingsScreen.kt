@@ -92,6 +92,7 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
 
             } }
             Group(stringResource(R.string.settings_animation)) { AnimationControls(vm.settings) }
+            Group(stringResource(R.string.settings_speed_title)) { SpeedControls(vm.settings, vm.store) }
             Group(stringResource(R.string.settings_mic)) { MicControls(vm.settings) }
             Group(stringResource(R.string.settings_language)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

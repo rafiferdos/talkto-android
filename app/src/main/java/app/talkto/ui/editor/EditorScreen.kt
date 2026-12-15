@@ -54,6 +54,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.Palette
 import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.Sparkles
 import com.composables.icons.lucide.PinOff
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Tag
@@ -118,6 +119,12 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
     val leave: () -> Unit = { scope.launch { vm.flush(); onBack() } }
     BackHandler(onBack = leave)
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { scope.launch { vm.flush() } }
+    var refine by remember { mutableStateOf(false) }
+    if (refine) app.talkto.refine.RefineSheet(
+        text = if (s.kind == NoteKind.Text) s.body else s.items.joinToString("\n") { it.text },
+        audioPath = s.audioPath, enrich = s.enrichText, title = s.title, canTitle = true, canRewrite = s.kind == NoteKind.Text,
+        onApply = vm::applyRefinement, onDismiss = { refine = false },
+    )
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::addImage) }
     var colours by remember { mutableStateOf(false) }
     var labels by remember { mutableStateOf(false) }
@@ -199,6 +206,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
                     IconButton({ colours = true }) { Icon(Lucide.Palette, stringResource(R.string.action_colour), tint = text) }
                     DropdownMenu(colours, { colours = false }) { ColourPicker(selected = s.color, onPick = { colours = false; vm.setColor(it) }) }
                 }
+                IconButton({ refine = true }, Modifier.testTag("editor-refine")) { Icon(Lucide.Sparkles, stringResource(R.string.refine_open), tint = text) }
                 if (onVoice != null && s.id != 0L) IconButton({ scope.launch { vm.flush(); onVoice(s.id) } }, Modifier.testTag("editor-voice")) { Icon(Lucide.Mic, stringResource(R.string.editor_continue_voice), tint = text) }
                 IconButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Icon(Lucide.Image, stringResource(R.string.editor_add_image), tint = text) }
                 Box {

@@ -16,6 +16,21 @@ class ModelChoiceTest {
         assertEquals("json", ModelCatalog.responseFormatOf("qwen3-asr-q8")); assertEquals("verbose_json", ModelCatalog.responseFormatOf("parakeet"))
     }
 
+    @Test fun `Auto quality takes the biggest downloaded model that fits free memory, Auto speed the smallest that senses tone`() {
+        val have = setOf(EngineModels.TINY, EngineModels.SMALL, EngineModels.MEDIUM)
+        assertEquals(EngineModels.MEDIUM, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "en", have))
+        assertEquals(EngineModels.SMALL, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 3_000), "en", have), "medium needs 3.1 GB + 30% free")
+        assertEquals(EngineModels.SMALL, AutoProfiles.pick(AutoProfile.Speed, HardwareProfile(12_000, 8_000), "en", have), "tiny is smaller but does not sense tone")
+        assertEquals(EngineModels.TINY, AutoProfiles.pick(AutoProfile.Speed, HardwareProfile(12_000, 8_000), "en", setOf(EngineModels.TINY)))
+    }
+
+    @Test fun `Auto keeps to what is downloaded, falls back to the smallest when nothing fits, and Manual picks nothing`() {
+        assertEquals(null, AutoProfiles.pick(AutoProfile.Manual, HardwareProfile(12_000, 8_000), "en", setOf(EngineModels.SMALL)))
+        assertEquals(null, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "en", emptySet()))
+        assertEquals(EngineModels.TINY, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(2_000, 500), "en", setOf(EngineModels.TINY, EngineModels.SMALL)))
+        assertEquals(AutoProfile.Quality, AutoProfile.of("quality")); assertEquals(AutoProfile.Manual, AutoProfile.of("nonsense"))
+    }
+
     @Test fun `with tone wanted and room for it the pick is Kitten Small`() {
         assertEquals(EngineModels.SMALL, AutoPick.speech(hw(12_000), true, "en", all))
     }
@@ -56,5 +71,26 @@ class ModelChoiceTest {
         assertEquals("whisper-tiny-en", ModelRanking.order(ModelCatalog.all, RankBy.Size).first().id)
         assertEquals(99, ModelRanking.order(ModelCatalog.all, RankBy.Languages).first().languageCount)
         assertEquals("Smallest download", ModelRanking.crown(RankBy.Size))
+    }
+}
+
+class TitlesTest {
+    @Test fun `a title is the first sentence without filler, capitalised`() {
+        assertEquals("Call the dentist about Tuesday", Titles.heuristic("um so call the dentist about Tuesday. Then buy milk."))
+        assertEquals("", Titles.heuristic("   "))
+        assertEquals("", Titles.heuristic("um uh"))
+    }
+
+    @Test fun `a long first sentence is cut at a word`() {
+        val t = Titles.heuristic("we need to finish the quarterly budget slides before the board meeting on friday afternoon")
+        assertTrue(t.endsWith("…") && t.length <= Titles.MAX_CHARS + 1, t)
+        assertTrue(!t.dropLast(1).endsWith(" "), t)
+    }
+
+    @Test fun `a model reply is accepted as a title only when it looks like one`() {
+        assertEquals("Budget meeting on Tuesday", Titles.accept("\"Budget meeting on Tuesday.\""))
+        assertEquals("Trip plans", Titles.accept("<think>hmm</think>\nTrip plans\nBecause you said..."))
+        assertEquals(null, Titles.accept(""))
+        assertEquals(null, Titles.accept("Sure! Here is a really long answer to your question that goes on and on and on"))
     }
 }
