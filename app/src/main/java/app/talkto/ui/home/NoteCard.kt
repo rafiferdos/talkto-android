@@ -122,7 +122,7 @@ private fun Footer(note: Note, secondary: Color) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (note.audioPath != null) Icon(Icons.Outlined.Mic, stringResource(R.string.card_has_audio), Modifier.size(16.dp), tint = secondary)
         note.tone?.let { tone ->
-            val tint = OrbTone.tint(tone)
+            val tint = app.talkto.model.ToneColors.rgb(tone) ?: OrbTone.tint(tone)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.size(8.dp).background(Color(tint.r, tint.g, tint.b), CircleShape))
                 Text(tone, style = MaterialTheme.typography.labelSmall, color = secondary)
