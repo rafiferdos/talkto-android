@@ -75,7 +75,13 @@ class DesignGalleryActivity : ComponentActivity() {
         val section = intent.getStringExtra("section") ?: "all"
         setContent {
             var settings by rememberSaveable(stateSaver = SettingsSaver) { mutableStateOf(initial) }
-            TalktoTheme(settings) { Gallery(settings, { settings = it }, section) }
+            TalktoTheme(settings) {
+                when (section) {
+                    "strands" -> StrandsDemo()
+                    "waves" -> WavesDemo(intent.getStringExtra("tone"))
+                    else -> Gallery(settings, { settings = it }, section)
+                }
+            }
         }
     }
 }
