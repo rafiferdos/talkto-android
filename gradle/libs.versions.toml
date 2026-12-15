@@ -18,6 +18,9 @@ coroutines = "1.11.0"
 androidxTestCore = "1.7.0"
 turbine = "1.2.1"
 materialKolor = "5.0.1"
+haze = "2.2.0"
+lucide = "2.2.1"
+reorderable = "3.1.0"
 junit4 = "4.13.2"
 navigation = "2.10.2"
 coil = "3.7.0"
@@ -47,6 +50,10 @@ compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
+lucide = { module = "com.composables:icons-lucide-cmp", version.ref = "lucide" }
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }

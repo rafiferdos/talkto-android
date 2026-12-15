@@ -19,8 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import app.talkto.design.Group
+import app.talkto.design.TalktoScreen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -69,9 +69,9 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
     var language by remember { mutableStateOf(vm.settings.language) }
     val context = LocalContext.current
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back)) } }) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Section(R.string.settings_appearance)
+    TalktoScreen(stringResource(R.string.settings_title), stringResource(R.string.navigate_back), onBack) { slot ->
+        Column(slot.source.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = slot.topPad, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Group(stringResource(R.string.settings_appearance)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ThemeMode.entries.forEachIndexed { i, m ->
                     SegmentedButton(theme.mode == m, { vm.settings.update(theme.copy(mode = m)) }, SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size)) {
@@ -89,14 +89,16 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
                 }
             }
 
-            Section(R.string.settings_language)
+            } }
+            Group(stringResource(R.string.settings_language)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("en" to R.string.language_english, "auto" to R.string.language_auto).forEachIndexed { i, (v, label) ->
                     SegmentedButton(language == v, { language = v; vm.settings.language = v }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(label)) }
                 }
             }
 
-            Section(R.string.settings_bubble)
+            } }
+            Group(stringResource(R.string.settings_bubble)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.bubble_body), style = MaterialTheme.typography.bodyMedium)
             var bubbleOn by remember { mutableStateOf(vm.settings.bubbleOn && Settings.canDrawOverlays(context)) }
             var orbPalette by remember { mutableStateOf(vm.settings.orbPalette) }
@@ -126,14 +128,16 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
                 }
             }
 
-            Section(R.string.settings_keyboard)
+            } }
+            Group(stringResource(R.string.settings_keyboard)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.keyboard_body), style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(stringResource(R.string.keyboard_enable)) }
                 OutlinedButton({ context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker() }) { Text(stringResource(R.string.keyboard_choose)) }
             }
 
-            Section(R.string.settings_keepalive)
+            } }
+            Group(stringResource(R.string.settings_keepalive)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.keepalive_body), style = MaterialTheme.typography.bodyMedium)
             val pm = context.getSystemService(PowerManager::class.java)
             val exempt = pm.isIgnoringBatteryOptimizations(context.packageName)
@@ -143,13 +147,11 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             OutlinedButton({ context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(stringResource(R.string.keepalive_app_info)) }
             Text(stringResource(R.string.keepalive_steps), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            Section(R.string.settings_privacy)
-            Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium)
+            } }
+            Group(stringResource(R.string.settings_privacy)) { Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
-
-@Composable private fun Section(res: Int) = Text(stringResource(res), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {

@@ -8,11 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
+import app.talkto.design.TalktoScreen
+import app.talkto.design.ruleColor
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -103,9 +104,9 @@ class ModelsViewModel @Inject constructor(private val store: ModelStore, private
 fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
     val rows by vm.rows.collectAsStateWithLifecycle()
     var removing by remember { mutableStateOf<ModelInfo?>(null) }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.models_title)) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back)) } }) }) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text(stringResource(R.string.models_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    TalktoScreen(stringResource(R.string.models_title), stringResource(R.string.navigate_back), onBack) { slot ->
+        LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
+            item { Text(stringResource(R.string.models_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(rows, key = { it.info.id }) { r -> ModelCard(r, vm, onRemove = { removing = r.info }) }
         }
     }
@@ -120,10 +121,10 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
 
 @Composable
 private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onRemove: () -> Unit) {
-    ElevatedCard(Modifier.fillMaxWidth().testTag("model-${r.info.id}")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().testTag("model-${r.info.id}")) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(r.info.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(r.info.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 Text(stringResource(if (r.info.tones) R.string.models_tone_yes else R.string.models_tone_no), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             Text(r.info.blurb, style = MaterialTheme.typography.bodyMedium)
@@ -146,6 +147,7 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onRemove: () -> Unit) {
                 }
             }
         }
+        HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
     }
 }
 

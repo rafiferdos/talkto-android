@@ -112,3 +112,27 @@ object Mood {
     /** Worth drawing only when some stretch has a tone. */
     fun hasTone(m: List<MoodSegment>) = m.any { it.tone != null }
 }
+
+/** One stretch of a saved voice note spoken in one tone (null = plain): what the editor shows as a tone block. */
+data class ToneRun(val text: String, val tone: String?)
+
+object ToneRuns {
+    /** The annotated transcript cut into runs of one tone, in spoken order. Calm counts as plain; pauses and sounds are not words. */
+    fun of(enrich: String?): List<ToneRun> {
+        val out = ArrayList<ToneRun>()
+        val sb = StringBuilder()
+        var cur: String? = null
+        var open = false
+        fun flush() { val t = sb.toString().replace(Regex("""\s+"""), " ").trim(); if (t.isNotEmpty()) out += ToneRun(t, cur); sb.clear() }
+        for (t in AnnotatedTranscript.parse(enrich).tokens) {
+            if (t.kind != ToneKind.Text || t.text.isBlank()) continue
+            val tone = (t.emotion ?: t.delivery)?.takeIf { it != "Calm" }
+            if (open && tone != cur) flush()
+            cur = tone; open = true
+            if (sb.isNotEmpty()) sb.append(' ')
+            sb.append(t.text)
+        }
+        flush()
+        return out
+    }
+}

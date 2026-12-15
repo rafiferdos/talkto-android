@@ -27,40 +27,55 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import app.talkto.design.DayHeader
+import app.talkto.design.StrandsOrb
+import app.talkto.design.glass
+import app.talkto.design.glassSource
+import app.talkto.design.rememberGlass
+import app.talkto.design.ruleColor
+import com.composables.icons.lucide.Archive
+import com.composables.icons.lucide.ArchiveRestore
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Cpu
+import com.composables.icons.lucide.EllipsisVertical
+import com.composables.icons.lucide.FileText
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.ListChecks
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Menu
+import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.NotebookText
+import com.composables.icons.lucide.Palette
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.PinOff
+import com.composables.icons.lucide.Replace
+import com.composables.icons.lucide.Rows3
+import com.composables.icons.lucide.Rows2
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Tag
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Undo2
+import com.composables.icons.lucide.X
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteForever
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.automirrored.outlined.Notes
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.FindReplace
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.RestoreFromTrash
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
@@ -70,6 +85,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -178,29 +194,35 @@ fun HomeScreen(
             }
         },
     ) {
-        Scaffold(
-            topBar = {
-                if (state.selecting) SelectionBar(state, vm, onDeleteForever = { confirmDelete = true })
-                else HomeSearchBar(state, vm, onMenu = { scope.launch { drawer.open() } })
-            },
-            snackbarHost = { SnackbarHost(snackbar) },
-            floatingActionButton = {
-                if (state.section == Section.Notes && !state.selecting) NewNoteFab(onVoice) { kind -> onNewNote(kind, state.label) }
-            },
-        ) { padding ->
-            Column(Modifier.padding(padding).fillMaxSize()) {
-                if (!state.selecting) {
+        val glass = rememberGlass()
+        val density = LocalDensity.current
+        var headerPx by remember { mutableIntStateOf(0) }
+        var dockPx by remember { mutableIntStateOf(0) }
+        val showDock = state.section == Section.Notes && !state.selecting
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { Box(Modifier.fillMaxSize()) {
+            val topPad = with(density) { headerPx.toDp() }
+            when {
+                !state.loaded -> Unit
+                state.isEmpty -> EmptyState(state, topPad)
+                else -> TakeFeed(state, vm, onOpenNote, Modifier.glassSource(glass), topPad, bottomPad = with(density) { dockPx.toDp() } + 40.dp)
+            }
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.72f).onSizeChanged { headerPx = it.height }) {
+                if (state.selecting) Box(Modifier.statusBarsPadding()) { SelectionBar(state, vm, onDeleteForever = { confirmDelete = true }) }
+                else {
+                    HomeSearchBar(state, vm, onMenu = { scope.launch { drawer.open() } })
                     SectionTitle(state)
                     FilterRow(state, vm)
+                    Spacer(Modifier.height(10.dp))
                 }
                 if (state.section == Section.Trash && !state.isEmpty) TrashBanner(onEmpty = { confirmEmptyTrash = true })
-                when {
-                    !state.loaded -> Unit
-                    state.isEmpty -> EmptyState(state)
-                    else -> NotesGrid(state, vm, onOpenNote)
-                }
+                HorizontalDivider(color = ruleColor())
             }
-        }
+            if (showDock) Dock(
+                glass, onVoice, { kind -> onNewNote(kind, state.label) },
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).onSizeChanged { dockPx = it.height },
+            )
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showDock) with(density) { dockPx.toDp() } + 28.dp else 12.dp))
+        } }
     }
 
     if (confirmDelete) {
@@ -247,28 +269,28 @@ private suspend fun showSnack(context: Context, host: SnackbarHostState, e: Home
 
 @Composable
 private fun HomeSearchBar(state: HomeUiState, vm: HomeViewModel, onMenu: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-        shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onMenu) { Icon(Icons.Filled.Menu, stringResource(R.string.open_drawer)) }
-            TextField(
-                value = state.search, onValueChange = vm::setSearch, singleLine = true, modifier = Modifier.weight(1f).testTag("search"),
-                placeholder = { Text(stringResource(R.string.search_hint)) },
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-            )
-            if (state.search.isNotEmpty()) IconButton({ vm.setSearch("") }) { Icon(Icons.Filled.Close, stringResource(R.string.search_clear)) }
-            IconButton(vm::toggleListView) {
-                Icon(
-                    if (state.listView) Icons.Outlined.GridView else Icons.Outlined.ViewAgenda,
-                    stringResource(if (state.listView) R.string.view_as_grid else R.string.view_as_list),
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onMenu) { Icon(Lucide.Menu, stringResource(R.string.open_drawer)) }
+        Surface(Modifier.weight(1f).height(56.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Lucide.Search, null, Modifier.padding(start = 16.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextField(
+                    value = state.search, onValueChange = vm::setSearch, singleLine = true, modifier = Modifier.weight(1f).testTag("search"),
+                    placeholder = { Text(stringResource(R.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 )
+                if (state.search.isNotEmpty()) IconButton({ vm.setSearch("") }) { Icon(Lucide.X, stringResource(R.string.search_clear)) }
             }
+        }
+        IconButton(vm::toggleListView) {
+            Icon(
+                if (state.listView) Lucide.Rows3 else Lucide.Rows2,
+                stringResource(if (state.listView) R.string.view_as_grid else R.string.view_as_list),
+            )
         }
     }
 }
@@ -282,26 +304,26 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
     val allPinned = (state.pinned + state.others).filter { it.id in state.selected }.let { sel -> sel.isNotEmpty() && sel.all { it.pinned } }
     TopAppBar(
         title = { Text(pluralStringResource(R.plurals.selected_count, n, n)) },
-        navigationIcon = { IconButton(vm::clearSelection) { Icon(Icons.Filled.Close, stringResource(R.string.action_clear_selection)) } },
+        navigationIcon = { IconButton(vm::clearSelection) { Icon(Lucide.X, stringResource(R.string.action_clear_selection)) } },
         actions = {
             if (state.section == Section.Trash) {
-                IconButton(vm::restoreSelected) { Icon(Icons.Outlined.RestoreFromTrash, stringResource(R.string.action_restore)) }
-                IconButton(onDeleteForever) { Icon(Icons.Outlined.DeleteForever, stringResource(R.string.action_delete_forever)) }
+                IconButton(vm::restoreSelected) { Icon(Lucide.Undo2, stringResource(R.string.action_restore)) }
+                IconButton(onDeleteForever) { Icon(Lucide.Trash2, stringResource(R.string.action_delete_forever)) }
             } else {
                 if (state.section == Section.Notes) IconButton(vm::pinSelected) {
-                    Icon(if (allPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, stringResource(if (allPinned) R.string.action_unpin else R.string.action_pin))
+                    Icon(if (allPinned) Lucide.PinOff else Lucide.Pin, stringResource(if (allPinned) R.string.action_unpin else R.string.action_pin))
                 }
                 Box {
-                    IconButton({ colours = true }) { Icon(Icons.Outlined.Palette, stringResource(R.string.action_colour)) }
+                    IconButton({ colours = true }) { Icon(Lucide.Palette, stringResource(R.string.action_colour)) }
                     DropdownMenu(colours, { colours = false }) { ColourPicker(selected = null, onPick = { colours = false; vm.colourSelected(it) }) }
                 }
                 IconButton(vm::archiveSelected) {
                     val unarchive = state.section == Section.Archive
-                    Icon(if (unarchive) Icons.Outlined.Unarchive else Icons.Outlined.Archive, stringResource(if (unarchive) R.string.action_unarchive else R.string.action_archive))
+                    Icon(if (unarchive) Lucide.ArchiveRestore else Lucide.Archive, stringResource(if (unarchive) R.string.action_unarchive else R.string.action_archive))
                 }
-                IconButton(vm::trashSelected) { Icon(Icons.Outlined.Delete, stringResource(R.string.action_trash)) }
+                IconButton(vm::trashSelected) { Icon(Lucide.Trash2, stringResource(R.string.action_trash)) }
                 Box {
-                    IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more)) }
+                    IconButton({ more = true }) { Icon(Lucide.EllipsisVertical, stringResource(R.string.action_more)) }
                     DropdownMenu(more, { more = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.action_select_all)) }, onClick = { more = false; vm.selectAll() })
                         if (n == 1) {
@@ -320,45 +342,45 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
 @Composable
 private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit, onModels: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?, onWords: (() -> Unit)?) {
     Spacer(Modifier.height(24.dp))
-    Text("talkto", Modifier.padding(horizontal = 28.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
+    Text("talkto", Modifier.padding(horizontal = 28.dp, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
     NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_notes)) }, icon = { Icon(Icons.Outlined.Lightbulb, null) },
+        label = { Text(stringResource(R.string.drawer_notes)) }, icon = { Icon(Lucide.NotebookText, null) },
         selected = state.section == Section.Notes && state.label == null, onClick = { vm.openSection(Section.Notes); onSelect() },
         modifier = Modifier.padding(horizontal = 12.dp),
     )
     state.labels.forEach { name ->
         NavigationDrawerItem(
-            label = { Text(name) }, icon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+            label = { Text(name) }, icon = { Icon(Lucide.Tag, null) },
             selected = state.section == Section.Notes && state.label == name, onClick = { vm.openLabel(name); onSelect() },
             modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-label-$name"),
         )
     }
     NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_edit_labels)) }, icon = { Icon(Icons.Outlined.Edit, null) },
+        label = { Text(stringResource(R.string.drawer_edit_labels)) }, icon = { Icon(Lucide.Pencil, null) },
         selected = false, onClick = onEditLabels, modifier = Modifier.padding(horizontal = 12.dp),
     )
     NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_archive)) }, icon = { Icon(Icons.Outlined.Archive, null) },
+        label = { Text(stringResource(R.string.drawer_archive)) }, icon = { Icon(Lucide.Archive, null) },
         selected = state.section == Section.Archive, onClick = { vm.openSection(Section.Archive); onSelect() }, modifier = Modifier.padding(horizontal = 12.dp),
     )
     NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_trash)) }, icon = { Icon(Icons.Outlined.Delete, null) },
+        label = { Text(stringResource(R.string.drawer_trash)) }, icon = { Icon(Lucide.Trash2, null) },
         selected = state.section == Section.Trash, onClick = { vm.openSection(Section.Trash); onSelect() }, modifier = Modifier.padding(horizontal = 12.dp),
     )
     if (onHistory != null) NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_history)) }, icon = { Icon(Icons.Outlined.History, null) },
+        label = { Text(stringResource(R.string.drawer_history)) }, icon = { Icon(Lucide.History, null) },
         selected = false, onClick = onHistory, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-history"),
     )
     if (onWords != null) NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_words)) }, icon = { Icon(Icons.Outlined.FindReplace, null) },
+        label = { Text(stringResource(R.string.drawer_words)) }, icon = { Icon(Lucide.Replace, null) },
         selected = false, onClick = onWords, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-words"),
     )
     if (onModels != null) NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_models)) }, icon = { Icon(Icons.Outlined.Memory, null) },
+        label = { Text(stringResource(R.string.drawer_models)) }, icon = { Icon(Lucide.Cpu, null) },
         selected = false, onClick = onModels, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-models"),
     )
     if (onSettings != null) NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_settings)) }, icon = { Icon(Icons.Outlined.Settings, null) },
+        label = { Text(stringResource(R.string.drawer_settings)) }, icon = { Icon(Lucide.Settings, null) },
         selected = false, onClick = onSettings, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-settings"),
     )
 }
@@ -446,88 +468,109 @@ internal fun ColourPicker(selected: String?, onPick: (String) -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Swatch(name, Modifier.size(if (name == selected) 36.dp else 32.dp))
-                if (name == selected) Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
+                if (name == selected) Icon(Lucide.Check, null, Modifier.size(18.dp))
             }
         }
     }
 }
 
-// ---- the grid ---------------------------------------------------------------------------------------------------
+// ---- the feed ---------------------------------------------------------------------------------------------------
 
+private sealed interface FeedItem {
+    data class Head(val key: String, val text: String, val count: Int) : FeedItem
+    data class Row(val note: app.talkto.model.Note) : FeedItem
+}
+
+/** Pinned takes first, then the rest grouped by the day they were last written; neighbours only, so a manual order is never reshuffled. */
+private fun feedOf(state: HomeUiState, today: LocalDate, label: (LocalDate) -> String, pinnedLabel: String): List<FeedItem> {
+    val out = ArrayList<FeedItem>()
+    if (state.pinned.isNotEmpty()) {
+        out += FeedItem.Head("h-pinned", pinnedLabel, state.pinned.size)
+        state.pinned.forEach { out += FeedItem.Row(it) }
+    }
+    var day: LocalDate? = null
+    var at = -1
+    for (n in state.others) {
+        val d = n.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate()
+        if (d != day) { day = d; out += FeedItem.Head("h-$d-${out.size}", label(d), 0); at = out.lastIndex }
+        out += FeedItem.Row(n)
+        (out[at] as FeedItem.Head).let { out[at] = it.copy(count = it.count + 1) }
+    }
+    return out
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NotesGrid(state: HomeUiState, vm: HomeViewModel, onOpenNote: (Long) -> Unit) {
-    LazyVerticalStaggeredGrid(
-        columns = if (state.listView) StaggeredGridCells.Fixed(1) else StaggeredGridCells.Adaptive(160.dp),
-        modifier = Modifier.fillMaxSize().testTag("notes-grid"),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
-        verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (state.pinned.isNotEmpty()) {
-            item(key = "h-pinned", span = StaggeredGridItemSpan.FullLine) { Header(stringResource(R.string.section_pinned)) }
-            items(state.pinned, key = { it.id }) { Card(it, state, vm, onOpenNote) }
-            item(key = "h-others", span = StaggeredGridItemSpan.FullLine) { Header(stringResource(R.string.section_others)) }
+private fun TakeFeed(state: HomeUiState, vm: HomeViewModel, onOpenNote: (Long) -> Unit, modifier: Modifier, topPad: androidx.compose.ui.unit.Dp, bottomPad: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    val today = remember { LocalDate.now() }
+    val pinnedLabel = stringResource(R.string.section_pinned)
+    val items = remember(state.pinned, state.others, pinnedLabel) {
+        feedOf(state, today, { d -> dayLabel(context, d, today) }, pinnedLabel)
+    }
+    LazyColumn(modifier.fillMaxSize().testTag("notes-grid"), contentPadding = PaddingValues(top = topPad, bottom = bottomPad)) {
+        items.forEach { item ->
+            when (item) {
+                is FeedItem.Head -> stickyHeader(key = item.key) {
+                    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))) { DayHeader(item.text, item.count) }
+                }
+                is FeedItem.Row -> item(key = item.note.id) {
+                    NoteCard(
+                        note = item.note, selected = item.note.id in state.selected, compact = state.listView,
+                        onClick = { if (state.selecting) vm.toggleSelect(item.note.id) else onOpenNote(item.note.id) },
+                        onLongClick = { vm.toggleSelect(item.note.id) },
+                        modifier = Modifier.animateItem().testTag("note-${item.note.id}"),
+                    )
+                }
+            }
         }
-        items(state.others, key = { it.id }) { Card(it, state, vm, onOpenNote) }
     }
 }
 
-@Composable
-private fun Header(text: String) = Text(text, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private val DayFormat = DateTimeFormatter.ofPattern("EEEE, d MMM")
+private val DayFormatYear = DateTimeFormatter.ofPattern("d MMM yyyy")
+
+private fun dayLabel(context: Context, d: LocalDate, today: LocalDate): String = when {
+    d == today -> context.getString(R.string.day_today)
+    d == today.minusDays(1) -> context.getString(R.string.day_yesterday)
+    d.year == today.year -> DayFormat.format(d)
+    else -> DayFormatYear.format(d)
+}
 
 @Composable
-private fun androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridItemScope.Card(
-    note: app.talkto.model.Note, state: HomeUiState, vm: HomeViewModel, onOpenNote: (Long) -> Unit,
-) = NoteCard(
-    note = note, selected = note.id in state.selected,
-    onClick = { if (state.selecting) vm.toggleSelect(note.id) else onOpenNote(note.id) },
-    onLongClick = { vm.toggleSelect(note.id) },
-    modifier = Modifier.animateItem().testTag("note-${note.id}"),
-)
-
-@Composable
-private fun EmptyState(state: HomeUiState) {
+private fun EmptyState(state: HomeUiState, topPad: androidx.compose.ui.unit.Dp) {
     val (title, hint) = when {
         state.narrowed -> stringResource(R.string.empty_search) to stringResource(R.string.empty_search_hint)
         state.label != null -> stringResource(R.string.empty_label, state.label) to null
         state.section == Section.Archive -> stringResource(R.string.empty_archive) to null
         state.section == Section.Trash -> stringResource(R.string.empty_trash) to stringResource(R.string.empty_trash_hint)
-        else -> stringResource(R.string.empty_notes) to null
+        else -> stringResource(R.string.empty_notes) to stringResource(R.string.empty_notes_hint)
     }
-    Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = topPad), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(
-            when { state.narrowed -> Icons.Filled.Search; state.section == Section.Archive -> Icons.Outlined.Archive; state.section == Section.Trash -> Icons.Outlined.Delete; else -> Icons.Outlined.Lightbulb },
-            null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.outline,
+            when { state.narrowed -> Lucide.Search; state.section == Section.Archive -> Lucide.Archive; state.section == Section.Trash -> Lucide.Trash2; else -> Lucide.Mic },
+            null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.outline,
         )
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (hint != null) Text(hint, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(20.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        if (hint != null) Text(hint, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-// ---- new note ---------------------------------------------------------------------------------------------------
+// ---- the dock ---------------------------------------------------------------------------------------------------
 
+/** The one place a note starts: a text note and a list on either side, the orb (a voice note) between them, all on a pill of glass. */
 @Composable
-private fun NewNoteFab(onVoice: (() -> Unit)?, onNew: (NoteKind) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AnimatedVisibility(open, enter = fadeIn() + scaleIn(initialScale = 0.92f), exit = fadeOut() + scaleOut(targetScale = 0.92f)) {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (onVoice != null) ExtendedFloatingActionButton(
-                    onClick = { open = false; onVoice() }, icon = { Icon(Icons.Outlined.Mic, null) },
-                    text = { Text(stringResource(R.string.new_voice)) }, modifier = Modifier.testTag("new-voice"),
-                )
-                ExtendedFloatingActionButton(
-                    onClick = { open = false; onNew(NoteKind.List) }, icon = { Icon(Icons.Outlined.Checklist, null) },
-                    text = { Text(stringResource(R.string.new_note_list)) }, modifier = Modifier.testTag("new-list"),
-                )
-                ExtendedFloatingActionButton(
-                    onClick = { open = false; onNew(NoteKind.Text) }, icon = { Icon(Icons.AutoMirrored.Outlined.Notes, null) },
-                    text = { Text(stringResource(R.string.new_note_text)) }, modifier = Modifier.testTag("new-text"),
-                )
-            }
-        }
-        FloatingActionButton(onClick = { open = !open }, modifier = Modifier.testTag("new-note")) {
-            Icon(if (open) Icons.Filled.Close else Icons.Filled.Add, stringResource(if (open) R.string.close_menu else R.string.new_note))
-        }
+private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, onNew: (NoteKind) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        IconButton({ onNew(NoteKind.Text) }, Modifier.size(52.dp).testTag("new-text")) { Icon(Lucide.FileText, stringResource(R.string.new_note_text), Modifier.size(22.dp), tint = scheme.onSurface) }
+        if (onVoice != null) Box(
+            Modifier.size(64.dp).clip(CircleShape).testTag("new-voice").clickable(onClickLabel = stringResource(R.string.new_voice), onClick = onVoice).semantics { contentDescription = "Voice note" },
+        ) { StrandsOrb(0f, Modifier.fillMaxSize(), animate = false) }
+        IconButton({ onNew(NoteKind.List) }, Modifier.size(52.dp).testTag("new-list")) { Icon(Lucide.ListChecks, stringResource(R.string.new_note_list), Modifier.size(22.dp), tint = scheme.onSurface) }
     }
 }

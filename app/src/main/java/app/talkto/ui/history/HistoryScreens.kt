@@ -5,20 +5,24 @@ import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
+import app.talkto.design.TalktoScreen
+import app.talkto.design.TalktoMono
+import app.talkto.design.ruleColor
+import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.FilePlus
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Trash2
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -88,25 +92,26 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
     val saved by vm.saved.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val fmt = remember { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT) }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.history_title)) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back)) } }) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            OutlinedTextField(q, { vm.query.value = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("history-search"), singleLine = true, placeholder = { Text(stringResource(R.string.history_search)) })
-            if (saved) Text(stringResource(R.string.history_saved), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
-            if (items.isEmpty()) Text(stringResource(R.string.history_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(items, key = { it.id }) { r ->
-                    ElevatedCard(Modifier.fillMaxWidth().testTag("history-${r.id}")) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(r.text.ifBlank { r.error ?: "" }, style = MaterialTheme.typography.bodyLarge)
-                            Text(fmt.format(r.createdAt.atZone(ZoneId.systemDefault())) + " · " + app.talkto.model.EngineModels.displayName(r.model) + " · ${r.durationMs / 1000}s", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (r.tags.isNotEmpty()) Text(r.tags.filterNot { it.startsWith("emphasis:") }.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            Row {
-                                IconButton({ context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("dictation", r.text)) }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.action_copy_text)) }
-                                IconButton({ vm.saveAsNote(r) }) { Icon(Icons.Outlined.NoteAdd, stringResource(R.string.history_save_note)) }
-                                IconButton({ vm.delete(r.id) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.editor_delete)) }
-                            }
+    TalktoScreen(stringResource(R.string.history_title), stringResource(R.string.navigate_back), onBack) { slot ->
+        LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
+            item {
+                OutlinedTextField(q, { vm.query.value = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("history-search"), singleLine = true, shape = androidx.compose.foundation.shape.CircleShape, placeholder = { Text(stringResource(R.string.history_search)) })
+                if (saved) Text(stringResource(R.string.history_saved), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.primary)
+                if (items.isEmpty()) Text(stringResource(R.string.history_empty), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(items, key = { it.id }) { r ->
+                Column(Modifier.fillMaxWidth().testTag("history-${r.id}")) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(fmt.format(r.createdAt.atZone(ZoneId.systemDefault())) + " · " + app.talkto.model.EngineModels.displayName(r.model) + " · ${r.durationMs / 1000}s", fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(r.text.ifBlank { r.error ?: "" }, style = MaterialTheme.typography.bodyLarge)
+                        if (r.tags.isNotEmpty()) Text(r.tags.filterNot { it.startsWith("emphasis:") }.joinToString(" · "), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                        Row {
+                            IconButton({ context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("dictation", r.text)) }) { Icon(Lucide.Copy, stringResource(R.string.action_copy_text)) }
+                            IconButton({ vm.saveAsNote(r) }) { Icon(Lucide.FilePlus, stringResource(R.string.history_save_note)) }
+                            IconButton({ vm.delete(r.id) }) { Icon(Lucide.Trash2, stringResource(R.string.editor_delete)) }
                         }
                     }
+                    HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
                 }
             }
         }
@@ -132,20 +137,25 @@ fun WordListScreen(onBack: () -> Unit, vm: WordListViewModel = hiltViewModel()) 
     val words by vm.words.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<WordEntry?>(null) }
-    Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.words_title)) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back)) } }) },
-        floatingActionButton = { FloatingActionButton({ vm.clearError(); editing = WordEntry("", "") }, Modifier.testTag("word-add")) { Icon(Icons.Filled.Add, stringResource(R.string.words_add)) } },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Text(stringResource(R.string.words_intro), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (words.isEmpty()) Text(stringResource(R.string.words_empty), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LazyColumn {
-                items(words, key = { it.id }) { w ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("word-${w.find}"), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text(w.find, style = MaterialTheme.typography.bodyLarge); Text("→ " + w.replace.ifEmpty { stringResource(R.string.words_removed) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
-                        IconButton({ vm.clearError(); editing = w }) { Icon(Icons.Outlined.Edit, stringResource(R.string.labels_rename) + " " + w.find) }
-                        IconButton({ vm.delete(w.id) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.editor_delete) + " " + w.find) }
+    TalktoScreen(
+        stringResource(R.string.words_title), stringResource(R.string.navigate_back), onBack,
+        floating = {
+            FloatingActionButton({ vm.clearError(); editing = WordEntry("", "") }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).testTag("word-add")) { Icon(Lucide.Plus, stringResource(R.string.words_add)) }
+        },
+    ) { slot ->
+        LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 96.dp)) {
+            item {
+                Text(stringResource(R.string.words_intro), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (words.isEmpty()) Text(stringResource(R.string.words_empty), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(words, key = { it.id }) { w ->
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).testTag("word-${w.find}"), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text(w.find, style = MaterialTheme.typography.bodyLarge); Text("→ " + w.replace.ifEmpty { stringResource(R.string.words_removed) }, fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
+                        IconButton({ vm.clearError(); editing = w }) { Icon(Lucide.Pencil, stringResource(R.string.labels_rename) + " " + w.find) }
+                        IconButton({ vm.delete(w.id) }) { Icon(Lucide.Trash2, stringResource(R.string.editor_delete) + " " + w.find) }
                     }
+                    HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
                 }
             }
         }

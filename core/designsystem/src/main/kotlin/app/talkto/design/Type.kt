@@ -22,7 +22,24 @@ private fun family(opticalSize: Float) = FontFamily(
 )
 
 private val TextFamily by lazy { family(14f) }
-private val DisplayFamily by lazy { family(36f) }
+
+/** The display voice (day heads, screen titles, big numbers): Bricolage Grotesque, variable in weight, width and optical size (OFL, subset to Latin). */
+val TalktoDisplay: FontFamily by lazy {
+    FontFamily(
+        listOf(400, 500, 600, 700, 800).map { w ->
+            Font(
+                R.font.bricolage_grotesque, FontWeight(w),
+                variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.width(100f), FontVariation.Setting("opsz", 36f)),
+            )
+        },
+    )
+}
+private val DisplayFamily get() = TalktoDisplay
+
+/** Take times, durations and counts: JetBrains Mono, which keeps every digit the same width so columns of numbers line up (OFL, subset to Latin). */
+val TalktoMono: FontFamily by lazy {
+    FontFamily(listOf(400, 500, 600).map { w -> Font(R.font.jetbrains_mono, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) })
+}
 
 /**
  * The Material 3 type scale, unchanged in sizes (never hand-pick a size per screen), with the family swapped in, on the

@@ -8,13 +8,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import app.talkto.design.TalktoScreen
+import app.talkto.design.TalktoMono
+import app.talkto.design.ruleColor
+import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Trash2
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,34 +81,30 @@ fun EditLabelsScreen(onBack: () -> Unit, vm: LabelsViewModel = hiltViewModel()) 
     var renaming by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.labels_title)) },
-                navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back)) } },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = draft, onValueChange = { draft = it; vm.dismissClash() }, singleLine = true, modifier = Modifier.weight(1f).testTag("label-draft"),
-                    placeholder = { Text(stringResource(R.string.labels_create_hint)) }, isError = clash,
-                    supportingText = if (clash) { { Text(stringResource(R.string.labels_exists)) } } else null,
-                )
-                IconButton({ vm.create(draft); if (draft.isNotBlank() && labels.none { it.equals(draft.trim(), true) }) draft = "" }, Modifier.testTag("label-create")) {
-                    Icon(Icons.Filled.Add, stringResource(R.string.labels_create))
-                }
-            }
-            if (labels.isEmpty()) Text(stringResource(R.string.labels_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LazyColumn {
-                items(labels, key = { it }) { name ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("label-$name"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.AutoMirrored.Outlined.Label, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        IconButton({ renaming = name }) { Icon(Icons.Outlined.Edit, stringResource(R.string.labels_rename) + " " + name) }
-                        IconButton({ deleting = name }) { Icon(Icons.Outlined.Delete, stringResource(R.string.labels_delete) + " " + name) }
+    TalktoScreen(stringResource(R.string.labels_title), stringResource(R.string.navigate_back), onBack) { slot ->
+        LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = draft, onValueChange = { draft = it; vm.dismissClash() }, singleLine = true, modifier = Modifier.weight(1f).testTag("label-draft"),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        placeholder = { Text(stringResource(R.string.labels_create_hint)) }, isError = clash,
+                        supportingText = if (clash) { { Text(stringResource(R.string.labels_exists)) } } else null,
+                    )
+                    IconButton({ vm.create(draft); if (draft.isNotBlank() && labels.none { it.equals(draft.trim(), true) }) draft = "" }, Modifier.testTag("label-create")) {
+                        Icon(Lucide.Plus, stringResource(R.string.labels_create))
                     }
+                }
+                if (labels.isEmpty()) Text(stringResource(R.string.labels_empty), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(labels, key = { it }) { name ->
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("label-$name"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.weight(1f).padding(vertical = 12.dp)) { Text("#", fontFamily = TalktoMono, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(name, fontFamily = TalktoMono, fontSize = 15.sp) }
+                        IconButton({ renaming = name }) { Icon(Lucide.Pencil, stringResource(R.string.labels_rename) + " " + name) }
+                        IconButton({ deleting = name }) { Icon(Lucide.Trash2, stringResource(R.string.labels_delete) + " " + name) }
+                    }
+                    HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
                 }
             }
         }

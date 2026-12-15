@@ -158,3 +158,17 @@ class MoodTest {
         assertTrue(Mood.of(null).isEmpty())
     }
 }
+
+class ToneRunsTest {
+    @Test
+    fun `a transcript is cut where the tone changes, and calm joins the plain words`() {
+        val r = ToneRuns.of("hello there [Angry]I am so angry[/Angry] [Calm]all fine now[/Calm] [Laughing]ha ha[/Laughing]")
+        assertEquals(listOf(ToneRun("hello there", null), ToneRun("I am so angry", "Angry"), ToneRun("all fine now", null), ToneRun("ha ha", "Laughing")), r)
+    }
+
+    @Test
+    fun `neighbouring phrases of one tone join and pauses are not words`() {
+        assertEquals(listOf(ToneRun("so sad and lonely", "Sad")), ToneRuns.of("[Sad]so sad[/Sad] [Pause_long] [Sad]and lonely[/Sad]"))
+        assertTrue(ToneRuns.of(null).isEmpty())
+    }
+}

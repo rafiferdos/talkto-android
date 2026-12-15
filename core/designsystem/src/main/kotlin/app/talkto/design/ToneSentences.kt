@@ -98,3 +98,11 @@ fun ToneSentences(
         }
     }
 }
+
+/** The tone blocks of a saved note (see [ToneSentence]), in spoken order, without scrolling of their own. */
+@Composable
+fun ToneRunList(runs: List<app.talkto.model.ToneRun>, textSize: TextUnit, plain: Color, modifier: Modifier = Modifier, gap: Dp = 16.dp) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (r in runs) ToneSentence(r.text, r.tone, textSize, plain)
+    }
+}

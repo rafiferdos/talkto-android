@@ -34,6 +34,9 @@ dependencies {
     api(libs.compose.material.icons.core)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material.kolor)
+    api(libs.haze)
+    api(libs.haze.blur)
+    api(libs.lucide)
 
     testImplementation(libs.junit4)
 }

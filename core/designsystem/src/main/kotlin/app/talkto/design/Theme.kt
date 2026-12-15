@@ -29,8 +29,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
 
 enum class ThemeMode { System, Light, Dark }
 
@@ -50,9 +48,9 @@ enum class Accent(val id: String, val label: String, val seed: Color) {
 
 /** What the user chose in Settings > Appearance. Persisted in M10. */
 data class ThemeSettings(
-    val mode: ThemeMode = ThemeMode.System,
-    /** Wallpaper colours on Android 12+; ignored (the accent is used) where unavailable. */
-    val dynamicColor: Boolean = true,
+    val mode: ThemeMode = ThemeMode.Dark,
+    /** Wallpaper colours on Android 12+ instead of the ink palette; off by default, ignored (the accent is used) where unavailable. */
+    val dynamicColor: Boolean = false,
     /** True-black surfaces in dark mode. */
     val amoled: Boolean = false,
     val accent: Accent = Accent.Aurora,
@@ -72,7 +70,7 @@ fun colorSchemeFor(settings: ThemeSettings, systemDark: Boolean, dynamic: ((dark
     val dark = isDark(settings.mode, systemDark)
     val amoled = dark && settings.amoled
     val base = if (settings.dynamicColor && dynamic != null) dynamic(dark)
-    else dynamicColorScheme(seedColor = settings.accent.seed, isDark = dark, style = PaletteStyle.TonalSpot)
+    else inkScheme(dark, settings.accent)
     return if (amoled) base.toAmoled() else base   // one AMOLED recipe for both sources, so the container steps never jump between them
 }
 
@@ -147,6 +145,7 @@ fun TalktoTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable 
             colorScheme = scheme,
             motionScheme = if (reduced) MotionScheme.standard() else MotionScheme.expressive(),
             typography = TalktoTypography,
+            shapes = TalktoShapes,
             content = content,
         )
     }

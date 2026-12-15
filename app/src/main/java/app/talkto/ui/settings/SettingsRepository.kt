@@ -17,8 +17,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
 
     private val _theme = MutableStateFlow(
         ThemeSettings(
-            mode = runCatching { ThemeMode.valueOf(prefs.getString("mode", null) ?: "System") }.getOrDefault(ThemeMode.System),
-            dynamicColor = prefs.getBoolean("dynamic", true), amoled = prefs.getBoolean("amoled", false), accent = Accent.of(prefs.getString("accent", null)),
+            mode = runCatching { ThemeMode.valueOf(prefs.getString("mode", null) ?: "Dark") }.getOrDefault(ThemeMode.Dark),
+            dynamicColor = prefs.getBoolean("dynamic", false), amoled = prefs.getBoolean("amoled", false), accent = Accent.of(prefs.getString("accent", null)),
         ),
     )
     val theme: StateFlow<ThemeSettings> = _theme

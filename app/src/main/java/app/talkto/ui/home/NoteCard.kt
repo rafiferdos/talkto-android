@@ -1,6 +1,5 @@
 package app.talkto.ui.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -9,26 +8,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.platform.testTag
-import app.talkto.model.Mood
-import app.talkto.model.ToneColors
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.CheckBox
-import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize.Min
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -37,26 +31,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.talkto.R
-import app.talkto.design.LocalIsDark
 import app.talkto.design.NoteColorTokens
+import app.talkto.design.TalktoMono
+import app.talkto.design.ToneSpine
+import app.talkto.model.Mood
+import app.talkto.model.MoodSegment
 import app.talkto.model.Note
 import app.talkto.model.NoteKind
-import app.talkto.model.OrbTone
 import app.talkto.ui.LocalFileStore
 import coil3.compose.AsyncImage
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.Square
+import com.composables.icons.lucide.SquareCheck
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
-private const val MAX_ITEMS = 5
+private const val MAX_ITEMS = 4
+private val Clock = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
- * One note as a Keep-style card: its own pastel, the first picture, title, text or the first unchecked items, and a quiet footer
- * (tone, recording, labels). A selected card gets a 3 dp primary outline and a check that show on every colour (the desktop's did not).
+ * One take in the log: the tone spine down its left edge, the time and what kind of note it is, the title, the words or the open items,
+ * labels as quiet text and the first picture at the end. No card, no fill: rows are separated by a hairline. A selected row is tinted and its spine
+ * turns into a check. A note with its own colour wears it as the spine when it has no tone to show.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -66,91 +75,79 @@ fun NoteCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
-    val c = NoteColorTokens.of(note.color, LocalIsDark.current)
-    val shape = MaterialTheme.shapes.medium
-    val border = if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    Surface(
-        modifier = modifier.fillMaxWidth().clip(shape).combinedClickable(onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected },
-        shape = shape, color = c.fill, border = border,
-    ) {
-        Box {
-            Column {
-                note.images.firstOrNull()?.let { path ->
-                    val files = LocalFileStore.current
-                    val file = remember(path) { runCatching { files.resolve(path) }.getOrNull() }
-                    if (file != null) AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp))
+    val scheme = MaterialTheme.colorScheme
+    val mood = remember(note.enrichText) { Mood.of(note.enrichText).takeIf { Mood.hasTone(it) } }
+    val tape = if (note.color != "Default") NoteColorTokens.of(note.color, false).fill else scheme.outlineVariant
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().background(if (selected) scheme.primary.copy(alpha = 0.10f) else Color.Transparent)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected }
+                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp).height(IntrinsicSize.Min),
+        ) {
+            Box(Modifier.width(4.dp).fillMaxHeight()) {
+                if (selected) Box(Modifier.fillMaxHeight().width(4.dp).background(scheme.primary, RoundedCornerShape(2.dp)))
+                else ToneSpine(mood ?: listOf(MoodSegment(null, 1)), tape, Modifier.fillMaxHeight().width(4.dp).then(if (mood != null) Modifier.testTag("mood-strip") else Modifier))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Meta(note, selected)
+                if (note.title.isNotBlank()) Text(note.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!compact || note.title.isBlank()) {
+                    if (note.kind == NoteKind.List) Checklist(note, if (compact) 2 else MAX_ITEMS)
+                    else if (note.body.isNotBlank()) Text(
+                        note.body, style = MaterialTheme.typography.bodyMedium, color = if (note.title.isBlank()) scheme.onSurface else scheme.onSurfaceVariant,
+                        maxLines = if (compact) 1 else if (note.title.isBlank()) 4 else 3, overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        if (note.title.isNotBlank()) {
-                            Text(note.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        } else Box(Modifier.weight(1f))
-                        if (note.pinned) Icon(Icons.Filled.PushPin, stringResource(R.string.card_pinned), Modifier.size(18.dp), tint = c.secondary)
-                    }
-                    if (note.kind == NoteKind.List) Checklist(note, c.text, c.secondary)
-                    else if (note.body.isNotBlank()) Text(note.body, style = MaterialTheme.typography.bodyMedium, color = c.text, maxLines = 8, overflow = TextOverflow.Ellipsis)
-                    Footer(note, c.secondary)
+                if (!compact && note.labels.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    note.labels.take(3).forEach { l -> Text("#$l", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1) }
                 }
             }
-            if (selected) Icon(
-                Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).size(24.dp).background(c.fill, CircleShape),
-            )
+            if (!compact) note.images.firstOrNull()?.let { path ->
+                val files = LocalFileStore.current
+                val file = remember(path) { runCatching { files.resolve(path) }.getOrNull() }
+                if (file != null) {
+                    Spacer(Modifier.width(14.dp))
+                    AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)))
+                }
+            }
         }
+        HorizontalDivider(Modifier.padding(start = 40.dp), color = scheme.outlineVariant.copy(alpha = 0.6f))
+    }
+}
+
+/** The line above a take: when it was written (in mono, so the times line up), what it is, and how it sounded. */
+@Composable
+private fun Meta(note: Note, selected: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val time = remember(note.updatedAt) { Clock.format(note.updatedAt.atZone(ZoneId.systemDefault())) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(time, fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+        if (note.audioPath != null) Icon(Lucide.Mic, stringResource(R.string.card_has_audio), Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
+        if (note.pinned) Icon(Lucide.Pin, stringResource(R.string.card_pinned), Modifier.size(14.dp), tint = scheme.primary)
+        note.tone?.let { tone -> Text(tone.uppercase(), fontFamily = TalktoMono, fontSize = 11.sp, letterSpacing = 0.6.sp, color = scheme.onSurfaceVariant) }
+        if (selected) Icon(Lucide.Check, null, Modifier.size(14.dp), tint = scheme.primary)
     }
 }
 
 @Composable
-private fun Checklist(note: Note, text: Color, secondary: Color) {
+private fun Checklist(note: Note, max: Int) {
+    val scheme = MaterialTheme.colorScheme
     val open = note.items.filter { !it.checked && it.text.isNotBlank() }
     val done = note.items.count { it.checked && it.text.isNotBlank() }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        open.take(MAX_ITEMS).forEach { item ->
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Outlined.CheckBoxOutlineBlank, null, Modifier.size(18.dp), tint = secondary)
-                Text(item.text, style = MaterialTheme.typography.bodyMedium, color = text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        open.take(max).forEach { item ->
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Lucide.Square, null, Modifier.padding(top = 2.dp).size(16.dp), tint = scheme.onSurfaceVariant)
+                Text(item.text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (open.size > MAX_ITEMS) Text(stringResource(R.string.card_more_items, open.size - MAX_ITEMS), style = MaterialTheme.typography.labelSmall, color = secondary)
-        if (done > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Outlined.CheckBox, null, Modifier.size(16.dp), tint = secondary)
-            Text(pluralStringResource(R.plurals.card_completed, done, done), style = MaterialTheme.typography.labelSmall, color = secondary)
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-/** A thin line under a voice note's words: one stretch per tone, in the colour of that tone, in the order it was spoken. */
-@Composable
-private fun MoodStrip(enrich: String?, plain: Color) {
-    val mood = remember(enrich) { Mood.of(enrich) }
-    if (!Mood.hasTone(mood)) return
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).height(4.dp).clip(CircleShape).testTag("mood-strip")) {
-        mood.forEach { seg ->
-            val c = seg.tone?.let { ToneColors.rgb(it) }?.let { Color(it.r, it.g, it.b) } ?: plain.copy(alpha = 0.22f)
-            Box(Modifier.weight(seg.words.toFloat()).fillMaxHeight().background(c))
-        }
-    }
-}
-
-@Composable
-private fun Footer(note: Note, secondary: Color) {
-    if (note.audioPath == null && note.tone == null && note.labels.isEmpty()) return
-    MoodStrip(note.enrichText, secondary)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (note.audioPath != null) Icon(Icons.Outlined.Mic, stringResource(R.string.card_has_audio), Modifier.size(16.dp), tint = secondary)
-        note.tone?.let { tone ->
-            val tint = app.talkto.model.ToneColors.rgb(tone) ?: OrbTone.tint(tone)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(8.dp).background(Color(tint.r, tint.g, tint.b), CircleShape))
-                Text(tone, style = MaterialTheme.typography.labelSmall, color = secondary)
-            }
-        }
-        note.labels.take(3).forEach { l ->
-            Surface(shape = CircleShape, color = Color.Transparent, border = BorderStroke(1.dp, secondary.copy(alpha = 0.6f))) {
-                Text(l, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        if (open.size > max) Text(stringResource(R.string.card_more_items, open.size - max), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        if (done > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Lucide.SquareCheck, null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
+            Text(pluralStringResource(R.plurals.card_completed, done, done), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
         }
     }
 }

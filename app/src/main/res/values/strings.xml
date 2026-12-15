@@ -18,8 +18,8 @@
     <string name="filter_voice">Voice</string>
     <string name="filter_colour">Colour</string>
     <string name="filter_tone">Tone</string>
-    <string name="view_as_list">List view</string>
-    <string name="view_as_grid">Grid view</string>
+    <string name="view_as_list">Compact view</string>
+    <string name="view_as_grid">Detailed view</string>
 
     <!-- Sections -->
     <string name="section_pinned">Pinned</string>
@@ -279,4 +279,8 @@
     <string name="bubble_menu_open">Open talkto</string>
     <string name="bubble_menu_hide">Hide bubble</string>
     <string name="bubble_no_model">Download a speech model in talkto first.</string>
+    <string name="day_today">Today</string>
+    <string name="day_yesterday">Yesterday</string>
+    <string name="empty_notes_hint">Tap the orb and say it.</string>
+    <string name="voice_how_it_sounded">How it sounded</string>
 </resources>

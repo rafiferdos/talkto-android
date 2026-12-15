@@ -1,0 +1,50 @@
+package app.talkto.design
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.talkto.model.MoodSegment
+import app.talkto.model.ToneStyle
+
+/**
+ * The tone spine: a thin vertical tape down the edge of a voice note, one stretch per tone in the order it was spoken, as tall as the words it covers.
+ * A stretch with no tone (and a note with none at all) is drawn in [plain]. This is the app's signature mark: the same colours as the sentences on the live page.
+ */
+@Composable
+fun ToneSpine(mood: List<MoodSegment>, plain: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val gap = 2.dp.toPx()
+        val total = mood.sumOf { it.words }.coerceAtLeast(1)
+        val usable = size.height - gap * (mood.size - 1).coerceAtLeast(0)
+        var y = 0f
+        for (seg in mood) {
+            val h = (usable * seg.words / total).coerceAtLeast(3.dp.toPx())
+            val c = ToneStyle.of(seg.tone)?.bg?.let { Color(it.r, it.g, it.b) } ?: plain
+            drawRoundRect(c, Offset(0f, y), Size(size.width, h), CornerRadius(size.width / 2))
+            y += h + gap
+        }
+    }
+}
+
+/** A day in the log: the day in the display face, the number of takes in the log's mono. */
+@Composable
+fun DayHeader(text: String, count: Int, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+        Text("%02d".format(count), fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

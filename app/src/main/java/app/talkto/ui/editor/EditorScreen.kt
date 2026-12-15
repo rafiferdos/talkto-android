@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,21 +27,37 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import app.talkto.design.TalktoMono
+import app.talkto.design.glass
+import app.talkto.design.glassSource
+import app.talkto.design.rememberGlass
+import app.talkto.design.ruleColor
+import com.composables.icons.lucide.Archive
+import com.composables.icons.lucide.ArchiveRestore
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.EllipsisVertical
+import com.composables.icons.lucide.Image
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.Palette
+import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.PinOff
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Tag
+import com.composables.icons.lucide.X
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -94,7 +111,10 @@ import kotlinx.coroutines.launch
 fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: EditorViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val c = NoteColorTokens.of(s.color, LocalIsDark.current)
+    val scheme = MaterialTheme.colorScheme
+    val text = scheme.onSurface
+    val secondary = scheme.onSurfaceVariant
+    val tape = if (s.color != "Default") NoteColorTokens.of(s.color, false).fill else scheme.outlineVariant
     val leave: () -> Unit = { scope.launch { vm.flush(); onBack() } }
     BackHandler(onBack = leave)
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { scope.launch { vm.flush() } }
@@ -103,40 +123,87 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
     var labels by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val files = LocalFileStore.current
+    val glass = rememberGlass()
+    val density = LocalDensity.current
+    var topPx by remember { mutableIntStateOf(0) }
+    var bottomPx by remember { mutableIntStateOf(0) }
 
-    Scaffold(
-        containerColor = c.fill,
-        topBar = {
-            TopAppBar(
-                title = {},
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = c.fill),
-                navigationIcon = { IconButton(leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back), tint = c.text) } },
-                actions = {
-                    IconButton(vm::togglePin) { Icon(if (s.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, stringResource(if (s.pinned) R.string.action_unpin else R.string.action_pin), tint = c.text) }
-                    IconButton(vm::toggleArchive) { Icon(if (s.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, stringResource(if (s.archived) R.string.action_unarchive else R.string.action_archive), tint = c.text) }
-                    Box {
-                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more), tint = c.text) }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(if (s.kind == NoteKind.Text) R.string.editor_to_list else R.string.editor_to_text)) },
-                                onClick = { menu = false; vm.toggleKind() },
-                            )
-                            DropdownMenuItem(text = { Text(stringResource(R.string.action_trash)) }, onClick = { menu = false; vm.trashNote(); onBack() })
-                        }
+    Surface(Modifier.fillMaxSize(), color = scheme.background, contentColor = text) { Box(Modifier.fillMaxSize()) {
+        if (s.loaded) LazyColumn(
+            Modifier.fillMaxSize().glassSource(glass),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = with(density) { topPx.toDp() } + 8.dp, bottom = with(density) { bottomPx.toDp() } + 24.dp),
+        ) {
+            items(s.images, key = { it }) { path ->
+                val f = remember(path) { runCatching { files.resolve(path) }.getOrNull() }
+                Box(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    if (f != null) AsyncImage(f, null, Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(MaterialTheme.shapes.large), contentScale = ContentScale.FillWidth)
+                    IconButton({ vm.removeImage(path) }, Modifier.align(Alignment.TopEnd)) {
+                        Icon(Lucide.X, stringResource(R.string.editor_remove_image), Modifier.background(scheme.surface.copy(alpha = 0.8f), CircleShape).padding(6.dp), tint = text)
                     }
-                },
-            )
-        },
-        bottomBar = {
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                }
+            }
+            item(key = "title") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(5.dp).height(34.dp).background(tape, RoundedCornerShape(3.dp)))
+                    Spacer(Modifier.width(14.dp))
+                    Field(s.title, vm::setTitle, stringResource(R.string.editor_title_hint), MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), text, secondary, Modifier.weight(1f), tag = "editor-title")
+                }
+            }
+            if (s.audioPath != null || s.enrichText != null) item(key = "voice") { Box(Modifier.padding(top = 12.dp)) { VoiceNotePanel(s.audioPath, s.enrichText) } }
+            if (s.labels.isNotEmpty()) item(key = "labels") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                    s.labels.forEach { l -> Text("#$l", Modifier.clickable { vm.toggleLabel(l) }.padding(vertical = 4.dp), fontFamily = TalktoMono, fontSize = 13.sp, color = secondary) }
+                }
+            }
+            if (s.kind == NoteKind.Text) item(key = "body") {
+                Field(s.body, vm::setBody, stringResource(R.string.editor_body_hint), MaterialTheme.typography.bodyLarge, text, secondary, Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp), tag = "editor-body", singleLine = false)
+            } else {
+                items(s.items.filter { !it.checked }, key = { it.key }) { item -> Row(item, vm, s.focusKey, text, secondary) }
+                item(key = "add") {
+                    Row(Modifier.fillMaxWidth().clickable { vm.addItemAfter(null) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Lucide.Plus, null, Modifier.padding(horizontal = 12.dp).size(18.dp), tint = secondary)
+                        Text(stringResource(R.string.editor_add_item), color = secondary)
+                    }
+                }
+                val done = s.items.filter { it.checked }
+                if (done.isNotEmpty()) {
+                    item(key = "done-h") { Text(stringResource(R.string.editor_show_completed) + " (${done.size})", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = secondary) }
+                    items(done, key = { it.key }) { item -> Row(item, vm, s.focusKey, text, secondary) }
+                }
+            }
+        }
+        // top bar
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.72f).onSizeChanged { topPx = it.height }) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(leave) { Icon(Lucide.ArrowLeft, stringResource(R.string.navigate_back), tint = text) }
+                Spacer(Modifier.weight(1f))
+                IconButton(vm::togglePin) { Icon(if (s.pinned) Lucide.PinOff else Lucide.Pin, stringResource(if (s.pinned) R.string.action_unpin else R.string.action_pin), tint = if (s.pinned) scheme.primary else text) }
+                IconButton(vm::toggleArchive) { Icon(if (s.archived) Lucide.ArchiveRestore else Lucide.Archive, stringResource(if (s.archived) R.string.action_unarchive else R.string.action_archive), tint = text) }
                 Box {
-                    IconButton({ colours = true }) { Icon(Icons.Outlined.Palette, stringResource(R.string.action_colour), tint = c.text) }
+                    IconButton({ menu = true }) { Icon(Lucide.EllipsisVertical, stringResource(R.string.action_more), tint = text) }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (s.kind == NoteKind.Text) R.string.editor_to_list else R.string.editor_to_text)) },
+                            onClick = { menu = false; vm.toggleKind() },
+                        )
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_trash)) }, onClick = { menu = false; vm.trashNote(); onBack() })
+                    }
+                }
+            }
+            HorizontalDivider(color = ruleColor())
+        }
+        // bottom bar
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(glass, strength = 0.72f).onSizeChanged { bottomPx = it.height }) {
+            HorizontalDivider(color = ruleColor())
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    IconButton({ colours = true }) { Icon(Lucide.Palette, stringResource(R.string.action_colour), tint = text) }
                     DropdownMenu(colours, { colours = false }) { ColourPicker(selected = s.color, onPick = { colours = false; vm.setColor(it) }) }
                 }
-                if (onVoice != null && s.id != 0L) IconButton({ scope.launch { vm.flush(); onVoice(s.id) } }, Modifier.testTag("editor-voice")) { Icon(Icons.Outlined.Mic, stringResource(R.string.editor_continue_voice), tint = c.text) }
-                IconButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Icon(Icons.Outlined.Image, stringResource(R.string.editor_add_image), tint = c.text) }
+                if (onVoice != null && s.id != 0L) IconButton({ scope.launch { vm.flush(); onVoice(s.id) } }, Modifier.testTag("editor-voice")) { Icon(Lucide.Mic, stringResource(R.string.editor_continue_voice), tint = text) }
+                IconButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Icon(Lucide.Image, stringResource(R.string.editor_add_image), tint = text) }
                 Box {
-                    IconButton({ labels = true }) { Icon(Icons.AutoMirrored.Outlined.Label, stringResource(R.string.editor_labels), tint = c.text) }
+                    IconButton({ labels = true }) { Icon(Lucide.Tag, stringResource(R.string.editor_labels), tint = text) }
                     DropdownMenu(labels, { labels = false }) {
                         if (s.allLabels.isEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.editor_no_labels)) }, onClick = { labels = false })
                         s.allLabels.forEach { l ->
@@ -148,48 +215,8 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
                     }
                 }
             }
-        },
-    ) { padding ->
-        if (!s.loaded) return@Scaffold
-        LazyColumn(Modifier.padding(padding).fillMaxSize().imePadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            items(s.images, key = { it }) { path ->
-                val f = remember(path) { runCatching { files.resolve(path) }.getOrNull() }
-                Box(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    if (f != null) AsyncImage(f, null, Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.FillWidth)
-                    IconButton({ vm.removeImage(path) }, Modifier.align(Alignment.TopEnd)) {
-                        Icon(Icons.Filled.Close, stringResource(R.string.editor_remove_image), Modifier.background(c.fill.copy(alpha = 0.8f), CircleShape).padding(4.dp), tint = c.text)
-                    }
-                }
-            }
-            item(key = "title") {
-                Field(s.title, vm::setTitle, stringResource(R.string.editor_title_hint), MaterialTheme.typography.titleLarge, c.text, c.secondary, Modifier, tag = "editor-title")
-            }
-            if (s.audioPath != null || s.enrichText != null) item(key = "voice") {
-                VoiceNotePanel(s.audioPath, s.enrichText, s.body, c.text, c.secondary)
-            }
-            if (s.labels.isNotEmpty()) item(key = "labels") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                    s.labels.forEach { l -> Text(l, Modifier.border(1.dp, c.secondary.copy(alpha = 0.6f), CircleShape).clickable { vm.toggleLabel(l) }.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = c.secondary) }
-                }
-            }
-            if (s.kind == NoteKind.Text) item(key = "body") {
-                Field(s.body, vm::setBody, stringResource(R.string.editor_body_hint), MaterialTheme.typography.bodyLarge, c.text, c.secondary, Modifier.fillMaxWidth().heightIn(min = 160.dp), tag = "editor-body", singleLine = false)
-            } else {
-                items(s.items.filter { !it.checked }, key = { it.key }) { item -> Row(item, vm, s.focusKey, c.text, c.secondary) }
-                item(key = "add") {
-                    Row(Modifier.fillMaxWidth().clickable { vm.addItemAfter(null) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Add, null, Modifier.padding(horizontal = 12.dp), tint = c.secondary)
-                        Text(stringResource(R.string.editor_add_item), color = c.secondary)
-                    }
-                }
-                val done = s.items.filter { it.checked }
-                if (done.isNotEmpty()) {
-                    item(key = "done-h") { Text(stringResource(R.string.editor_show_completed) + " (${done.size})", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = c.secondary) }
-                    items(done, key = { it.key }) { item -> Row(item, vm, s.focusKey, c.text, c.secondary) }
-                }
-            }
         }
-    }
+    } }
 }
 
 @Composable
@@ -215,6 +242,6 @@ private fun Row(item: EditItem, vm: EditorViewModel, focusKey: Long?, text: andr
             cursorBrush = SolidColor(text), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { vm.addItemAfter(item.key) }),
         )
-        IconButton({ vm.removeItem(item.key) }) { Icon(Icons.Filled.Close, stringResource(R.string.editor_remove_item), tint = secondary) }
+        IconButton({ vm.removeItem(item.key) }) { Icon(Lucide.X, stringResource(R.string.editor_remove_item), Modifier.size(18.dp), tint = secondary) }
     }
 }

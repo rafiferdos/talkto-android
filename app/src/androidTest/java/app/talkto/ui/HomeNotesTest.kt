@@ -45,7 +45,7 @@ class HomeNotesTest {
         fx.show(compose)
         compose.waitForText("Important")
         compose.onNodeWithText("Pinned").assertIsDisplayed()
-        compose.onNodeWithText("Others").assertIsDisplayed()
+        compose.onNodeWithText("Today").assertIsDisplayed()
     }
 
     @Test fun without_pinned_notes_there_are_no_section_headers() {
@@ -59,15 +59,14 @@ class HomeNotesTest {
         fx.note("One"); fx.note("Two")
         fx.show(compose)
         compose.waitForText("One")
-        compose.onNodeWithContentDescription("List view").performClick()
-        compose.onNodeWithContentDescription("Grid view").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Grid view").performClick()
-        compose.onNodeWithContentDescription("List view").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Compact view").performClick()
+        compose.onNodeWithContentDescription("Detailed view").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Detailed view").performClick()
+        compose.onNodeWithContentDescription("Compact view").assertIsDisplayed()
     }
 
     @Test fun the_new_note_button_offers_a_note_or_a_list() {
         fx.show(compose)
-        compose.onNodeWithContentDescription("New note").performClick()
         compose.onNodeWithTag("new-list").performClick()
         compose.waitUntil(3_000) { fx.created != null }
         assertEquals(NoteKind.List to null, fx.created)
@@ -79,7 +78,6 @@ class HomeNotesTest {
         compose.waitForText("x")
         compose.onNodeWithContentDescription("Open navigation drawer").performClick()
         compose.onNodeWithTag("drawer-label-work").performClick()
-        compose.onNodeWithContentDescription("New note").performClick()
         compose.onNodeWithTag("new-text").performClick()
         compose.waitUntil(3_000) { fx.created != null }
         assertEquals(NoteKind.Text to "work", fx.created)
