@@ -24,3 +24,6 @@ models-cache/
 app/build/
 */build/
 .claude/settings.local.json
+
+# Native libraries are rebuilt by scripts/engine/build-android.ps1 -Step install
+**/jniLibs/

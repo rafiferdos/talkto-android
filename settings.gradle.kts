@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "talkto"
 include(":app")
+include(":core:speech")
