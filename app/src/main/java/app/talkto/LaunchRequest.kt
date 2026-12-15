@@ -1,6 +1,8 @@
 package app.talkto
 
+import android.content.Context
 import android.content.Intent
+import java.util.UUID
 
 /** What MainActivity was asked to do by something outside it: the tile, a share, a "voice note saved" tap. */
 sealed interface LaunchRequest {
@@ -10,10 +12,17 @@ sealed interface LaunchRequest {
     companion object {
         const val ACTION_START_VOICE = "app.talkto.START_VOICE_NOTE"
         const val EXTRA_NOTE_ID = "app.talkto.NOTE_ID"
+        const val EXTRA_TOKEN = "app.talkto.TOKEN"
 
-        fun from(intent: Intent?): LaunchRequest? = when {
+        /** A secret that only this app's own tile knows: MainActivity is exported (it is the launcher), so another app must not be able to switch the microphone on. */
+        fun token(context: Context): String {
+            val prefs = context.getSharedPreferences("launch", Context.MODE_PRIVATE)
+            return prefs.getString("token", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("token", it).apply() }
+        }
+
+        fun from(context: Context, intent: Intent?): LaunchRequest? = when {
             intent == null -> null
-            intent.action == ACTION_START_VOICE -> StartVoice
+            intent.action == ACTION_START_VOICE -> StartVoice.takeIf { intent.getStringExtra(EXTRA_TOKEN) == token(context) }
             intent.hasExtra(EXTRA_NOTE_ID) -> OpenNote(intent.getLongExtra(EXTRA_NOTE_ID, 0)).takeIf { it.id != 0L }
             else -> null
         }

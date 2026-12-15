@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) request = LaunchRequest.from(intent)
+        if (savedInstanceState == null) request = LaunchRequest.from(this, intent)
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()
             TalktoTheme(theme) {
@@ -40,6 +40,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        request = LaunchRequest.from(intent)
+        request = LaunchRequest.from(this, intent)
     }
 }

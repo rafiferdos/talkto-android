@@ -94,6 +94,9 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     private var message by mutableStateOf("")
     private var levelUi by mutableStateOf(0f)
     private var inPassword by mutableStateOf(false)
+    /** Counts input sessions; a result is typed only if the field it was spoken into is still the one in front of the user. */
+    @Volatile private var session = 0
+    @Volatile private var noHistory = false
 
     override val lifecycle: Lifecycle get() = registry
     override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
@@ -117,6 +120,8 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         registry.currentState = Lifecycle.State.RESUMED
+        session++
+        noHistory = ((info?.imeOptions ?: 0) and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         val v = (info?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
         val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         inPassword = cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) ||
@@ -124,7 +129,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         phase = Phase.Idle; message = ""
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) { cancelRecording(); registry.currentState = Lifecycle.State.STARTED; super.onFinishInputView(finishingInput) }
+    override fun onFinishInputView(finishingInput: Boolean) { session++; cancelRecording(); registry.currentState = Lifecycle.State.STARTED; super.onFinishInputView(finishingInput) }
 
     override fun onDestroy() { cancelRecording(); scope.cancel(); registry.currentState = Lifecycle.State.DESTROYED; vmStore.clear(); super.onDestroy() }
 
@@ -144,13 +149,18 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         }
         if (engine !is FakeSpeechEngine && !store.isInstalled(store.selected)) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
         val r = Recorder { level = it }
+        started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
         recorder = r; phase = Phase.Listening; message = ""
         scope.launch { while (phase == Phase.Listening) { levelUi = level; kotlinx.coroutines.delay(50) } }
     }
 
+    @Volatile private var started = 0
+
     private fun stopAndType() {
         val r = recorder ?: return
+        val mine = started
+        val hidden = inPassword || noHistory
         recorder = null
         phase = Phase.Transcribing
         scope.launch {
@@ -165,10 +175,11 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 val words = dictations.words()
                 val out = WordList.apply(res.text, words).trim()
                 if (out.isEmpty()) { fail(R.string.voice_error_empty); return@launch }
-                if (!inPassword) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, store.selected, null, System.currentTimeMillis() - t0, "ok", null))
+                if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, store.selected, null, System.currentTimeMillis() - t0, "ok", null))
                 out
             } catch (e: Exception) { fail(R.string.voice_error_mic); return@launch }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
+                if (mine != session || inPassword) { phase = Phase.Idle; return@withContext }   // the field changed while transcribing: never type into another app
                 currentInputConnection?.commitText("$text ", 1)
                 phase = Phase.Done; message = InsertPreview.of(text)
             }
