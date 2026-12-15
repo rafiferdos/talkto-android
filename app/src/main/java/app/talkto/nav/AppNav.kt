@@ -89,7 +89,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
         composable(Routes.LABELS) { EditLabelsScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.HISTORY) { HistoryScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.WORDS) { WordListScreen(onBack = { nav.popBackStack() }) }
-        composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }, onModels = { nav.navigate(Routes.MODELS) }) }
         composable(Routes.MODELS) { ModelsScreen(onBack = { nav.popBackStack() }) }
         composable(
             Routes.NOTE,

@@ -14,7 +14,7 @@ import java.net.URL
 import java.security.MessageDigest
 
 /** One downloadable Kitten pack: a folder of files on Hugging Face with the SHA-256 the engine's release manifest pins. */
-class Pack(val engineId: String, val folder: String, val sha256: Map<String, String>)
+class Pack(val engineId: String, val folder: String, val sha256: Map<String, String>, val urls: Map<String, String> = emptyMap())
 
 object KittenPacks {
     // KittenML/multimodal.cpp-ggufs at the revision the desktop engine is pinned to (tools/gguf-release.json).
@@ -36,7 +36,43 @@ object KittenPacks {
     )
 
     fun of(engineId: String): Pack? = all.firstOrNull { it.engineId == engineId }
-    fun url(p: Pack, file: String) = "$REPO/${p.folder}/$file"
+    fun url(p: Pack, file: String) = p.urls[file] ?: "$REPO/${p.folder}/$file"
+}
+
+/**
+ * The other desktop models: the gguf-asr and whisper models of the engine's own Hugging Face repo (one gguf file each) and the whisper.cpp
+ * `.bin` files. Each URL is pinned to a revision and each file to a SHA-256 (from the engine's release list and the desktop's direct-models list).
+ * These only run once their native runner is built into the app (see ModelCatalog.supportedRunners); until then they are listed but cannot be downloaded.
+ */
+object ExtraPacks {
+    private const val ENGINE = "https://huggingface.co/KittenML/multimodal.cpp-ggufs/resolve/9025ae152bcb1b31e920fb7471da9e5d773012a8"
+    private const val WHISPER = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1"
+
+    private fun engine(id: String, path: String, sha: String): Pack { val f = path.substringAfterLast('/'); return Pack(id, id, mapOf(f to sha), mapOf(f to "$ENGINE/$path")) }
+    private fun whisper(id: String, file: String, sha: String, url: String = "$WHISPER/$file") = Pack(id, id, mapOf(file to sha), mapOf(file to url))
+
+    val all = listOf(
+        engine("parakeet", "Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q4_k.gguf", "b70220bc8d8762d75e46461149c0f8a1267db6e53ffae0a393d05f52cf85b3e7"),
+        engine("parakeet-q8", "Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf", "7e61f3f5bb8db536ae649a541eb23349833d3d62565aff1da5bcd7c4f163639a"),
+        engine("qwen3-asr", "Qwen3-ASR-0.6B-GGUF/qwen3-asr-0.6b-q4_k.gguf", "981c7842de271f53684ff83362c4c9a2d84394d4d7acadabddaa1d3a7b51c0fa"),
+        engine("qwen3-asr-q8", "Qwen3-ASR-0.6B-GGUF/qwen3-asr-0.6b-q8_0.gguf", "416e10c15b4a3d9002bd337d18fc450233fdf68502b6e10d1379d2789838afd0"),
+        engine("whisper-turbo", "Whisper-Large-v3-Turbo-GGUF/whisper-large-v3-turbo-q4_k.gguf", "fa19f90d045063873640544e0ffb3f69a47e5a80ce1183327d6389970c971edc"),
+        engine("whisper-turbo-q8", "Whisper-Large-v3-Turbo-GGUF/whisper-large-v3-turbo-q8_0.gguf", "e09925fddab7995f49addb9f4546de313aa76f079dbec8b7601830d4f0fdf497"),
+        whisper("whisper-tiny-en", "ggml-tiny.en-q5_1.bin", "c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b"),
+        whisper("whisper-base-en", "ggml-base.en-q5_1.bin", "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"),
+        whisper("whisper-small-en", "ggml-small.en-q5_1.bin", "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30"),
+        whisper("whisper-small", "ggml-small-q5_1.bin", "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
+        whisper("whisper-medium", "ggml-medium-q5_0.bin", "19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f"),
+        whisper("whisper-large-v3", "ggml-large-v3-q5_0.bin", "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1"),
+        whisper("distil-whisper-large-v35", "ggml-model.bin", "ec2498919b498c5f6b00041adb45650124b3cd9f26f545fffa8f5d11c28dcf26",
+            "https://huggingface.co/distil-whisper/distil-large-v3.5-ggml/resolve/960ecb5c2ecfba3ebb9ebe485c1032ec266cf436/ggml-model.bin"),
+    )
+}
+
+/** The cleanup models: one Q4_K_M GGUF each, from the ungated mirror and revision pinned in [app.talkto.model.CleanupModels]. Their ids are "cleanup:<tag>". */
+object CleanupPacks {
+    fun idOf(m: app.talkto.model.CleanupModel) = "cleanup:${m.id}"
+    val all = app.talkto.model.CleanupModels.all.map { m -> Pack(idOf(m), "cleanup/" + m.id.replace(':', '_'), mapOf(m.file to m.sha256), mapOf(m.file to m.url)) }
 }
 
 /** Bytes done of bytes total across a pack's files (total may be 0 until the sizes are known). */
@@ -45,7 +81,7 @@ data class DownloadProgress(val done: Long, val total: Long, val file: String)
 class DownloadException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 /** Models live in `filesDir/models/<pack folder>`. Downloads resume from `.part` files and are verified before they are renamed into place. */
-class ModelStore(context: Context, private val root: File = File(context.filesDir, "models"), private val packs: List<Pack> = KittenPacks.all, private val urlOf: (Pack, String) -> String = KittenPacks::url) {
+class ModelStore(context: Context, private val root: File = File(context.filesDir, "models"), private val packs: List<Pack> = KittenPacks.all + ExtraPacks.all + CleanupPacks.all, private val urlOf: (Pack, String) -> String = KittenPacks::url) {
     private val prefs = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
 
     fun packDir(engineId: String): File? = packs.firstOrNull { it.engineId == engineId }?.let { File(root, it.folder) }

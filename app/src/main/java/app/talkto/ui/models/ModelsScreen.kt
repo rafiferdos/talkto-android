@@ -11,6 +11,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import app.talkto.model.ModelFilter
+import app.talkto.model.CleanupHardware
+import app.talkto.model.CleanupModel
+import app.talkto.model.CleanupModels
+import app.talkto.speech.CleanupPacks
+import app.talkto.model.ModelRanking
+import app.talkto.model.RankBy
 import app.talkto.design.TalktoScreen
 import app.talkto.design.ruleColor
 import androidx.compose.ui.text.font.FontWeight
@@ -82,14 +91,31 @@ class ModelDownloads @Inject constructor(private val store: ModelStore) {
     fun remove(id: String) { cancel(id); store.remove(id); changes.value++ }
 }
 
+data class CleanupRow(val model: CleanupModel, val installed: Boolean, val progress: Float?, val error: String?, val chosen: Boolean, val auto: Boolean)
+
 data class ModelRow(val info: ModelInfo, val installed: Boolean, val progress: Float?, val selected: Boolean, val error: String?, val supported: Boolean, val partial: Boolean)
 
 @HiltViewModel
-class ModelsViewModel @Inject constructor(private val store: ModelStore, private val downloads: ModelDownloads) : ViewModel() {
+class ModelsViewModel @Inject constructor(private val store: ModelStore, private val downloads: ModelDownloads, private val settings: app.talkto.ui.settings.SettingsRepository) : ViewModel() {
+    /** 0 = speech models, 1 = cleanup models. */
+    val tab = MutableStateFlow(0)
+    private val cleanupChoice = MutableStateFlow(settings.cleanupModel)
+    val cleanupRows: StateFlow<List<CleanupRow>> = combine(downloads.progress, downloads.errors, downloads.changes, cleanupChoice) { prog, err, _, choice ->
+        val auto = CleanupModels.pick(CleanupHardware.totalMb, settings.language).id
+        CleanupModels.all.map { m -> val id = CleanupPacks.idOf(m); CleanupRow(m, store.isInstalled(id), prog[id], err[id], choice == m.id, m.id == auto) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun downloadCleanup(m: CleanupModel) = downloads.start(CleanupPacks.idOf(m))
+    fun cancelCleanup(m: CleanupModel) = downloads.cancel(CleanupPacks.idOf(m))
+    fun removeCleanup(m: CleanupModel) { downloads.remove(CleanupPacks.idOf(m)); if (settings.cleanupModel == m.id) { settings.cleanupModel = "auto"; cleanupChoice.value = "auto" } }
+    fun useCleanup(m: CleanupModel) { settings.cleanupModel = m.id; cleanupChoice.value = m.id }
+
     private val selection = MutableStateFlow(store.selected)
-    val rows: StateFlow<List<ModelRow>> = combine(downloads.progress, downloads.errors, downloads.changes, selection) { prog, err, _, sel ->
-        ModelCatalog.all.map { m ->
-            ModelRow(m, store.isInstalled(m.id), prog[m.id], sel == m.id, err[m.id], ModelCatalog.isSupported(m), store.packDir(m.id)?.let { d -> d.exists() && !store.isInstalled(m.id) } ?: false)
+    val rank = MutableStateFlow(RankBy.Recommended)
+    val filter = MutableStateFlow(ModelFilter.All)
+    val rows: StateFlow<List<ModelRow>> = combine(downloads.progress, downloads.errors, downloads.changes, selection, combine(rank, filter) { r, f -> r to f }) { prog, err, _, sel, (by, flt) ->
+        val installed = ModelCatalog.all.filter { store.isInstalled(it.id) }.map { it.id }.toSet()
+        ModelRanking.order(ModelCatalog.all, by).filter { ModelRanking.matches(it, flt, installed) }.map { m ->
+            ModelRow(m, m.id in installed, prog[m.id], sel == m.id, err[m.id], ModelCatalog.isSupported(m), store.packDir(m.id)?.let { d -> d.exists() && m.id !in installed } ?: false)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -103,11 +129,22 @@ class ModelsViewModel @Inject constructor(private val store: ModelStore, private
 @Composable
 fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
     val rows by vm.rows.collectAsStateWithLifecycle()
+    val cleanupRows by vm.cleanupRows.collectAsStateWithLifecycle()
+    val tab by vm.tab.collectAsStateWithLifecycle()
     var removing by remember { mutableStateOf<ModelInfo?>(null) }
     TalktoScreen(stringResource(R.string.models_title), stringResource(R.string.navigate_back), onBack) { slot ->
         LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
-            item { Text(stringResource(R.string.models_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(rows, key = { it.info.id }) { r -> ModelCard(r, vm, onRemove = { removing = r.info }) }
+            item { Tabs(tab, vm) }
+            if (tab == 0) {
+                item { Text(stringResource(R.string.models_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { SortAndFilter(vm) }
+                if (rows.isEmpty()) item { Text(stringResource(R.string.models_no_match), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(rows, key = { it.info.id }) { r -> ModelCard(r, vm, onRemove = { removing = r.info }) }
+            } else {
+                item { Text(stringResource(R.string.cleanup_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(stringResource(R.string.cleanup_engine_note), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                items(cleanupRows, key = { it.model.id }) { r -> CleanupCard(r, vm) }
+            }
         }
     }
     removing?.let { m ->
@@ -116,6 +153,65 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
             confirmButton = { TextButton({ vm.remove(m.id); removing = null }) { Text(stringResource(R.string.models_remove, m.name)) } },
             dismissButton = { TextButton({ removing = null }) { Text(stringResource(R.string.dialog_cancel)) } },
         )
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SortAndFilter(vm: ModelsViewModel) {
+    val by by vm.rank.collectAsStateWithLifecycle()
+    val flt by vm.filter.collectAsStateWithLifecycle()
+    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RankBy.entries.forEach { r -> FilterChip(by == r, { vm.rank.value = r }, { Text(stringResource(when (r) { RankBy.Recommended -> R.string.sort_recommended; RankBy.Size -> R.string.sort_size; RankBy.Languages -> R.string.sort_languages })) }, Modifier.testTag("sort-${r.name}")) }
+        }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModelFilter.entries.filter { it != ModelFilter.All }.forEach { f ->
+                FilterChip(flt == f, { vm.filter.value = if (flt == f) ModelFilter.All else f }, {
+                    Text(stringResource(when (f) { ModelFilter.Downloaded -> R.string.filter_downloaded; ModelFilter.EnglishOnly -> R.string.filter_english; ModelFilter.ManyLanguages -> R.string.filter_many; ModelFilter.SensesTone -> R.string.filter_senses_tone; ModelFilter.Under500Mb -> R.string.filter_under_500; ModelFilter.All -> R.string.filter_all }))
+                }, Modifier.testTag("filter-${f.name}"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tabs(tab: Int, vm: ModelsViewModel) {
+    androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        listOf(R.string.models_tab_speech, R.string.models_tab_cleanup).forEachIndexed { i, label ->
+            SegmentedButton(tab == i, { vm.tab.value = i }, androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.testTag("models-tab-$i")) { Text(stringResource(label)) }
+        }
+    }
+}
+
+@Composable
+private fun CleanupCard(r: CleanupRow, vm: ModelsViewModel) {
+    val m = r.model
+    Column(Modifier.fillMaxWidth().testTag("cleanup-model-${m.id}")) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                if (r.auto) Text(stringResource(R.string.cleanup_auto_pick), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            Text(m.does, style = MaterialTheme.typography.bodyMedium)
+            Text(m.license + " · " + sizeText(m.downloadMb) + " · " + stringResource(R.string.cleanup_needs, "%.1f GB".format(m.needMb / 1024.0)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when {
+                r.progress != null -> {
+                    if (r.progress >= 0) LinearProgressIndicator(progress = { r.progress }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    OutlinedButton({ vm.cancelCleanup(m) }) { Text(stringResource(R.string.models_cancel)) }
+                }
+                r.installed -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (r.chosen) Text(stringResource(R.string.cleanup_in_use), Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.primary)
+                    else Button({ vm.useCleanup(m) }) { Text(stringResource(R.string.cleanup_use)) }
+                    TextButton({ vm.removeCleanup(m) }) { Text(stringResource(R.string.models_remove, m.name)) }
+                }
+                else -> {
+                    r.error?.let { Text(stringResource(R.string.models_failed, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    Button({ vm.downloadCleanup(m) }, Modifier.testTag("download-cleanup-${m.id}")) { Text(stringResource(R.string.models_download, sizeText(m.downloadMb))) }
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
     }
 }
 

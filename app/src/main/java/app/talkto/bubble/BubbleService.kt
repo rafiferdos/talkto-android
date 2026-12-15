@@ -252,7 +252,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             is VoiceState.Done -> {
                 if (session && !foreground) {
                     lastNoteId = s.noteId
-                    copyToClipboard(controller.live.value.noteText()); copied = true
+                    copyToClipboard(controller.lastText.ifBlank { controller.live.value.noteText() }); copied = true
                     enterPhase(Phase.Result); autoDismiss(7_000)
                 } else { session = false; enterPhase(Phase.Idle) }
                 releaseWake()
@@ -431,7 +431,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         val caption = when (val s = state) {
             is VoiceState.Recording -> stringResource(if (s.paused) R.string.live_paused else R.string.bubble_listening)
             VoiceState.Transcribing -> stringResource(R.string.bubble_working)
-            is VoiceState.Done -> stringResource(R.string.bubble_saved)
+            is VoiceState.Done -> stringResource(if (s.cleanupNote != null) R.string.bubble_saved_no_cleanup else R.string.bubble_saved)
             is VoiceState.Failed -> stringResource(when (s.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; else -> R.string.voice_error_mic })
             VoiceState.NoModel -> stringResource(R.string.bubble_no_model)
             VoiceState.Idle -> ""
@@ -465,7 +465,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                     if (failed) {
                         Chip(Icons.Filled.Close, stringResource(R.string.voice_dismiss), "bubble-dismiss") { dismissResult() }
                     } else {
-                        Chip(if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy, stringResource(if (copied) R.string.bubble_copied else R.string.bubble_copy), "bubble-copy") { copyToClipboard(controller.live.value.noteText()); copied = true }
+                        Chip(if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy, stringResource(if (copied) R.string.bubble_copied else R.string.bubble_copy), "bubble-copy") { copyToClipboard(controller.lastText.ifBlank { controller.live.value.noteText() }); copied = true }
                         Chip(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.bubble_open_note), "bubble-open") { val id = lastNoteId; dismissResult(); openApp(Intent(this@BubbleService, MainActivity::class.java).putExtra(LaunchRequest.EXTRA_NOTE_ID, id)) }
                         Chip(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.bubble_undo), "bubble-undo") { val id = lastNoteId; scope.launch { controller.undo(id); dismissResult() } }
                     }

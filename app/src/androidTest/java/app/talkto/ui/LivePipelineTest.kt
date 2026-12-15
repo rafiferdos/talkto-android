@@ -9,6 +9,14 @@ import app.talkto.speech.DemoSource
 import app.talkto.speech.FakeSpeechEngine
 import app.talkto.speech.ModelStore
 import app.talkto.speech.SpeechEngine
+import app.talkto.cleanup.CleanupService
+import app.talkto.cleanup.LocalCleanup
+import app.talkto.model.CleanupHardware
+import app.talkto.model.CleanupModel
+import app.talkto.model.CleanupModels
+import app.talkto.speech.CleanupPacks
+import app.talkto.ui.settings.SettingsRepository
+import org.junit.After
 import app.talkto.voice.VoiceController
 import app.talkto.voice.VoiceState
 import kotlinx.coroutines.delay
@@ -117,5 +125,49 @@ class LivePipelineTest {
         speakInto(list.id)
         val after = fx.repo.get(list.id)!!
         assertEquals(listOf("milk", "I am so angry about this"), after.items.map { it.text })
+    }
+
+    // ---- AI cleanup ----
+
+    private val settings = SettingsRepository(fx.context)
+    @After fun cleanupOff() { settings.cleanupOn = false; settings.cleanupModel = "auto"; settings.cleanupSource = "device" }
+
+    private fun cleaningController(reply: String?): VoiceController {
+        CleanupHardware.totalMb = 12_000
+        val store = ModelStore(fx.context)
+        val m = CleanupModels.pick(12_000, "en")
+        java.io.File(store.packDir(CleanupPacks.idOf(m))!!, m.file).apply { parentFile!!.mkdirs(); writeText("stand-in for a model") }
+        val local = object : LocalCleanup {
+            override val available = true
+            override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String) = reply
+        }
+        settings.cleanupOn = true; settings.cleanupSource = "device"; settings.cleanupModel = "auto"; settings.cleanupStyle = "polish"
+        return VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = script, pauseMs = 40), store, settings, CleanupService(settings, store, local)).also {
+            it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) }
+        }
+    }
+
+    @Test fun cleanup_tidies_the_saved_note_and_the_history_keeps_what_was_heard() = runBlocking {
+        val c = cleaningController("I am so angry about this. That is hilarious, really.")
+        c.beginRecording()
+        withTimeout(20_000) { while (c.live.value.segments.size < 2) delay(40) }
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertEquals(null, done.cleanupNote)
+        assertEquals("I am so angry about this. That is hilarious, really.", fx.repo.get(done.noteId)!!.body)
+        assertEquals("I am so angry about this. That is hilarious, really.", c.lastText)
+        val saved = dict.search(null).single()
+        assertEquals("I am so angry about this that is hilarious really", saved.rawText)
+        assertEquals("Angry", fx.repo.get(done.noteId)!!.tone)   // the tone still comes from what was heard
+    }
+
+    @Test fun a_cleanup_that_fails_keeps_the_spoken_words_and_says_so() = runBlocking {
+        val c = cleaningController(null)
+        c.beginRecording()
+        withTimeout(20_000) { while (c.live.value.segments.size < 2) delay(40) }
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertTrue(done.cleanupNote != null)
+        assertEquals("I am so angry about this that is hilarious really", fx.repo.get(done.noteId)!!.body)
     }
 }

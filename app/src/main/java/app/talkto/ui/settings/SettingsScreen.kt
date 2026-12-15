@@ -60,11 +60,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(val settings: SettingsRepository) : ViewModel()
+class SettingsViewModel @Inject constructor(val settings: SettingsRepository, val cleanup: app.talkto.cleanup.CleanupService, val store: app.talkto.speech.ModelStore) : ViewModel()
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
     val theme by vm.settings.theme.collectAsStateWithLifecycle()
     var language by remember { mutableStateOf(vm.settings.language) }
     val context = LocalContext.current
@@ -98,6 +98,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             }
 
             } }
+            Group(stringResource(R.string.settings_cleanup)) { CleanupGroup(vm.settings, vm.cleanup, vm.store, onModels) }
             Group(stringResource(R.string.settings_bubble)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.bubble_body), style = MaterialTheme.typography.bodyMedium)
             var bubbleOn by remember { mutableStateOf(vm.settings.bubbleOn && Settings.canDrawOverlays(context)) }

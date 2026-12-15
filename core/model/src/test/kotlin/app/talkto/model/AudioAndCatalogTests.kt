@@ -139,8 +139,8 @@ class WavTest {
 
 class ModelCatalogTest {
     @Test
-    fun `the catalog has the desktop's eight models and only the enhanced Kitten ones sense tone`() {
-        assertEquals(8, ModelCatalog.all.size)
+    fun `the catalog has all the desktop's models and only the enhanced Kitten ones sense tone`() {
+        assertEquals(18, ModelCatalog.all.size)
         assertEquals(ModelCatalog.all.size, ModelCatalog.all.map { it.id }.toSet().size)
         assertEquals(listOf("kitten-asr-small-enhanced", "kitten-asr-medium-enhanced"), ModelCatalog.all.filter { it.tones }.map { it.id })
     }

@@ -46,7 +46,8 @@ sealed interface VoiceState {
     data object Idle : VoiceState
     data class Recording(val seconds: Int, val level: Float, val paused: Boolean = false) : VoiceState
     data object Transcribing : VoiceState
-    data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false) : VoiceState
+    /** [cleanupNote] is set when AI cleanup was on but did not apply: the note then holds the raw words. */
+    data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false, val cleanupNote: String? = null) : VoiceState
     data class Failed(val kind: Failure) : VoiceState
     data object NoModel : VoiceState
 }
@@ -67,7 +68,11 @@ class VoiceController @Inject constructor(
     private val engine: SpeechEngine,
     private val store: ModelStore,
     private val settings: app.talkto.ui.settings.SettingsRepository? = null,
+    private val cleanup: app.talkto.cleanup.CleanupService? = null,
 ) {
+    /** The words of the last saved note as they were stored (after the word list and AI cleanup): what the overlay copies. */
+    @Volatile var lastText: String = ""
+        private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val state: StateFlow<VoiceState> = _state
@@ -233,8 +238,13 @@ class VoiceController @Inject constructor(
         return persist(pcm, result.text, text, WordList.apply(result.enrichText, words), result.tags, started)
     }
 
-    private suspend fun persist(pcm: ByteArray, rawText: String, text: String, enrich: String, tags: List<String>, started: Long): VoiceState {
+    private suspend fun persist(pcm: ByteArray, rawText: String, spoken: String, enrich: String, tags: List<String>, started: Long): VoiceState {
         val ms = Wav.durationMs(pcm.size)
+        // Optional AI cleanup: any failure keeps the words as they were said, and says so.
+        val cleaned = cleanup?.takeIf { it.enabled }?.clean(spoken, app.talkto.model.AppKind.Document, voiceNote = true)
+        val text = cleaned?.takeIf { it.error == null }?.text ?: spoken
+        val cleanupNote = cleaned?.error
+        lastText = text
         val audio = files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) }
         val tone = AnnotatedTranscript.parse(enrich).dominantTone
         val dictId = dictations.insert(
@@ -246,10 +256,10 @@ class VoiceController @Inject constructor(
             val merged = appendedTo(existing, text, enrich)
             notes.upsert(merged)
             files.file(noteAudio).delete()   // the note keeps the recording it already had; the new one is in the history
-            return VoiceState.Done(existing.id, merged.tone, appended = true)
+            return VoiceState.Done(existing.id, merged.tone, appended = true, cleanupNote = cleanupNote)
         }
         val note = notes.upsert(Note.blank().copy(body = text, enrichText = enrich, tone = tone, audioPath = noteAudio, sourceDictationId = dictId))
-        return VoiceState.Done(note.id, tone)
+        return VoiceState.Done(note.id, tone, cleanupNote = cleanupNote)
     }
 
     /** The desktop's rule for dictating into a note: a list gets a new item, text gets the words on a new line. */

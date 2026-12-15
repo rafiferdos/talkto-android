@@ -60,4 +60,34 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     var bubbleY: Int
         get() = prefs.getInt("bubble_y", -1)
         set(v) { prefs.edit().putInt("bubble_y", v).apply() }
+
+    // ---- AI cleanup (off by default; see CleanupService) ----
+    var cleanupOn: Boolean
+        get() = prefs.getBoolean("cleanup_on", false)
+        set(v) { prefs.edit().putBoolean("cleanup_on", v).apply() }
+    /** "smart", "polish", "concise", "organize", "message" or "custom". */
+    var cleanupStyle: String
+        get() = prefs.getString("cleanup_style", "smart") ?: "smart"
+        set(v) { prefs.edit().putString("cleanup_style", v).apply() }
+    var cleanupCustom: String
+        get() = prefs.getString("cleanup_custom", "") ?: ""
+        set(v) { prefs.edit().putString("cleanup_custom", v).apply() }
+    /** "auto" (the best that fits this phone) or a cleanup model id such as "qwen2.5:0.5b". */
+    var cleanupModel: String
+        get() = prefs.getString("cleanup_model", "auto") ?: "auto"
+        set(v) { prefs.edit().putString("cleanup_model", v).apply() }
+    /** "device" (a model downloaded to this phone) or "server" (the user's own OpenAI-compatible server). */
+    var cleanupSource: String
+        get() = prefs.getString("cleanup_source", "device") ?: "device"
+        set(v) { prefs.edit().putString("cleanup_source", v).apply() }
+    var cleanupUrl: String
+        get() = prefs.getString("cleanup_url", "") ?: ""
+        set(v) { prefs.edit().putString("cleanup_url", v.trim()).apply() }
+    var cleanupServerModel: String
+        get() = prefs.getString("cleanup_server_model", "") ?: ""
+        set(v) { prefs.edit().putString("cleanup_server_model", v.trim()).apply() }
+    /** The API key, encrypted with a keystore key (see SecretBox); readable only through it. */
+    var cleanupKeySealed: String
+        get() = prefs.getString("cleanup_key", "") ?: ""
+        set(v) { prefs.edit().putString("cleanup_key", v).apply() }
 }
