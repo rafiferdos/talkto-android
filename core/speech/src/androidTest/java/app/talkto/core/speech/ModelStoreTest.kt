@@ -1,0 +1,104 @@
+package app.talkto.core.speech
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.talkto.speech.DownloadException
+import app.talkto.speech.DownloadProgress
+import app.talkto.speech.ModelStore
+import app.talkto.speech.Pack
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.ServerSocket
+import java.security.MessageDigest
+import kotlin.concurrent.thread
+
+/** A tiny HTTP server (HEAD, GET, Range) that can cut the first file download in half, to prove resume. */
+private class TestServer(val files: Map<String, ByteArray>, var cutFirstGetAt: Int? = null) {
+    val socket = ServerSocket(0)
+    val port get() = socket.localPort
+    var ranges = mutableListOf<String?>()
+    init { thread(isDaemon = true) { while (!socket.isClosed) { val c = runCatching { socket.accept() }.getOrNull() ?: break; thread { serve(c) } } } }
+    private fun serve(c: java.net.Socket): Unit = c.use {
+        val r = it.getInputStream().bufferedReader()
+        val (method, path) = r.readLine().split(" ").let { p -> p[0] to p[1] }
+        var range: String? = null
+        while (true) { val l = r.readLine(); if (l.isNullOrEmpty()) break; if (l.startsWith("Range:")) range = l.substringAfter("bytes=").trim().removeSuffix("-") }
+        val body = files[path] ?: run { it.getOutputStream().write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray()); return@use }
+        val out = it.getOutputStream()
+        if (method == "HEAD") { out.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray()); return@use }
+        synchronized(ranges) { ranges += range }
+        val from = range?.toInt() ?: 0
+        val part = body.copyOfRange(from, body.size)
+        out.write((if (range != null) "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-${body.size - 1}/${body.size}\r\n" else "HTTP/1.1 200 OK\r\n").plus("Content-Length: ${part.size}\r\n\r\n").toByteArray())
+        val cut = cutFirstGetAt?.takeIf { range == null && part.size > it }
+        if (cut != null) { cutFirstGetAt = null; out.write(part, 0, cut); out.flush(); return@use }   // connection dropped half way
+        out.write(part)
+    }
+    fun close() = socket.close()
+}
+
+@RunWith(AndroidJUnit4::class)
+class ModelStoreTest {
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val root = File(context.cacheDir, "models-test-${System.nanoTime()}")
+    private var server: TestServer? = null
+    @After fun tearDown() { server?.close(); root.deleteRecursively() }
+
+    private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+    private val big = ByteArray(3_000_000) { (it * 31).toByte() }
+    private val small = "{\"format\":\"x\"}".toByteArray()
+
+    private fun store(files: Map<String, ByteArray>, sums: Map<String, String> = files.mapValues { sha(it.value) }, cut: Int? = null): ModelStore {
+        server = TestServer(files.mapKeys { "/t/int4/${it.key}" }, cut)
+        val pack = Pack("test", "t/int4", sums)
+        return ModelStore(context, root, listOf(pack)) { p, f -> "http://127.0.0.1:${server!!.port}/${p.folder}/$f" }
+    }
+
+    @Test fun a_pack_downloads_verifies_and_installs() = runBlocking {
+        val s = store(mapOf("manifest.json" to small, "encoder.gguf" to big))
+        assertFalse(s.isInstalled("test"))
+        val progress: List<DownloadProgress> = s.download("test").toList()
+        assertTrue(s.isInstalled("test"))
+        assertEquals(big.size + small.size.toLong(), progress.last().total)
+        assertEquals(progress.last().total, progress.last().done)
+        assertEquals(big.size.toLong(), File(root, "t/int4/encoder.gguf").length())
+        assertTrue(File(root, "t/int4").listFiles()!!.none { it.name.endsWith(".part") })
+    }
+
+    @Test fun an_interrupted_download_resumes_from_the_part_file_instead_of_restarting() = runBlocking {
+        val s = store(mapOf("manifest.json" to small, "encoder.gguf" to big), cut = 1_000_000)
+        try { s.download("test").toList(); fail("the first attempt should fail when the connection drops") } catch (e: Exception) { /* dropped */ }
+        assertFalse(s.isInstalled("test"))
+        assertTrue(File(root, "t/int4/encoder.gguf.part").length() in 1..2_999_999)
+        s.download("test").toList()
+        assertTrue(s.isInstalled("test"))
+        assertTrue("the second attempt asks for a Range, not the whole file", server!!.ranges.any { it != null && it.toInt() > 0 })
+        assertEquals(sha(big), sha(File(root, "t/int4/encoder.gguf").readBytes()))
+    }
+
+    @Test fun a_file_that_fails_its_checksum_is_removed_and_reported() = runBlocking {
+        val s = store(mapOf("manifest.json" to small, "encoder.gguf" to big), sums = mapOf("manifest.json" to sha(small), "encoder.gguf" to "00".repeat(32)))
+        try { s.download("test").toList(); fail("a bad checksum must not install") } catch (e: DownloadException) { assertTrue(e.message!!.contains("checksum")) }
+        assertFalse(s.isInstalled("test"))
+        assertFalse(File(root, "t/int4/encoder.gguf").exists()); assertFalse(File(root, "t/int4/encoder.gguf.part").exists())
+    }
+
+    @Test fun plain_http_to_a_remote_host_is_refused() = runBlocking {
+        val s = ModelStore(context, root, listOf(Pack("t", "t/int4", mapOf("a" to "00")))) { _, _ -> "http://example.com/a" }
+        try { s.download("t").toList(); fail("http must be refused") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("https")) }
+    }
+
+    @Test fun removing_a_model_deletes_it() = runBlocking {
+        val s = store(mapOf("manifest.json" to small))
+        s.download("test").toList(); assertTrue(s.isInstalled("test"))
+        s.remove("test"); assertFalse(s.isInstalled("test"))
+    }
+}

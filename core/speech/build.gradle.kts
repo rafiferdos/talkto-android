@@ -23,6 +23,9 @@ android {
 }
 
 dependencies {
+    api(project(":core:model"))
+    api(libs.kotlinx.coroutines.android)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
 }

@@ -137,4 +137,42 @@
     <string name="editor_no_labels">Create labels from the drawer first</string>
     <string name="editor_delete">Delete</string>
     <string name="editor_empty_trashed">Empty note moved to the trash</string>
+
+    <!-- Voice -->
+    <string name="new_voice">Voice note</string>
+    <string name="voice_listening">Listening</string>
+    <string name="voice_stop">Stop</string>
+    <string name="voice_transcribing">Transcribing…</string>
+    <string name="voice_no_model">No speech model yet. Download one to start.</string>
+    <string name="voice_no_model_action">Models</string>
+    <string name="voice_saved">Voice note saved.</string>
+    <string name="voice_saved_tone">Voice note saved. It sounded %1$s.</string>
+    <string name="voice_open">Open</string>
+    <string name="voice_dismiss">Dismiss</string>
+    <string name="voice_notification_title">talkto is listening</string>
+    <string name="voice_notification_text">Tap Stop to save your voice note.</string>
+    <string name="voice_error_short">Too short to keep.</string>
+    <string name="voice_error_silent">Didn\'t hear anything. Check your microphone.</string>
+    <string name="voice_error_empty">No speech detected.</string>
+    <string name="voice_error_mic">The microphone is not available.</string>
+    <string name="voice_permission">talkto needs the microphone to record voice notes.</string>
+    <string name="voice_unsupported">Speech recognition needs an ARM64 phone with dot-product support; this build uses a demo transcript instead.</string>
+
+    <!-- Models -->
+    <string name="drawer_models">Models</string>
+    <string name="models_title">Speech models</string>
+    <string name="models_intro">talkto ships without any speech model. Download one; it stays on this phone and nothing is sent anywhere.</string>
+    <string name="models_download">Download (%1$s)</string>
+    <string name="models_cancel">Cancel</string>
+    <string name="models_paused">Download paused. Press Download to continue where it stopped.</string>
+    <string name="models_use">Use this model</string>
+    <string name="models_in_use">In use</string>
+    <string name="models_remove">Remove %1$s</string>
+    <string name="models_remove_q">Remove %1$s?</string>
+    <string name="models_remove_text">The download is deleted from this phone. You can download it again.</string>
+    <string name="models_tone_yes">Senses tone</string>
+    <string name="models_tone_no">Plain text</string>
+    <string name="models_unavailable">Not available in this version yet.</string>
+    <string name="models_failed">Download failed: %1$s</string>
+    <string name="models_footer">Downloaded models use %1$s on this phone.</string>
 </resources>

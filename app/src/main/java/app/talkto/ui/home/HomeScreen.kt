@@ -51,6 +51,8 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RestoreFromTrash
@@ -118,8 +120,10 @@ fun HomeRoute(
     onOpenNote: (Long) -> Unit,
     onNewNote: (kind: NoteKind, label: String?) -> Unit,
     onEditLabels: () -> Unit,
+    onVoice: (() -> Unit)? = null,
+    onModels: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
-) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels)
+) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,6 +132,8 @@ fun HomeScreen(
     onOpenNote: (Long) -> Unit,
     onNewNote: (kind: NoteKind, label: String?) -> Unit,
     onEditLabels: () -> Unit,
+    onVoice: (() -> Unit)? = null,
+    onModels: (() -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -157,7 +163,7 @@ fun HomeScreen(
         gesturesEnabled = !state.selecting,
         drawerContent = {
             ModalDrawerSheet {
-                DrawerContent(state, onSelect = { scope.launch { drawer.close() } }, vm = vm, onEditLabels = { scope.launch { drawer.close() }; onEditLabels() })
+                DrawerContent(state, onSelect = { scope.launch { drawer.close() } }, vm = vm, onEditLabels = { scope.launch { drawer.close() }; onEditLabels() }, onModels = onModels?.let { m -> { scope.launch { drawer.close() }; m() } })
             }
         },
     ) {
@@ -168,7 +174,7 @@ fun HomeScreen(
             },
             snackbarHost = { SnackbarHost(snackbar) },
             floatingActionButton = {
-                if (state.section == Section.Notes && !state.selecting) NewNoteFab { kind -> onNewNote(kind, state.label) }
+                if (state.section == Section.Notes && !state.selecting) NewNoteFab(onVoice) { kind -> onNewNote(kind, state.label) }
             },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
@@ -301,7 +307,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
 // ---- drawer, chips, banners -------------------------------------------------------------------------------------
 
 @Composable
-private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit) {
+private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit, onModels: (() -> Unit)?) {
     Spacer(Modifier.height(24.dp))
     Text("talkto", Modifier.padding(horizontal = 28.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
     NavigationDrawerItem(
@@ -327,6 +333,10 @@ private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeView
     NavigationDrawerItem(
         label = { Text(stringResource(R.string.drawer_trash)) }, icon = { Icon(Icons.Outlined.Delete, null) },
         selected = state.section == Section.Trash, onClick = { vm.openSection(Section.Trash); onSelect() }, modifier = Modifier.padding(horizontal = 12.dp),
+    )
+    if (onModels != null) NavigationDrawerItem(
+        label = { Text(stringResource(R.string.drawer_models)) }, icon = { Icon(Icons.Outlined.Memory, null) },
+        selected = false, onClick = onModels, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-models"),
     )
 }
 
@@ -448,11 +458,15 @@ private fun EmptyState(state: HomeUiState) {
 // ---- new note ---------------------------------------------------------------------------------------------------
 
 @Composable
-private fun NewNoteFab(onNew: (NoteKind) -> Unit) {
+private fun NewNoteFab(onVoice: (() -> Unit)?, onNew: (NoteKind) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AnimatedVisibility(open, enter = fadeIn() + scaleIn(initialScale = 0.92f), exit = fadeOut() + scaleOut(targetScale = 0.92f)) {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (onVoice != null) ExtendedFloatingActionButton(
+                    onClick = { open = false; onVoice() }, icon = { Icon(Icons.Outlined.Mic, null) },
+                    text = { Text(stringResource(R.string.new_voice)) }, modifier = Modifier.testTag("new-voice"),
+                )
                 ExtendedFloatingActionButton(
                     onClick = { open = false; onNew(NoteKind.List) }, icon = { Icon(Icons.Outlined.Checklist, null) },
                     text = { Text(stringResource(R.string.new_note_list)) }, modifier = Modifier.testTag("new-list"),
