@@ -1,0 +1,26 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Keys and secrets: never commit
+*.jks
+*.keystore
+keystore.properties
+.env
+
+# Engine build trees and downloaded models (large, rebuilt by scripts)
+engine-build/
+models-cache/
+*.gguf
+
+# Test output that is regenerated (curated proof goes in docs/screenshots and docs/results)
+app/build/
+*/build/
+.claude/settings.local.json
