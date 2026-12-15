@@ -29,6 +29,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import app.talkto.ui.voice.rememberVoiceStarter
 
 object Routes {
+    const val ONBOARDING = "onboarding"
     const val HOME = "home"
     const val LABELS = "labels/edit"
     const val MODELS = "models"
@@ -62,7 +63,9 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
         }
     }
     Box(Modifier.fillMaxSize()) {
-    NavHost(nav, startDestination = Routes.HOME) {
+    val settings = hiltViewModel<app.talkto.ui.settings.SettingsViewModel>().settings
+    NavHost(nav, startDestination = if (settings.onboarded) Routes.HOME else Routes.ONBOARDING) {
+        composable(Routes.ONBOARDING) { app.talkto.ui.onboarding.OnboardingScreen(onDone = { nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } } }) }
         composable(Routes.HOME) {
             HomeRoute(
                 onOpenNote = { nav.navigate(Routes.note(it)) },

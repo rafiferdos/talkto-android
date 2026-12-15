@@ -322,4 +322,21 @@
     <string name="cleanup_testing">Working…</string>
     <string name="cleanup_test_in">Said: %1$s</string>
     <string name="cleanup_test_out">Tidied: %1$s</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_start">Get started</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_later">Later</string>
+    <string name="onboarding_finish">Start talking</string>
+    <string name="onboarding_welcome_title">Say it. It is written.</string>
+    <string name="onboarding_welcome_body">Voice notes that hear how you said it. Everything is understood on this phone: no account, no cloud.</string>
+    <string name="onboarding_mic_title">The microphone</string>
+    <string name="onboarding_mic_body">talkto listens only while you record, and the sound stays on this phone.</string>
+    <string name="onboarding_mic_allow">Allow the microphone</string>
+    <string name="onboarding_mic_done">The microphone is allowed.</string>
+    <string name="onboarding_model_title">A speech model</string>
+    <string name="onboarding_model_body">The model does the listening. %1$s suits this phone (%2$s). It downloads once, here, and stays here.</string>
+    <string name="onboarding_model_ready">%1$s is ready.</string>
+    <string name="onboarding_bubble_title">A bubble over every app</string>
+    <string name="onboarding_bubble_body">Optional: a small orb you can tap anywhere. The top of the screen turns into your words as you speak. It needs permission to show over other apps.</string>
+    <string name="onboarding_bubble_allow">Show the bubble</string>
 </resources>

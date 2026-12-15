@@ -90,4 +90,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     var cleanupKeySealed: String
         get() = prefs.getString("cleanup_key", "") ?: ""
         set(v) { prefs.edit().putString("cleanup_key", v).apply() }
+
+    /** True once the first-run screens were finished or skipped. */
+    var onboarded: Boolean
+        get() = prefs.getBoolean("onboarded", false)
+        set(v) { prefs.edit().putBoolean("onboarded", v).apply() }
 }
