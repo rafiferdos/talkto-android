@@ -1,0 +1,95 @@
+package app.talkto.ui
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.talkto.data.DictationRepository
+import app.talkto.model.EngineException
+import app.talkto.model.NoteFilter
+import app.talkto.model.TranscriptionResult
+import app.talkto.speech.DemoSource
+import app.talkto.speech.FakeSpeechEngine
+import app.talkto.speech.ModelStore
+import app.talkto.speech.SpeechEngine
+import app.talkto.voice.VoiceController
+import app.talkto.voice.VoiceState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The live recording path end to end with a pretend voice and the scripted fake engine: sentences appear while recording, one note is saved. */
+@RunWith(AndroidJUnit4::class)
+class LivePipelineTest {
+    private val fx = HomeFixture()
+    private val dict = DictationRepository(fx.db)
+    private val script = listOf("[Angry]I am so angry about this[/Angry]", "[Laughing]that is hilarious really[/Laughing]")
+
+    private fun controller(engine: SpeechEngine) = VoiceController(fx.context, fx.repo, dict, fx.files, engine, ModelStore(fx.context)).also {
+        it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) }
+    }
+
+    private suspend fun VoiceController.untilDone() = withTimeout(20_000) { state.first { it is VoiceState.Done || it is VoiceState.Failed } }
+
+    @Test fun sentences_appear_while_recording_and_one_note_is_saved() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
+        c.beginRecording()
+        var sawPartial = false
+        withTimeout(20_000) { while (c.live.value.segments.size < 2) { if (c.live.value.partial.isNotEmpty()) sawPartial = true; delay(40) } }
+        assertTrue("a partial text was shown before the first sentence settled", sawPartial)
+        assertEquals("Angry", c.live.value.segments[0].tone)
+        assertEquals("Laughing", c.live.value.segments[1].tone)
+        c.stop()
+        val done = c.untilDone()
+        assertTrue("$done", done is VoiceState.Done)
+        val note = fx.repo.get((done as VoiceState.Done).noteId)!!
+        assertEquals("I am so angry about this that is hilarious really", note.body)
+        assertEquals("Angry", note.tone)
+        assertEquals(1, fx.repo.query(NoteFilter()).size)
+        assertEquals(1, dict.search(null).size)
+    }
+
+    @Test fun discarding_keeps_nothing() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
+        c.beginRecording(); delay(1800)
+        c.discard()
+        withTimeout(10_000) { c.state.first { it is VoiceState.Idle } }
+        assertEquals(0, fx.repo.query(NoteFilter()).size); assertEquals(0, dict.search(null).size)
+        assertTrue(c.live.value.isEmpty)
+    }
+
+    @Test fun pausing_is_reported_and_resuming_continues() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
+        c.beginRecording(); delay(500)
+        c.pause(); delay(300)
+        assertTrue((c.state.value as VoiceState.Recording).paused)
+        val frozen = (c.state.value as VoiceState.Recording).seconds
+        delay(600)
+        assertEquals(frozen, (c.state.value as VoiceState.Recording).seconds)
+        c.resume(); delay(300)
+        assertTrue(!(c.state.value as VoiceState.Recording).paused)
+        c.discard()
+        Unit
+    }
+
+    @Test fun a_failed_sentence_falls_back_to_transcribing_the_whole_clip() = runBlocking {
+        val inner = FakeSpeechEngine(script = script, pauseMs = 20)
+        var failedOnce = false
+        val flaky = object : SpeechEngine {
+            override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult {
+                if (!partial && !failedOnce) { failedOnce = true; throw EngineException("boom") }
+                return inner.transcribe(pcm, modelId, language, partial)
+            }
+            override fun unload() = Unit
+        }
+        val c = controller(flaky)
+        c.beginRecording()
+        delay(3200)   // one sentence has been spoken and closed (and failed)
+        c.stop()
+        val done = c.untilDone()
+        assertTrue("$done", done is VoiceState.Done)
+        assertTrue(fx.repo.get((done as VoiceState.Done).noteId)!!.body.isNotBlank())
+    }
+}

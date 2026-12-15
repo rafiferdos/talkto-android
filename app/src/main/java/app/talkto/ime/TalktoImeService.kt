@@ -148,7 +148,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
         }
         if (engine !is FakeSpeechEngine && !store.isInstalled(store.selected)) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
-        val r = Recorder { level = it }
+        val r = Recorder(onLevel = { level = it })
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
         recorder = r; phase = Phase.Listening; message = ""

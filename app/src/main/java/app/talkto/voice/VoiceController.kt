@@ -10,10 +10,17 @@ import app.talkto.model.AudioLevel
 import app.talkto.model.DictationRecord
 import app.talkto.model.EngineException
 import app.talkto.model.FileStore
+import app.talkto.model.LiveSegment
+import app.talkto.model.LiveTranscript
+import app.talkto.model.Segmenter
+import app.talkto.model.Span
 import app.talkto.model.Note
 import app.talkto.model.Wav
 import app.talkto.model.WordList
+import app.talkto.speech.DemoSource
 import app.talkto.speech.FakeSpeechEngine
+import app.talkto.speech.MicSource
+import app.talkto.speech.PcmSource
 import app.talkto.speech.ModelStore
 import app.talkto.speech.Recorder
 import app.talkto.speech.SpeechEngine
@@ -21,7 +28,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,12 +38,13 @@ import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
 sealed interface VoiceState {
     data object Idle : VoiceState
-    data class Recording(val seconds: Int, val level: Float) : VoiceState
+    data class Recording(val seconds: Int, val level: Float, val paused: Boolean = false) : VoiceState
     data object Transcribing : VoiceState
     data class Done(val noteId: Long, val tone: String?) : VoiceState
     data class Failed(val kind: Failure) : VoiceState
@@ -61,11 +71,28 @@ class VoiceController @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val state: StateFlow<VoiceState> = _state
+    private val _live = MutableStateFlow(LiveTranscript())
+    /** The sentences heard so far in the current recording, with the words of the one being spoken. */
+    val live: StateFlow<LiveTranscript> = _live
     @Volatile private var recorder: Recorder? = null
     @Volatile private var level = 0f
     private var ticker: Job? = null
+    private var worker: Job? = null
+    private var events = Channel<Event>(Channel.UNLIMITED)
+    private var segmenter = Segmenter()
+    private val lock = Any()
+    @Volatile private var liveFailed = false
+    private val partialQueued = AtomicBoolean(false)
     /** The demo engine needs no model; the real one needs the selected pack. */
     private val needsModel get() = engine !is FakeSpeechEngine
+    /** The microphone; with the demo engine (no speech model, no microphone to rely on) a pretend voice, so the live page can be seen. Tests replace it. */
+    internal var sourceFactory: () -> PcmSource = { if (engine is FakeSpeechEngine) DemoSource() else MicSource() }
+
+    private sealed interface Event {
+        data class Final(val span: Span) : Event
+        data object Partial : Event
+        data class Finish(val done: CompletableDeferred<Unit>) : Event
+    }
 
     /** Called from the UI (the activity is visible, so the service may start). False if it cannot, with the reason in [state]. */
     fun requestStart(): Boolean {
@@ -77,16 +104,72 @@ class VoiceController @Inject constructor(
 
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
-        val r = Recorder { level = it }
+        events = Channel(Channel.UNLIMITED); segmenter = Segmenter(); liveFailed = false; partialQueued.set(false)
+        _live.value = LiveTranscript()
+        val r = Recorder({ level = it }, ::onChunk, sourceFactory())
         try { r.start() } catch (e: Exception) { _state.value = VoiceState.Failed(Failure.Microphone); return }
         recorder = r
+        _state.value = VoiceState.Recording(0, 0f)
+        worker = scope.launch { for (e in events) handle(r, e) }
         ticker = scope.launch {
+            var n = 0
             while (true) {
-                _state.value = VoiceState.Recording(r.seconds.toInt(), level)
+                _state.value = VoiceState.Recording(r.seconds.toInt(), level, r.paused)
                 if (r.limitReached) { stop(); break }
+                if (++n % PARTIAL_EVERY == 0 && !r.paused && partialQueued.compareAndSet(false, true)) events.trySend(Event.Partial)
                 delay(50)
             }
         }
+    }
+
+    /** Recorder thread: cut the running audio into sentences and queue each finished one for its final transcription. */
+    private fun onChunk(chunk: ByteArray) {
+        val spans = synchronized(lock) { segmenter.feed(chunk) }
+        for (sp in spans) events.trySend(Event.Final(sp))
+    }
+
+    private suspend fun handle(r: Recorder, e: Event) {
+        when (e) {
+            is Event.Final -> commit(r, e.span)
+            Event.Partial -> {
+                partialQueued.set(false)
+                val open = synchronized(lock) { segmenter.openSpan() } ?: return
+                if (open.end - open.start < MIN_PARTIAL_BYTES) return
+                val text = runCatching { engine.transcribe(toFloats(r.slice(open.start, open.end)), store.selected, settings?.language ?: "en", partial = true).text }.getOrNull()?.trim()
+                // Only show it if that sentence is still the one being spoken.
+                if (!text.isNullOrEmpty() && synchronized(lock) { segmenter.openSpan()?.start } == open.start) _live.value = _live.value.copy(partial = text)
+            }
+            is Event.Finish -> e.done.complete(Unit)
+        }
+    }
+
+    private suspend fun commit(r: Recorder, span: Span) {
+        val pcm = r.slice(span.start, span.end)
+        if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < 0.01f) { _live.value = _live.value.copy(partial = ""); return }
+        try {
+            val res = engine.transcribe(toFloats(pcm), store.selected, settings?.language ?: "en")
+            val words = dictations.words()
+            val text = WordList.apply(res.text, words).trim()
+            if (text.isEmpty()) { _live.value = _live.value.copy(partial = ""); return }
+            _live.value = _live.value + LiveSegment.of(text, WordList.apply(res.enrichText, words), res.text, res.tags)
+        } catch (e: Exception) {
+            liveFailed = true   // the whole clip is transcribed again when recording stops, so nothing said is lost
+        }
+    }
+
+    fun pause() {
+        val r = recorder ?: return
+        r.paused = true
+        synchronized(lock) { segmenter.finish() }?.let { events.trySend(Event.Final(it)) }
+    }
+
+    fun resume() { recorder?.paused = false }
+
+    /** Stops without keeping anything: no note, no history, no audio. */
+    fun discard() {
+        val r = recorder ?: return
+        recorder = null; ticker?.cancel(); worker?.cancel(); events.close()
+        scope.launch { r.stop(); _live.value = LiveTranscript(); _state.value = VoiceState.Idle }
     }
 
     fun stop() {
@@ -95,30 +178,57 @@ class VoiceController @Inject constructor(
         scope.launch {
             val pcm = r.stop()
             _state.value = VoiceState.Transcribing
-            _state.value = try { process(pcm) } catch (e: EngineException) { VoiceState.Failed(Failure.Engine) } catch (e: Exception) { VoiceState.Failed(Failure.Engine) }
+            synchronized(lock) { segmenter.finish() }?.let { events.trySend(Event.Final(it)) }
+            val done = CompletableDeferred<Unit>()
+            events.trySend(Event.Finish(done)); done.await(); events.close()
+            _state.value = try { finishLive(pcm) } catch (e: Exception) { VoiceState.Failed(Failure.Engine) }
         }
     }
 
     fun acknowledge() { if (_state.value !is VoiceState.Recording && _state.value !is VoiceState.Transcribing) _state.value = VoiceState.Idle }
 
-    internal suspend fun process(pcm: ByteArray): VoiceState {
-        val ms = Wav.durationMs(pcm.size)
-        if (ms < 300) return VoiceState.Failed(Failure.TooShort)
+    private fun precheck(pcm: ByteArray): VoiceState? {
+        if (Wav.durationMs(pcm.size) < 300) return VoiceState.Failed(Failure.TooShort)
         if (AudioLevel.peak(pcm) < 0.01f) return VoiceState.Failed(Failure.Silent)
-        val floats = FloatArray(pcm.size / 2).also { f -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in f.indices) f[i] = b.getShort(i * 2) / 32768f }
+        return null
+    }
+
+    /** Saves the sentences gathered live; if any of them failed, or none came out, transcribes the whole clip instead. */
+    private suspend fun finishLive(pcm: ByteArray): VoiceState {
+        precheck(pcm)?.let { return it }
+        val t = _live.value
+        if (liveFailed || t.isEmpty) return process(pcm)
+        return persist(pcm, t.segments.joinToString(" ") { it.raw }, t.noteText(), t.noteEnrich(), t.segments.flatMap { it.tags }.distinct(), System.currentTimeMillis())
+    }
+
+    internal suspend fun process(pcm: ByteArray): VoiceState {
+        precheck(pcm)?.let { return it }
         val started = System.currentTimeMillis()
-        val result = engine.transcribe(floats, store.selected, settings?.language ?: "en")
+        val result = engine.transcribe(toFloats(pcm), store.selected, settings?.language ?: "en")
         val words = dictations.words()
         val text = WordList.apply(result.text, words).trim()
         if (text.isEmpty()) return VoiceState.Failed(Failure.Empty)
-        val enrich = WordList.apply(result.enrichText, words)
+        return persist(pcm, result.text, text, WordList.apply(result.enrichText, words), result.tags, started)
+    }
+
+    private suspend fun persist(pcm: ByteArray, rawText: String, text: String, enrich: String, tags: List<String>, started: Long): VoiceState {
+        val ms = Wav.durationMs(pcm.size)
         val audio = files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) }
         val tone = AnnotatedTranscript.parse(enrich).dominantTone
         val dictId = dictations.insert(
-            DictationRecord(0, Instant.now(), ms.toLong(), result.text, text, result.tags, store.selected, audio, System.currentTimeMillis() - started, "ok", null),
+            DictationRecord(0, Instant.now(), ms.toLong(), rawText, text, tags, store.selected, audio, System.currentTimeMillis() - started, "ok", null),
         )
         val noteAudio = files.voiceNoteAudioPath(text.take(30)).also { files.file(it).writeBytes(files.resolve(audio).readBytes()) }
         val note = notes.upsert(Note.blank().copy(body = text, enrichText = enrich, tone = tone, audioPath = noteAudio, sourceDictationId = dictId))
         return VoiceState.Done(note.id, tone)
+    }
+
+    private fun toFloats(pcm: ByteArray): FloatArray =
+        FloatArray(pcm.size / 2).also { f -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in f.indices) f[i] = b.getShort(i * 2) / 32768f }
+
+    private companion object {
+        const val PARTIAL_EVERY = 16            // x 50 ms: a look at the open sentence every 0.8 s
+        const val MIN_PARTIAL_BYTES = Wav.BYTES_PER_SECOND * 6 / 10
+        const val MIN_SENTENCE_MS = 250
     }
 }

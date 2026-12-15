@@ -1,6 +1,7 @@
 package app.talkto.speech
 
 import android.content.Context
+import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.EngineException
 import app.talkto.model.TranscriptionParser
 import app.talkto.model.TranscriptionResult
@@ -18,8 +19,11 @@ import java.io.File
 import java.util.concurrent.Executors
 
 interface SpeechEngine {
-    /** Transcribes mono 16 kHz audio with the named engine model. Blocks a worker, never the caller's thread. */
-    suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?): TranscriptionResult
+    /**
+     * Transcribes mono 16 kHz audio with the named engine model. Blocks a worker, never the caller's thread.
+     * [partial] marks a look at a sentence still being spoken (the live page); the answer is discarded or replaced later.
+     */
+    suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean = false): TranscriptionResult
     fun unload()
 }
 
@@ -35,7 +39,7 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
     private var loaded: String? = null
     private var idle: Job? = null
 
-    override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?): TranscriptionResult = withContext(dispatcher) {
+    override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult = withContext(dispatcher) {
         idle?.cancel()
         try {
             val m = ensureLoaded(modelId)
@@ -88,12 +92,33 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
     }
 }
 
-/** For the emulator and tests: no model, no native code. Returns a fixed annotated sentence after a short pause. */
-class FakeSpeechEngine(private val text: String = "Please remind me to send the report to Sarah.") : SpeechEngine {
-    override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?): TranscriptionResult {
-        delay(400)
-        val enrich = "Please remind me to send the report to [Pause_medium] [Calm]Sarah.[/Calm] [Accent='american-english']"
-        return TranscriptionParser.parse("""{"text":"$text","segments":[{"enrich_text":"$enrich"}]}""", pcm.size / 16000.0)
+/**
+ * For the emulator and tests: no model, no native code. Without a [script] it returns one fixed annotated sentence after a
+ * short pause. With a script (annotated sentences) each final call returns the next sentence; a partial call returns the first
+ * words of the sentence that comes next, so the live page can be shown and tested without a speech model.
+ */
+class FakeSpeechEngine(
+    private val text: String = "Please remind me to send the report to Sarah.",
+    private val script: List<String>? = null,
+    private val pauseMs: Long = 400,
+) : SpeechEngine {
+    private var next = 0
+
+    override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult {
+        delay(pauseMs)
+        if (script.isNullOrEmpty()) {
+            val enrich = "Please remind me to send the report to [Pause_medium] [Calm]Sarah.[/Calm] [Accent='american-english']"
+            return TranscriptionParser.parse("""{"text":"$text","segments":[{"enrich_text":"$enrich"}]}""", pcm.size / 16000.0)
+        }
+        val enrich = script[next % script.size]
+        if (!partial) next++
+        val parsed = AnnotatedTranscript.parse(enrich)
+        val plain = parsed.plainText()
+        val tags = parsed.tokens.flatMap { listOfNotNull(it.emotion, it.delivery) }.distinct()
+        val seconds = pcm.size / 16000.0
+        return if (partial) TranscriptionResult(plain.split(' ').take(3).joinToString(" "), plain, null, emptyList(), seconds)
+        else TranscriptionResult(plain, enrich, parsed.accent, tags, seconds)
     }
+
     override fun unload() = Unit
 }
