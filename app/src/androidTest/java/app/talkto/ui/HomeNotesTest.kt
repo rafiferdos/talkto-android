@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -67,7 +68,7 @@ class HomeNotesTest {
     @Test fun the_new_note_button_offers_a_note_or_a_list() {
         fx.show(compose)
         compose.onNodeWithContentDescription("New note").performClick()
-        compose.onNodeWithText("List").performClick()
+        compose.onNodeWithTag("new-list").performClick()
         compose.waitUntil(3_000) { fx.created != null }
         assertEquals(NoteKind.List to null, fx.created)
     }
@@ -77,9 +78,9 @@ class HomeNotesTest {
         fx.show(compose)
         compose.waitForText("x")
         compose.onNodeWithContentDescription("Open navigation drawer").performClick()
-        compose.onNodeWithText("work").performClick()
+        compose.onNodeWithTag("drawer-label-work").performClick()
         compose.onNodeWithContentDescription("New note").performClick()
-        compose.onNodeWithText("Note").performClick()
+        compose.onNodeWithTag("new-text").performClick()
         compose.waitUntil(3_000) { fx.created != null }
         assertEquals(NoteKind.Text to "work", fx.created)
     }

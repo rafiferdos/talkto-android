@@ -46,7 +46,7 @@ class HomeFixture {
         }
     }
 
-    fun close() { db.close(); files.resolve("x").parentFile?.deleteRecursively() }
+    fun close() { files.resolve("x").parentFile?.deleteRecursively() }
 }
 
 fun ComposeContentTestRule.waitForText(text: String, timeoutMs: Long = 5_000) =

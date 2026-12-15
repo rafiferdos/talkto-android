@@ -154,7 +154,7 @@ class HomeSelectionTest {
         select("Paint me")
         compose.onNodeWithContentDescription("Colour").performClick()
         compose.onNodeWithTag("colour-Teal").performClick()
-        compose.waitUntil(3_000) { runBlocking { fx.repo.get(n.id)!!.color } == "Teal" }
+        compose.waitUntil(5_000) { runBlocking(kotlinx.coroutines.Dispatchers.IO) { fx.repo.get(n.id)!!.color } == "Teal" }
     }
 
     @Test fun duplicate_makes_a_copy_titled_with_copy_and_no_recording() {

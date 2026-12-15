@@ -313,7 +313,7 @@ private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeView
         NavigationDrawerItem(
             label = { Text(name) }, icon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
             selected = state.section == Section.Notes && state.label == name, onClick = { vm.openLabel(name); onSelect() },
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-label-$name"),
         )
     }
     NavigationDrawerItem(

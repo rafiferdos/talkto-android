@@ -37,7 +37,7 @@ class LabelsTest {
         compose.waitForText("Work thing")
         compose.onNodeWithContentDescription("Open navigation drawer").performClick()
         compose.waitForText("home")
-        compose.onNodeWithText("home").performClick()
+        compose.onNodeWithTag("drawer-label-home").performClick()
         compose.waitUntilGone("Work thing")
         compose.onNodeWithText("Home thing").assertIsDisplayed()
     }
@@ -47,7 +47,7 @@ class LabelsTest {
         fx.show(compose)
         compose.onNodeWithContentDescription("Open navigation drawer").performClick()
         compose.waitForText("errands")
-        compose.onNodeWithText("errands").performClick()
+        compose.onNodeWithTag("drawer-label-errands").performClick()
         compose.waitForText("No notes with the label \"errands\" yet")
     }
 
