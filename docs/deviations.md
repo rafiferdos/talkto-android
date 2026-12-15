@@ -13,3 +13,7 @@ Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the
 | M2 | desktop tag clean-up replaced `:` and spaces | tags keep only letters, digits, `_`, `/`, `-`; empties dropped; case-insensitive dedup | labels with `,` `]` produced invalid YAML front matter |
 | M2 | `Wav.parse`, export loop as ported | unsigned chunk sizes, clamped; export gives up after 1000 names | review found a hang on hostile WAVs and an endless loop on a refusing sink |
 | M3 | repository tests with Robolectric on the JVM | instrumented tests on the emulator with `BundledSQLiteDriver` | Room 3's host-JVM path needs the KMP artifacts; the emulator runs real SQLite and needs no extra framework |
+| M3 | settings (DataStore) in M3 | moved to M10 | the settings screens define what is stored; building the store first would be guesswork |
+| M3 | migration test | schema exported to `core/data/schemas/` only | version 1 is the first schema; a migration test needs a version 2 |
+| M3 | `docs/port-spec.md` with the full string table at M2 | the table stays in plan section 3b; strings land in `strings.xml` with the screens (M5 on) | one source of truth, no copy to keep in step |
+| M3 | `FileStore` and `Interchange` in `:core:data` | in `:core:model` | pure JVM, so they get fast JUnit 5 tests; `:core:data` keeps only what needs Room |

@@ -1,0 +1,82 @@
+package app.talkto.data
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.Query
+import androidx.room3.RawQuery
+import androidx.room3.RoomRawQuery
+import androidx.room3.Update
+
+@Dao
+interface NoteDao {
+    @Insert suspend fun insert(row: NoteRow): Long
+    @Update suspend fun update(row: NoteRow): Int
+    @Query("SELECT * FROM notes WHERE id = :id") suspend fun row(id: Long): NoteRow?
+    @RawQuery suspend fun rows(query: RoomRawQuery): List<NoteRow>
+
+    @Query("SELECT * FROM note_items WHERE note_id IN (:ids) ORDER BY note_id, position") suspend fun items(ids: List<Long>): List<NoteItemRow>
+    @Query(
+        "SELECT nl.note_id AS note_id, l.name AS name FROM note_labels nl JOIN labels l ON l.id = nl.label_id " +
+            "WHERE nl.note_id IN (:ids) ORDER BY l.name COLLATE NOCASE",
+    )
+    suspend fun labelsOf(ids: List<Long>): List<NoteLabelName>
+    @Query("SELECT * FROM note_images WHERE note_id IN (:ids) ORDER BY note_id, position") suspend fun images(ids: List<Long>): List<NoteImageRow>
+
+    @Insert suspend fun insertItems(items: List<NoteItemRow>)
+    @Insert suspend fun insertImages(images: List<NoteImageRow>)
+    @Query("DELETE FROM note_items WHERE note_id = :id") suspend fun deleteItems(id: Long)
+    @Query("DELETE FROM note_labels WHERE note_id = :id") suspend fun deleteLabelLinks(id: Long)
+    @Query("DELETE FROM note_images WHERE note_id = :id") suspend fun deleteImages(id: Long)
+    @Query("INSERT OR IGNORE INTO labels(name) VALUES(:name)") suspend fun ensureLabel(name: String)
+    @Query("INSERT OR IGNORE INTO note_labels(note_id, label_id) SELECT :noteId, id FROM labels WHERE name = :name")
+    suspend fun linkLabel(noteId: Long, name: String)
+
+    @Query("SELECT name FROM labels ORDER BY name COLLATE NOCASE") suspend fun labelNames(): List<String>
+    @Query("SELECT COUNT(*) FROM labels WHERE name = :name AND name != :except") suspend fun labelClashes(name: String, except: String): Int
+    @Query("UPDATE labels SET name = :new WHERE name = :old") suspend fun renameLabel(old: String, new: String): Int
+    @Query("DELETE FROM labels WHERE name = :name") suspend fun deleteLabel(name: String)
+    // a label change alters every note that carries it: bump their rev so a later sync sees the change
+    @Query("UPDATE notes SET rev = rev + 1 WHERE id IN (SELECT nl.note_id FROM note_labels nl JOIN labels l ON l.id = nl.label_id WHERE l.name = :name)")
+    suspend fun touchNotesWithLabel(name: String)
+
+    @Query("UPDATE notes SET pinned = :v, archived = CASE WHEN :v THEN 0 ELSE archived END, updated_utc = :now, rev = rev + 1 WHERE id = :id")
+    suspend fun setPinned(id: Long, v: Boolean, now: String)
+    @Query("UPDATE notes SET archived = :v, pinned = CASE WHEN :v THEN 0 ELSE pinned END, updated_utc = :now, rev = rev + 1 WHERE id = :id")
+    suspend fun setArchived(id: Long, v: Boolean, now: String)
+    @Query("UPDATE notes SET color = :color, updated_utc = :now, rev = rev + 1 WHERE id = :id")
+    suspend fun setColor(id: Long, color: String, now: String)
+    @Query("UPDATE notes SET trashed_utc = :now, pinned = 0, archived = 0, rev = rev + 1 WHERE id = :id")
+    suspend fun trash(id: Long, now: String)
+    @Query("UPDATE notes SET trashed_utc = NULL, updated_utc = :now, rev = rev + 1 WHERE id = :id")
+    suspend fun restore(id: Long, now: String)
+    @Query("UPDATE notes SET sort_order = :order, rev = rev + 1 WHERE id = :id") suspend fun setSortOrder(id: Long, order: Int)
+
+    @Query("SELECT audio_path FROM notes WHERE id IN (:ids) AND audio_path IS NOT NULL") suspend fun audioOf(ids: List<Long>): List<String>
+    @Query("SELECT path FROM note_images WHERE note_id IN (:ids)") suspend fun imagePathsOf(ids: List<Long>): List<String>
+    @Query("DELETE FROM notes WHERE id IN (:ids)") suspend fun deleteNotes(ids: List<Long>)
+    @Query("SELECT id FROM notes WHERE trashed_utc IS NOT NULL") suspend fun trashedIds(): List<Long>
+    @Query("SELECT id FROM notes WHERE trashed_utc IS NOT NULL AND trashed_utc < :cutoff") suspend fun expiredIds(cutoff: String): List<Long>
+    @Query("SELECT EXISTS(SELECT 1 FROM notes WHERE audio_path = :p) OR EXISTS(SELECT 1 FROM note_images WHERE path = :p) OR EXISTS(SELECT 1 FROM dictations WHERE audio_path = :p)")
+    suspend fun isReferenced(p: String): Boolean
+
+    @Query("SELECT COUNT(*) FROM notes WHERE uid = :uid") suspend fun uidCount(uid: String): Int
+}
+
+@Dao
+interface DictationDao {
+    @Insert suspend fun insert(row: DictationRow): Long
+    @Query("SELECT * FROM dictations WHERE id = :id") suspend fun get(id: Long): DictationRow?
+    @Query("SELECT * FROM dictations ORDER BY created_utc DESC, id DESC LIMIT :limit OFFSET :offset")
+    suspend fun page(limit: Int, offset: Int): List<DictationRow>
+    @Query("SELECT * FROM dictations WHERE text LIKE :pattern ESCAPE '\\' ORDER BY created_utc DESC, id DESC LIMIT :limit OFFSET :offset")
+    suspend fun search(pattern: String, limit: Int, offset: Int): List<DictationRow>
+    @Query("DELETE FROM dictations WHERE id = :id") suspend fun delete(id: Long): Int
+    @Query("SELECT * FROM dictations ORDER BY id") suspend fun all(): List<DictationRow>
+    @Query("SELECT id FROM dictations WHERE created_utc = :created AND raw_text = :raw LIMIT 1") suspend fun sameAs(created: String, raw: String): Long?
+
+    @Insert suspend fun insertWord(row: WordRow): Long
+    @Query("UPDATE words SET find = :find, replace = :replace WHERE id = :id") suspend fun updateWord(id: Long, find: String, replace: String)
+    @Query("DELETE FROM words WHERE id = :id") suspend fun deleteWord(id: Long)
+    @Query("SELECT * FROM words ORDER BY find COLLATE NOCASE") suspend fun words(): List<WordRow>
+    @Query("SELECT COUNT(*) FROM words WHERE find = :find AND id != :exceptId") suspend fun wordClashes(find: String, exceptId: Long): Int
+}

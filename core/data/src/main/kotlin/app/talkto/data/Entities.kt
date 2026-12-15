@@ -1,0 +1,107 @@
+package app.talkto.data
+
+import androidx.room3.ColumnInfo
+import androidx.room3.Entity
+import androidx.room3.ForeignKey
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
+
+// Same tables and column names as the desktop's schema 2, plus three Android-only columns on notes (uid, sort_order, rev).
+// Timestamps are ISO-8601 UTC text with seven fractional digits (the desktop's "O" format), so they sort as text.
+
+@Entity(
+    tableName = "notes",
+    indices = [Index("uid", unique = true), Index(value = ["pinned", "sort_order", "updated_utc", "id"], name = "idx_notes_order")],
+)
+data class NoteRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String = "",
+    val body: String = "",
+    val kind: String = "text",
+    val color: String = "Default",
+    val pinned: Boolean = false,
+    val archived: Boolean = false,
+    @ColumnInfo(name = "trashed_utc") val trashedUtc: String? = null,
+    @ColumnInfo(name = "created_utc") val createdUtc: String,
+    @ColumnInfo(name = "updated_utc") val updatedUtc: String,
+    @ColumnInfo(name = "source_dictation_id") val sourceDictationId: Long? = null,
+    @ColumnInfo(name = "audio_path") val audioPath: String? = null,
+    @ColumnInfo(name = "enrich_text") val enrichText: String? = null,
+    val tone: String? = null,
+    val uid: String,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
+    val rev: Long = 0,
+)
+
+@Entity(
+    tableName = "note_items",
+    foreignKeys = [ForeignKey(NoteRow::class, parentColumns = ["id"], childColumns = ["note_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["note_id", "position"])],
+)
+data class NoteItemRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "note_id") val noteId: Long,
+    val text: String,
+    val checked: Boolean,
+    val position: Int,
+)
+
+@Entity(tableName = "labels", indices = [Index("name", unique = true)])
+data class LabelRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+)
+
+@Entity(
+    tableName = "note_labels",
+    primaryKeys = ["note_id", "label_id"],
+    foreignKeys = [
+        ForeignKey(NoteRow::class, parentColumns = ["id"], childColumns = ["note_id"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(LabelRow::class, parentColumns = ["id"], childColumns = ["label_id"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("label_id")],
+)
+data class NoteLabelRow(
+    @ColumnInfo(name = "note_id") val noteId: Long,
+    @ColumnInfo(name = "label_id") val labelId: Long,
+)
+
+@Entity(
+    tableName = "note_images",
+    foreignKeys = [ForeignKey(NoteRow::class, parentColumns = ["id"], childColumns = ["note_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["note_id", "position"])],
+)
+data class NoteImageRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "note_id") val noteId: Long,
+    val path: String,
+    val position: Int,
+)
+
+@Entity(tableName = "dictations", indices = [Index(value = ["created_utc", "id"], name = "idx_dictations_created")])
+data class DictationRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "created_utc") val createdUtc: String,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long,
+    @ColumnInfo(name = "raw_text") val rawText: String,
+    val text: String,
+    @ColumnInfo(name = "tags_json") val tagsJson: String,
+    val model: String,
+    @ColumnInfo(name = "audio_path") val audioPath: String? = null,
+    @ColumnInfo(name = "latency_ms") val latencyMs: Long,
+    val status: String,
+    val error: String? = null,
+)
+
+@Entity(tableName = "words", indices = [Index("find", unique = true)])
+data class WordRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val find: String,
+    val replace: String,
+)
+
+/** A (note, label name) pair read back for a batch of notes. */
+data class NoteLabelName(
+    @ColumnInfo(name = "note_id") val noteId: Long,
+    val name: String,
+)
