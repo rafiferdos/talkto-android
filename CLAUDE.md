@@ -41,5 +41,13 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - Cleanup: `CleanupService` runs after transcription and the word list, never throws, keeps the spoken words on any failure and says so (`VoiceState.Done.cleanupNote`). On-device inference is `LocalCleanup` (a stub until llama.cpp is built in); the server option is `RemoteCleanup` (https, or plain http only inside your own network; the key is sealed with `SecretBox`).
 - Native runners other than Kitten (whisper.cpp, speech.cpp, llama.cpp) must be built with Windows NDK only (no WSL), ggml static and hidden (`-fvisibility=hidden`, `-Wl,--exclude-libs,ALL`), and every shipped `.so` must pass `llvm-nm -D --defined-only <lib> | grep -c " ggml_"` = 0 (checked for libkasr and libmultimodal*: 0). Then load Kitten, the new runner and the cleanup model one after another in one process on the phone before the model is marked supported.
 
+## Capture and 0.5 rules worth keeping
+- Words go missing in transcription, not in storage (the full WAV is always kept). `Segmenter` judges frames by RMS against the room's noise floor (`MIN_THRESHOLD`/`MAX_THRESHOLD`, estimates not yet tuned on the phone), sentences are contiguous, and `Gain` lifts a quiet voice before every `engine.transcribe`. Keep spans contiguous and never drop a sentence silently.
+- `VoiceController.origin`: only `Origin.App` makes a note; bubble, keyboard and tile save a dictation only (`DictationRecord.origin`, `enrichText`). Undo deletes the dictation.
+- `ToneParagraph` draws toned sentences inline in one text (backgrounds from `TextLayoutResult`, emoji on the corner): never one row per sentence.
+- Orb looks live in `OrbStyles` (core:model) and `TalktoOrb` (designsystem); call `TalktoOrb`, not `StrandsOrb`, so the user's choice (`LocalOrbStyle`) applies. HypnoticCanvas shaders are CC BY-NC-SA: do not add them.
+- `ModelStore.active()` is the model for a recording (Auto quality/speed or the user's choice); do not read `selected` directly when transcribing.
+- `KeyboardWatchService` (accessibility) only reads window types and the focused field to type a result; never password fields.
+
 ## Status
 M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, Strands bubble, waves, tone colours); see REPORT.md for results and the not-tested list, docs/deviations.md for departures from the plan. The Vivo X200 was never connected, so real speech timing is unmeasured.
