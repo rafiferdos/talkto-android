@@ -105,6 +105,24 @@ class VoiceController @Inject constructor(
         return true
     }
 
+    /**
+     * For the bubble service, which holds its own microphone foreground service (promoted while talkto was on screen): records in this
+     * process without starting [RecordingService]. False if it cannot, with the reason in [state].
+     */
+    fun startHere(appendTo: Long? = null): Boolean {
+        if (_state.value is VoiceState.Recording || _state.value is VoiceState.Transcribing) return false
+        if (needsModel && !store.isInstalled(store.selected)) { _state.value = VoiceState.NoModel; return false }
+        this.appendTo = appendTo
+        beginRecording()
+        return _state.value is VoiceState.Recording
+    }
+
+    /** The system refused the microphone service: report it instead of crashing. */
+    internal fun failMicrophone() { _state.value = VoiceState.Failed(Failure.Microphone) }
+
+    /** Takes back a note that a recording just created (the overlay's Undo): it goes to the trash, as if deleted. */
+    suspend fun undo(noteId: Long) { notes.trash(noteId); acknowledge() }
+
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
         events = Channel(Channel.UNLIMITED); segmenter = Segmenter(); liveFailed = false; partialQueued.set(false)

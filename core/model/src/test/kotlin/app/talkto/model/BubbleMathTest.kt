@@ -36,4 +36,14 @@ class BubbleMathTest {
         assertTrue(BubbleMath.overTarget(x = 400, y = 2050, size = 200, targetX = 540, targetY = 2200, radius = 80))
         assertFalse(BubbleMath.overTarget(x = 100, y = 1000, size = 200, targetX = 540, targetY = 2200, radius = 80))
     }
+
+    @Test
+    fun `the docked bubble is centred above the bottom edge`() {
+        assertEquals(492, BubbleMath.dockX(1080, 96)); assertEquals(1700, BubbleMath.dockY(1920, 96, 124))
+    }
+
+    @Test
+    fun `blur bands shrink evenly and the last is one nth of the panel`() {
+        assertEquals(listOf(1200, 1000, 800, 600, 400, 200), BubbleMath.bandHeights(1200, 6))
+    }
 }

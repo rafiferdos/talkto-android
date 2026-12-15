@@ -13,4 +13,11 @@ object BubbleMath {
     /** True when the bubble's centre is within the dismiss target's radius plus a third of the bubble, so it does not take a perfect aim. */
     fun overTarget(x: Int, y: Int, size: Int, targetX: Int, targetY: Int, radius: Int): Boolean =
         hypot((x + size / 2 - targetX).toDouble(), (y + size / 2 - targetY).toDouble()) <= radius + size / 3.0
+
+    /** Where the bubble rests while the voice panel is open: centred, [bottom] above the screen's lower edge. */
+    fun dockX(screenW: Int, size: Int): Int = (screenW - size) / 2
+    fun dockY(screenH: Int, size: Int, bottom: Int): Int = screenH - bottom - size
+
+    /** The voice panel's bands, tallest first: [count] windows anchored at the top that shrink evenly to one [count]th of [panelH]. Stacked blurs make the top the blurriest. */
+    fun bandHeights(panelH: Int, count: Int): List<Int> = List(count) { panelH * (count - it) / count }
 }

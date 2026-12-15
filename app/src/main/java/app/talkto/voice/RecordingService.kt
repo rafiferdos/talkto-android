@@ -37,7 +37,9 @@ class RecordingService : Service() {
         if (intent?.action == ACTION_STOP) { controller.stop(); return START_NOT_STICKY }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.voice_notification_title), NotificationManager.IMPORTANCE_LOW))
-        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        // Android refuses a microphone service that starts while the app is in the background: say so instead of crashing.
+        try { startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) }
+        catch (e: Exception) { controller.failMicrophone(); stopSelf(); return START_NOT_STICKY }
         wake = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "talkto:recording").apply { acquire(11 * 60_000L) }
         controller.beginRecording()
         watch?.cancel()

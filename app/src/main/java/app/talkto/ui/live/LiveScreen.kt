@@ -75,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.design.GradientWaves
 import app.talkto.design.StrandsOrb
+import app.talkto.design.ToneSentences
 import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.LiveTranscript
 import app.talkto.model.ModelCatalog
@@ -197,21 +198,18 @@ fun LiveContent(
                 }
             }
 
-            val scroll = rememberScrollState()
-            val text = liveText(live)
-            LaunchedEffect(text) { scroll.animateScrollTo(scroll.maxValue) }
             Box(
                 Modifier.weight(1f).fillMaxWidth().fadeEdges(24.dp).pointerInput(Unit) {
                     detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) { sizeNow = (sizeNow * zoom).coerceIn(28f, 64f); onTextSp(sizeNow) } }
                 },
             ) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 8.dp)) {
-                    if (text.isEmpty()) {
+                if (live.isEmpty && live.partial.isEmpty()) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
                         Text(stringResource(R.string.live_speak_hint), color = Paper.copy(alpha = 0.45f), fontSize = sizeNow.sp, lineHeight = (sizeNow * 1.2f).sp, fontWeight = FontWeight.Medium)
-                    } else {
-                        Text(text, Modifier.testTag("live-text"), color = Paper, fontSize = sizeNow.sp, lineHeight = (sizeNow * 1.22f).sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.4).sp)
+                        if (showToneHint) ToneHint(onModels)
                     }
-                    if (showToneHint) ToneHint(onModels)
+                } else {
+                    ToneSentences(live, sizeNow.sp, Paper, Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp).testTag("live-text"), fadeTop = false)
                 }
             }
 
@@ -288,32 +286,3 @@ private fun Modifier.fadeEdges(height: androidx.compose.ui.unit.Dp): Modifier = 
 private fun nextSize(now: Float): Float = listOf(32f, 44f, 56f, 64f).firstOrNull { it > now + 1f } ?: 32f
 
 private fun Rgb.toColor() = Color(r, g, b)
-
-/** The sentences as one big paragraph: each word in the colour of its tone, emphasis in weight, the sentence still being spoken pale and italic. */
-@Composable
-private fun liveText(t: LiveTranscript): AnnotatedString {
-    val committed = remember(t.segments) { committedText(t) }
-    return remember(committed, t.partial) {
-        if (t.partial.isBlank()) committed
-        else buildAnnotatedString {
-            append(committed)
-            if (committed.isNotEmpty()) append(' ')
-            withStyle(SpanStyle(color = Paper.copy(alpha = 0.55f), fontStyle = FontStyle.Italic)) { append(t.partial.trim()) }
-        }
-    }
-}
-
-internal fun committedText(t: LiveTranscript): AnnotatedString = buildAnnotatedString {
-    t.segments.forEachIndexed { i, seg ->
-        if (i > 0) append(' ')
-        for (tok in AnnotatedTranscript.parse(seg.enrich).tokens) when (tok.kind) {
-            ToneKind.Text -> {
-                val tone = ToneColors.rgb(tok.emotion ?: tok.delivery)?.toColor()
-                val weight = when (tok.emphasis) { 0 -> null; 1 -> FontWeight.SemiBold; 2 -> FontWeight.Bold; else -> FontWeight.ExtraBold }
-                withStyle(SpanStyle(color = tone ?: Color.Unspecified, background = tone?.copy(alpha = 0.20f) ?: Color.Unspecified, fontWeight = weight)) { append(tok.text) }
-            }
-            ToneKind.Pause -> append(if (tok.text == "long") "  " else " ")
-            ToneKind.Event -> Unit
-        }
-    }
-}

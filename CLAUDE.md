@@ -28,5 +28,11 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - `ksp.incremental=false` in `gradle.properties`: the incremental KSP snapshot kept failing ("Number of loaded files in snapshots differs"). If it still happens, delete `*/build/kspCaches`.
 - `adb shell input` and uiautomator work for driving the emulator; `python` cannot see Git Bash `/tmp`, use the scratchpad.
 
+## Overlay (0.3.5), rules worth keeping
+- A tap on the bubble does not open the app. `BubbleService` records in its own process (`VoiceController.startHere`): it is promoted to `specialUse|microphone` whenever talkto is on screen (only when RECORD_AUDIO is granted), which keeps microphone access in the background. Without the microphone type a tap goes through `VoiceTrampolineActivity` (invisible, finishes at once) and `RecordingService`.
+- The voice panel is 12 stacked blur `Dialog` windows (`TYPE_APPLICATION_OVERLAY`, `setBackgroundBlurRadius`) plus one Compose window with the gradient and `ToneSentences`, plus a chips window. It is touchable on purpose (Android 12+ drops touches that pass through another app's opaque overlay): a tap on it stops, or puts the result away.
+- Sentences use `ToneStyle` (solid background, white or ink text at 4.5:1, emoji at the top-start corner). `ToneColors` is only the bright-on-ink tint for waves, orb and strips.
+- OriginOS freezes background test processes (`am_app_frozen`): never run the instrumented engine spike on the X200. Use the debug `EngineBenchActivity` (`am start -n app.talkto.debug/app.talkto.gallery.EngineBenchActivity -e model <id> -e clip tts-10s --ei runs 3`, result in logcat tag `Bench`). The overlay permission there is a "Floating window" switch in Settings; `appops set` does not work.
+
 ## Status
 M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, Strands bubble, waves, tone colours); see REPORT.md for results and the not-tested list, docs/deviations.md for departures from the plan. The Vivo X200 was never connected, so real speech timing is unmeasured.

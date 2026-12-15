@@ -95,11 +95,20 @@
         <service
             android:name=".bubble.BubbleService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="A floating voice-note button drawn over other apps while the user has switched it on" />
         </service>
+
+        <!-- Invisible and instant: lets a tap on the bubble start the microphone service legally when the bubble service has no microphone type yet. -->
+        <activity
+            android:name=".bubble.VoiceTrampolineActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Talkto.Trampoline" />
 
         <service
             android:name=".voice.RecordingService"

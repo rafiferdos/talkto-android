@@ -263,4 +263,20 @@
     <string name="words_replace">Write instead</string>
     <string name="words_save">Save</string>
     <string name="words_removed">(removed)</string>
+
+    <string name="bubble_listening">Listening</string>
+    <string name="bubble_working">Writing it down…</string>
+    <string name="bubble_saved">Saved and copied</string>
+    <string name="bubble_copy">Copy</string>
+    <string name="bubble_copied">Copied</string>
+    <string name="bubble_open_note">Open note</string>
+    <string name="bubble_undo">Undo</string>
+    <string name="bubble_stop">Stop</string>
+    <string name="bubble_discard">Discard</string>
+    <string name="bubble_pause">Pause</string>
+    <string name="bubble_resume">Resume</string>
+    <string name="bubble_menu_new">Voice note in talkto</string>
+    <string name="bubble_menu_open">Open talkto</string>
+    <string name="bubble_menu_hide">Hide bubble</string>
+    <string name="bubble_no_model">Download a speech model in talkto first.</string>
 </resources>

@@ -3,7 +3,9 @@ package app.talkto.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import app.talkto.design.LocalReducedMotion
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,7 +18,6 @@ import app.talkto.model.LiveSegment
 import app.talkto.model.LiveTranscript
 import app.talkto.model.OrbLook
 import app.talkto.ui.live.LiveContent
-import app.talkto.ui.live.committedText
 import app.talkto.voice.VoiceState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,14 +51,17 @@ class LiveScreenTest {
 
     @Test fun settled_sentences_and_the_one_being_spoken_are_all_shown() {
         show(VoiceState.Recording(7, 0.2f), LiveTranscript(listOf(angry, laugh), partial = "and then"))
-        rule.onNodeWithTag("live-text").assertTextContains("I am so angry that is funny and then")
+        rule.onAllNodesWithTag("sentence").assertCountEquals(2)
+        rule.onNodeWithText("I am so angry").assertExists(); rule.onNodeWithText("that is funny").assertExists()
+        rule.onNodeWithTag("partial").assertTextContains("and then")
     }
 
-    @Test fun anger_is_red_and_laughing_is_yellow() {
-        val spans = committedText(LiveTranscript(listOf(angry, laugh))).spanStyles
-        assertTrue(spans.any { it.item.color == Color(1.00f, 0.27f, 0.27f) })
-        assertTrue(spans.any { it.item.color == Color(1.00f, 0.90f, 0.22f) })
-        assertEquals(2, spans.count { it.item.background != Color.Unspecified })
+    @Test fun a_toned_sentence_wears_its_emoji_and_a_plain_one_does_not() {
+        val calm = LiveSegment.of("all is fine", "[Calm]all is fine[/Calm]")
+        show(VoiceState.Recording(7, 0.2f), LiveTranscript(listOf(angry, laugh, calm)))
+        rule.onAllNodesWithTag("sentence").assertCountEquals(3)
+        rule.onAllNodesWithTag("sentence-emoji").assertCountEquals(2)
+        rule.onNodeWithText("😠").assertExists(); rule.onNodeWithText("😂").assertExists()
     }
 
     @Test fun the_buttons_do_what_they_say() {

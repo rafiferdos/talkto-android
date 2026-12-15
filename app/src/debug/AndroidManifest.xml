@@ -8,5 +8,9 @@
             android:name="app.talkto.gallery.DesignGalleryActivity"
             android:exported="true"
             android:label="talkto design gallery" />
+        <activity
+            android:name="app.talkto.gallery.EngineBenchActivity"
+            android:exported="true"
+            android:label="talkto engine bench" />
     </application>
 </manifest>
