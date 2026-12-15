@@ -1,0 +1,15 @@
+# Deviations from the plan
+
+Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the reason. Newest last.
+
+| When | Plan said | Done instead | Why |
+|---|---|---|---|
+| M0 | compileSdk 36 | compileSdk 37.2 (`release(37) { minorApiLevel = 2 }`), targetSdk 36 | Compose UI 1.13 and core-ktx 1.19 require compileSdk 37.1+ |
+| M0 | NDK "r28+" | NDK r27d (27.3.13750724) | the engine's own CI builds with r27c/r27d |
+| M0 | Hilt 2.61 as is | `kotlin-metadata-jvm` forced to the Kotlin version on all configurations | Hilt 2.61 reads metadata only up to 2.4; Kotlin 2.5 writes 2.5 |
+| M1 | exit test on the X200 | build half done and committed; transcription test pending the phone | `adb devices` lists no device |
+| M2 | wrapper inserts a space where Kitten glued two chunks (unit-tested) | not built | only an engine-source reading, the app cannot see chunk boundaries; to be tested with a >60 s clip on the phone and fixed only if it shows |
+| M2 | desktop emphasis tags any "(...)" | emphasis is one word in 1-3 pairs of parentheses, same as the transcript view | the desktop's tag list and its own view disagreed ("(the other number)" became a tag) |
+| M2 | desktop tag clean-up replaced `:` and spaces | tags keep only letters, digits, `_`, `/`, `-`; empties dropped; case-insensitive dedup | labels with `,` `]` produced invalid YAML front matter |
+| M2 | `Wav.parse`, export loop as ported | unsigned chunk sizes, clamped; export gives up after 1000 names | review found a hang on hostile WAVs and an endless loop on a refusing sink |
+| M3 | repository tests with Robolectric on the JVM | instrumented tests on the emulator with `BundledSQLiteDriver` | Room 3's host-JVM path needs the KMP artifacts; the emulator runs real SQLite and needs no extra framework |

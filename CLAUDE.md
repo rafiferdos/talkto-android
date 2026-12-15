@@ -22,4 +22,4 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - Gradle daemon is capped (`-Xmx3g`, Kotlin 2 GB): 15 GB RAM shared with the emulator.
 
 ## Status
-M0 done on the emulator; the Vivo X200 was not connected, so device checks are pending. See `git log` for the milestone trail.
+M0 and M2 done (M2: 97 JVM tests green). M1 build half done; its transcription test and the M0 launch check wait for the Vivo X200 (not connected). Deviations from the plan: `docs/deviations.md`. See `git log` for the milestone trail.
