@@ -1,6 +1,7 @@
 package app.talkto.data
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
@@ -8,8 +9,9 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 @Database(
     entities = [NoteRow::class, NoteItemRow::class, LabelRow::class, NoteLabelRow::class, NoteImageRow::class, DictationRow::class, WordRow::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],   // dictations gained enrich_text and origin
 )
 abstract class TalktoDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao

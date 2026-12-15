@@ -71,6 +71,27 @@ class LivePipelineTest {
         assertEquals("I am so angry about this that is hilarious really", fx.repo.get((done as VoiceState.Done).noteId)!!.body)
     }
 
+    @Test fun a_dictation_from_the_bubble_goes_to_the_history_only_and_can_become_a_note_or_be_undone() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
+        c.origin = app.talkto.voice.Origin.Bubble
+        c.beginRecording()
+        withTimeout(20_000) { while (c.live.value.segments.size < 2) delay(40) }
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertEquals("no note is made outside the app", 0, fx.repo.query(NoteFilter()).size)
+        assertEquals(0L, done.noteId)
+        val saved = dict.get(done.dictationId)!!
+        assertEquals("bubble", saved.origin)
+        assertTrue(saved.enrichText!!.contains("[Angry]"))
+        assertEquals("I am so angry about this that is hilarious really", c.lastText)
+        val noteId = c.saveAsNote(done.dictationId)!!
+        assertEquals("I am so angry about this that is hilarious really", fx.repo.get(noteId)!!.body)
+        assertEquals(1, dict.search(null).size)   // saving as a note keeps the history entry
+        c.undo(done)                              // the dictation is removed; the note made from it stays
+        assertEquals(0, dict.search(null).size)
+        assertEquals(1, fx.repo.query(NoteFilter()).size)
+    }
+
     @Test fun discarding_keeps_nothing() = runBlocking {
         val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
         c.beginRecording(); delay(1800)

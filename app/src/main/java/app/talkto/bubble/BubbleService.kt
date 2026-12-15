@@ -4,6 +4,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.FilePlus
 import com.composables.icons.lucide.EyeOff
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.Pause
@@ -154,7 +155,9 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private var dragging by mutableStateOf(false)
     private var phase by mutableStateOf(Phase.Idle)
     private var copied by mutableStateOf(false)
-    private var lastNoteId = 0L
+    private var lastDone: VoiceState.Done? = null
+    /** The note made by "Save as note" on the result chips (a dictation from the bubble is only in the history until then). */
+    private var savedNoteId by mutableStateOf(0L)
     private var panelProgress by mutableFloatStateOf(0f)
     private var panelShown = false
     private var snapAnim: ValueAnimator? = null
@@ -165,6 +168,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private var hasMic = false
     private var session = false
     private var inApp = false
+    private var keyboardOpen = false
     private var blurOn = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -205,7 +209,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         val hide = PendingIntent.getService(this, 3, Intent(this, BubbleService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(getString(R.string.bubble_notification_title)).setContentText(getString(R.string.bubble_notification_text))
-            .setOngoing(true).addAction(0, getString(R.string.bubble_hide), hide).build()
+            .setOngoing(false).setOnlyAlertOnce(true).addAction(0, getString(R.string.bubble_hide), hide).build()   // can be swiped away; the bubble keeps working
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -238,32 +242,45 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         wm.addView(view, params)
         bubble = view
         registry.currentState = Lifecycle.State.RESUMED
-        scope.launch { combine(controller.state, AppVisibility.foreground) { s, fg -> s to fg }.collect { (s, fg) -> onState(s, fg) } }
+        scope.launch { combine(controller.state, AppVisibility.foreground, KeyboardWatch.open) { s, fg, kb -> Triple(s, fg, kb) }.collect { (s, fg, kb) -> keyboardOpen = kb; onState(s, fg) } }
     }
 
     // ---- the state machine: what the recording is doing decides what is on screen ----
 
     private fun onState(s: VoiceState, foreground: Boolean) {
         inApp = foreground
-        bubble?.visibility = if (foreground) View.GONE else View.VISIBLE
+        applyVisibility()
         when (s) {
             is VoiceState.Recording -> { session = true; timer?.cancel(); enterPhase(Phase.Listening) }
             VoiceState.Transcribing -> { session = true; timer?.cancel(); enterPhase(Phase.Working) }
             is VoiceState.Done -> {
                 if (session && !foreground) {
-                    lastNoteId = s.noteId
-                    copyToClipboard(controller.lastText.ifBlank { controller.live.value.noteText() }); copied = true
+                    lastDone = s; savedNoteId = 0
+                    val said = controller.lastText.ifBlank { controller.live.value.noteText() }
+                    copyToClipboard(said); copied = true
+                    // With the keyboard watcher on, the words also land in the field you were typing in (never a password field).
+                    if (settings.typeIntoField && said.isNotBlank() && s.noteId == 0L) KeyboardWatch.insert(said)
                     enterPhase(Phase.Result); autoDismiss(7_000)
                 } else { session = false; enterPhase(Phase.Idle) }
                 releaseWake()
             }
             is VoiceState.Failed, VoiceState.NoModel -> {
-                if (session && !foreground) { lastNoteId = 0; enterPhase(Phase.Result); autoDismiss(6_000) } else { session = false; enterPhase(Phase.Idle) }
+                if (session && !foreground) { lastDone = null; enterPhase(Phase.Result); autoDismiss(6_000) } else { session = false; enterPhase(Phase.Idle) }
                 releaseWake()
             }
             VoiceState.Idle -> { session = false; releaseWake(); if (phase != Phase.Menu) enterPhase(Phase.Idle) }
         }
         applyPanel()
+    }
+
+    /**
+     * The orb shows unless talkto itself is in front. In "only while typing" mode it also needs an open keyboard, except while a
+     * dictation is going on (listening, working, result), and when the keyboard watcher is not switched on (so the bubble never just vanishes).
+     */
+    private fun applyVisibility() {
+        val typingOnly = settings.bubbleMode == "typing" && KeyboardWatch.isEnabled(this)
+        val busy = session || phase != Phase.Idle
+        bubble?.visibility = if (inApp || (typingOnly && !keyboardOpen && !busy)) View.GONE else View.VISIBLE
     }
 
     private fun enterPhase(p: Phase) {
@@ -466,8 +483,14 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                         Chip(Lucide.X, stringResource(R.string.voice_dismiss), "bubble-dismiss") { dismissResult() }
                     } else {
                         Chip(if (copied) Lucide.Check else Lucide.Copy, stringResource(if (copied) R.string.bubble_copied else R.string.bubble_copy), "bubble-copy") { copyToClipboard(controller.lastText.ifBlank { controller.live.value.noteText() }); copied = true }
-                        Chip(Lucide.ExternalLink, stringResource(R.string.bubble_open_note), "bubble-open") { val id = lastNoteId; dismissResult(); openApp(Intent(this@BubbleService, MainActivity::class.java).putExtra(LaunchRequest.EXTRA_NOTE_ID, id)) }
-                        Chip(Lucide.Undo2, stringResource(R.string.bubble_undo), "bubble-undo") { val id = lastNoteId; scope.launch { controller.undo(id); dismissResult() } }
+                        val done = lastDone
+                        val noteId = savedNoteId.takeIf { it != 0L } ?: done?.noteId?.takeIf { it != 0L }
+                        if (noteId != null) {
+                            Chip(Lucide.ExternalLink, stringResource(R.string.bubble_open_note), "bubble-open") { dismissResult(); openApp(Intent(this@BubbleService, MainActivity::class.java).putExtra(LaunchRequest.EXTRA_NOTE_ID, noteId)) }
+                        } else if (done != null) {
+                            Chip(Lucide.FilePlus, stringResource(R.string.bubble_save_note), "bubble-save") { timer?.cancel(); scope.launch { savedNoteId = controller.saveAsNote(done.dictationId) ?: 0L; autoDismiss(7_000) } }
+                        }
+                        if (done != null && savedNoteId == 0L) Chip(Lucide.Undo2, stringResource(R.string.bubble_undo), "bubble-undo") { scope.launch { controller.undo(done); dismissResult() } }
                     }
                 }
                 Phase.Menu -> {
@@ -612,7 +635,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
 
     companion object {
         const val ACTION_STOP = "app.talkto.STOP_BUBBLE"
-        private const val CHANNEL = "bubble"
+        const val CHANNEL = "bubble"
         private const val NOTIFICATION_ID = 3
         private const val BANDS = 12
         private const val BLUR_PER_BAND = 8

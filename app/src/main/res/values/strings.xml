@@ -247,9 +247,9 @@
     <string name="keyboard_choose">Choose keyboard</string>
     <string name="keyboard_body">Turn on talkto in the keyboard list, then pick it with the keyboard icon whenever you want to dictate into another app.</string>
     <!-- History and word list -->
-    <string name="drawer_history">History</string>
+    <string name="drawer_history">Dictations</string>
     <string name="drawer_words">Word list</string>
-    <string name="history_title">Dictation history</string>
+    <string name="history_title">Dictations</string>
     <string name="history_search">Search what you said</string>
     <string name="history_empty">Everything you dictate is kept here, on this phone.</string>
     <string name="history_save_note">Save as note</string>
@@ -266,7 +266,7 @@
 
     <string name="bubble_listening">Listening</string>
     <string name="bubble_working">Writing it down…</string>
-    <string name="bubble_saved">Saved and copied</string>
+    <string name="bubble_saved">Copied · saved to Dictations</string>
     <string name="bubble_copy">Copy</string>
     <string name="bubble_copied">Copied</string>
     <string name="bubble_open_note">Open note</string>
@@ -343,6 +343,19 @@
     <string name="settings_mic">Microphone</string>
     <string name="animation_speed">Speed %1$d%%</string>
     <string name="animation_glow">Glow %1$d%%</string>
+    <string name="keyboard_watch_label">talkto keyboard watcher</string>
+    <string name="keyboard_watch_description">Lets the talkto bubble know when a keyboard is open, so it can show only while you type, and types your dictated words into the field. It reads nothing else and sends nothing anywhere.</string>
+    <string name="bubble_mode_title">When to show the bubble</string>
+    <string name="bubble_mode_always">Always</string>
+    <string name="bubble_mode_typing">Only while typing</string>
+    <string name="bubble_watch_on">Keyboard watcher is on.</string>
+    <string name="bubble_watch_off">Turn on “talkto keyboard watcher” in Accessibility settings so the bubble can tell when a keyboard is open. Until then it shows all the time.</string>
+    <string name="bubble_watch_open">Open Accessibility settings</string>
+    <string name="bubble_type_into_field">Type the words into the field</string>
+    <string name="bubble_type_into_field_note">After you stop, the text is copied and also typed where the cursor is. Needs the keyboard watcher.</string>
+    <string name="bubble_notification_hide">Hide the notification</string>
+    <string name="bubble_notification_hide_note">Android shows one notice while the bubble can hear you. You can turn its channel off here; the bubble keeps working.</string>
+    <string name="bubble_save_note">Save as note</string>
     <string name="mic_auto">Automatic</string>
     <string name="mic_boost">Boost quiet voices</string>
     <string name="mic_boost_note">Uses automatic gain while recording and lifts a soft voice before it is transcribed.</string>

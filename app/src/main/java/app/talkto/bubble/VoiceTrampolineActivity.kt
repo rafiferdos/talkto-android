@@ -24,7 +24,7 @@ class VoiceTrampolineActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            controller.requestStart()
+            controller.requestStart(origin = app.talkto.voice.Origin.Bubble)
             BubbleService.start(this)   // promotes the bubble service again, so the next tap needs no detour
         } else {
             startActivity(Intent(this, MainActivity::class.java).setAction(LaunchRequest.ACTION_START_VOICE).putExtra(LaunchRequest.EXTRA_TOKEN, LaunchRequest.token(this)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

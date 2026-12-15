@@ -257,7 +257,7 @@ class DictationRepository(private val db: TalktoDatabase) {
         DictationRow(
             createdUtc = Iso.format(r.createdAt), durationMs = r.durationMs, rawText = r.rawText, text = r.text,
             tagsJson = Json.encodeToString(tagsSerializer, r.tags), model = r.model, audioPath = r.audioPath,
-            latencyMs = r.latencyMs, status = r.status, error = r.error,
+            latencyMs = r.latencyMs, status = r.status, error = r.error, enrichText = r.enrichText, origin = r.origin,
         ),
     )
 
@@ -310,7 +310,7 @@ class DictationRepository(private val db: TalktoDatabase) {
 
     private fun record(r: DictationRow) = DictationRecord(
         r.id, Iso.parse(r.createdUtc), r.durationMs, r.rawText, r.text, Json.decodeFromString(tagsSerializer, r.tagsJson),
-        r.model, r.audioPath, r.latencyMs, r.status, r.error,
+        r.model, r.audioPath, r.latencyMs, r.status, r.error, r.enrichText, r.origin,
     )
 }
 

@@ -110,6 +110,16 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         get() = prefs.getInt("mic_device", 0)
         set(v) { prefs.edit().putInt("mic_device", v).apply() }
 
+    /** When the bubble shows: "always", or "typing" (only while a keyboard is open; needs the keyboard watcher in Accessibility settings). */
+    var bubbleMode: String
+        get() = prefs.getString("bubble_mode", "always") ?: "always"
+        set(v) { prefs.edit().putString("bubble_mode", v).apply() }
+
+    /** After a bubble dictation, type the text into the focused field (needs the keyboard watcher). */
+    var typeIntoField: Boolean
+        get() = prefs.getBoolean("type_into_field", true)
+        set(v) { prefs.edit().putBoolean("type_into_field", v).apply() }
+
     /** Boost quiet voices: the phone's automatic gain control while recording (on by default). */
     var micBoost: Boolean
         get() = prefs.getBoolean("mic_boost", true)

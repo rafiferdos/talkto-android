@@ -62,7 +62,7 @@ fun VoiceNotePanel(audioPath: String?, enrichText: String?, modifier: Modifier =
 }
 
 @Composable
-private fun Player(path: String) {
+internal fun Player(path: String) {
     val file = LocalFileStore.current.let { fs -> remember(path) { runCatching { fs.resolve(path) }.getOrNull() } }
     if (file == null || !file.isFile) return
     val scheme = MaterialTheme.colorScheme

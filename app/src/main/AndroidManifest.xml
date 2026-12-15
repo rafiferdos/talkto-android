@@ -101,6 +101,18 @@
                 android:value="A floating voice-note button drawn over other apps while the user has switched it on" />
         </service>
 
+        <!-- Optional: tells the bubble when a keyboard is open (so it can show only while you type) and types a finished dictation into the focused field. Off until the user switches it on in Accessibility settings. -->
+        <service
+            android:name=".bubble.KeyboardWatchService"
+            android:exported="false"
+            android:label="@string/keyboard_watch_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/keyboard_watch" />
+        </service>
+
         <!-- Invisible and instant: lets a tap on the bubble start the microphone service legally when the bubble service has no microphone type yet. -->
         <activity
             android:name=".bubble.VoiceTrampolineActivity"

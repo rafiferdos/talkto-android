@@ -91,6 +91,10 @@ data class DictationRow(
     @ColumnInfo(name = "latency_ms") val latencyMs: Long,
     val status: String,
     val error: String? = null,
+    /** Kitten's annotated text (the tone tags), so a dictation can show how it sounded. Null for older ones. */
+    @ColumnInfo(name = "enrich_text") val enrichText: String? = null,
+    /** Where it was dictated: app, bubble, keyboard or tile. */
+    @ColumnInfo(defaultValue = "app") val origin: String = "app",
 )
 
 @Entity(tableName = "words", indices = [Index("find", unique = true)])

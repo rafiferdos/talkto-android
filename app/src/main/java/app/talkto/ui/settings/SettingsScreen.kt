@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -118,6 +119,7 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
                     else -> allowOverlay.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                 }
             }
+            BubbleBehaviour(vm.settings, restartBubble)
             Text(stringResource(R.string.bubble_colours), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OrbLook.palettes.forEach { p ->
@@ -166,4 +168,32 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChang
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Switch(checked, onChange, enabled = enabled)
     }
+}
+
+/** Settings > Floating bubble: when it shows (always, or only while a keyboard is open), typing the words into the field, and the notification. */
+@Composable
+private fun BubbleBehaviour(settings: SettingsRepository, restartBubble: () -> Unit) {
+    val context = LocalContext.current
+    var mode by remember { mutableStateOf(settings.bubbleMode) }
+    var typeInto by remember { mutableStateOf(settings.typeIntoField) }
+    var watching by remember { mutableStateOf(app.talkto.bubble.KeyboardWatch.isEnabled(context)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { watching = app.talkto.bubble.KeyboardWatch.isEnabled(context); onPauseOrDispose { } }
+    Text(stringResource(R.string.bubble_mode_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        listOf("always" to R.string.bubble_mode_always, "typing" to R.string.bubble_mode_typing).forEachIndexed { i, (id, label) ->
+            SegmentedButton(mode == id, { mode = id; settings.bubbleMode = id; restartBubble() }, SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.testTag("bubble-mode-$id")) { Text(stringResource(label)) }
+        }
+    }
+    SwitchRow(stringResource(R.string.bubble_type_into_field), typeInto, true) { typeInto = it; settings.typeIntoField = it }
+    Text(stringResource(R.string.bubble_type_into_field_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if ((mode == "typing" || typeInto) && !watching) {
+        Text(stringResource(R.string.bubble_watch_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton({ context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.fillMaxWidth().testTag("bubble-watch-open")) { Text(stringResource(R.string.bubble_watch_open)) }
+    } else if (watching) {
+        Text(stringResource(R.string.bubble_watch_on), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    }
+    Text(stringResource(R.string.bubble_notification_hide_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedButton({
+        context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, app.talkto.bubble.BubbleService.CHANNEL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }, Modifier.fillMaxWidth().testTag("bubble-notification")) { Text(stringResource(R.string.bubble_notification_hide)) }
 }

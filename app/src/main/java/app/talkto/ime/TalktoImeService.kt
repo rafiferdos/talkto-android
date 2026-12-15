@@ -199,7 +199,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 // Optional AI cleanup (never for password fields); any failure types the words as they were said.
                 val cleaned = if (hidden || !cleanup.enabled) null else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(target), voiceNote = false).takeIf { it.error == null }
                 val out = cleaned?.text ?: spoken
-                if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, store.selected, null, System.currentTimeMillis() - t0, "ok", null))
+                if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, store.selected, null, System.currentTimeMillis() - t0, "ok", null, res.enrichText, "keyboard"))
                 typed = if (cleaned == null && settings.imeColour) toneSpanned(WordList.apply(res.enrichText, words), out) else null
                 out
             } catch (e: Exception) { fail(R.string.voice_error_mic); return@launch }

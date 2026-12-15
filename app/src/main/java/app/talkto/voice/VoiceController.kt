@@ -47,13 +47,19 @@ sealed interface VoiceState {
     data object Idle : VoiceState
     data class Recording(val seconds: Int, val level: Float, val paused: Boolean = false) : VoiceState
     data object Transcribing : VoiceState
-    /** [cleanupNote] is set when AI cleanup was on but did not apply: the note then holds the raw words. */
-    data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false, val cleanupNote: String? = null) : VoiceState
+    /**
+     * [cleanupNote] is set when AI cleanup was on but did not apply: the note then holds the raw words.
+     * A dictation made outside the app is kept only in the history: [noteId] is 0 and [dictationId] says which one.
+     */
+    data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false, val cleanupNote: String? = null, val dictationId: Long = 0) : VoiceState
     data class Failed(val kind: Failure) : VoiceState
     data object NoModel : VoiceState
 }
 
 enum class Failure { TooShort, Silent, Empty, Microphone, Engine }
+
+/** Where a dictation was started. Inside the app it makes a note; from the bubble, the keyboard or the tile it goes to the history only. */
+enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile") }
 
 /**
  * Records a voice note and turns it into a note: record (foreground service keeps it alive with the screen off), stop, transcribe,
@@ -90,6 +96,8 @@ class VoiceController @Inject constructor(
     @Volatile private var liveFailed = false
     /** Set when the recording continues an existing note: the words are added to it instead of making a new note. */
     @Volatile internal var appendTo: Long? = null
+    /** Who asked for the next (or current) recording; read when it is saved. */
+    @Volatile internal var origin: Origin = Origin.App
     private val partialQueued = AtomicBoolean(false)
     /** The demo engine needs no model; the real one needs the selected pack. */
     private val needsModel get() = engine !is FakeSpeechEngine
@@ -103,10 +111,10 @@ class VoiceController @Inject constructor(
     }
 
     /** Called from the UI (the activity is visible, so the service may start). False if it cannot, with the reason in [state]. */
-    fun requestStart(appendTo: Long? = null): Boolean {
+    fun requestStart(appendTo: Long? = null, origin: Origin = Origin.App): Boolean {
         if (_state.value is VoiceState.Recording || _state.value is VoiceState.Transcribing) return false
         if (needsModel && !store.isInstalled(store.selected)) { _state.value = VoiceState.NoModel; return false }
-        this.appendTo = appendTo
+        this.appendTo = appendTo; this.origin = origin
         ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
         return true
     }
@@ -115,10 +123,10 @@ class VoiceController @Inject constructor(
      * For the bubble service, which holds its own microphone foreground service (promoted while talkto was on screen): records in this
      * process without starting [RecordingService]. False if it cannot, with the reason in [state].
      */
-    fun startHere(appendTo: Long? = null): Boolean {
+    fun startHere(appendTo: Long? = null, origin: Origin = Origin.Bubble): Boolean {
         if (_state.value is VoiceState.Recording || _state.value is VoiceState.Transcribing) return false
         if (needsModel && !store.isInstalled(store.selected)) { _state.value = VoiceState.NoModel; return false }
-        this.appendTo = appendTo
+        this.appendTo = appendTo; this.origin = origin
         beginRecording()
         return _state.value is VoiceState.Recording
     }
@@ -126,8 +134,29 @@ class VoiceController @Inject constructor(
     /** The system refused the microphone service: report it instead of crashing. */
     internal fun failMicrophone() { _state.value = VoiceState.Failed(Failure.Microphone) }
 
-    /** Takes back a note that a recording just created (the overlay's Undo): it goes to the trash, as if deleted. */
-    suspend fun undo(noteId: Long) { notes.trash(noteId); acknowledge() }
+    /** Takes back what a recording just made (the overlay's Undo): a note goes to the trash, a history-only dictation is deleted with its audio. */
+    suspend fun undo(done: VoiceState.Done) {
+        if (done.noteId != 0L) notes.trash(done.noteId)
+        else if (done.dictationId != 0L) deleteDictation(done.dictationId)
+        acknowledge()
+    }
+
+    /** Deletes a history dictation and its recording, unless a note still uses that file. */
+    suspend fun deleteDictation(id: Long) {
+        val d = dictations.get(id) ?: return
+        dictations.delete(id)
+        d.audioPath?.let { dropAudioIfUnused(it) }
+    }
+
+    private suspend fun dropAudioIfUnused(path: String) { if (notes.unreferenced(listOf(path)).isNotEmpty()) runCatching { files.file(path).delete() } }
+
+    /** "Save as note": a note from a history dictation, with its tone marks and a copy of its recording. Returns the note's id. */
+    suspend fun saveAsNote(dictationId: Long): Long? {
+        val d = dictations.get(dictationId) ?: return null
+        val enrich = d.enrichText ?: d.rawText
+        val noteAudio = d.audioPath?.let { src -> files.voiceNoteAudioPath(d.text.take(30)).also { files.file(it).writeBytes(files.resolve(src).readBytes()) } }
+        return notes.upsert(Note.blank().copy(body = d.text, enrichText = d.enrichText, tone = AnnotatedTranscript.parse(enrich).dominantTone, audioPath = noteAudio, sourceDictationId = d.id)).id
+    }
 
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
@@ -249,10 +278,12 @@ class VoiceController @Inject constructor(
         val audio = files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) }
         val tone = AnnotatedTranscript.parse(enrich).dominantTone
         val dictId = dictations.insert(
-            DictationRecord(0, Instant.now(), ms.toLong(), rawText, text, tags, store.selected, audio, System.currentTimeMillis() - started, "ok", null),
+            DictationRecord(0, Instant.now(), ms.toLong(), rawText, text, tags, store.selected, audio, System.currentTimeMillis() - started, "ok", null, enrich, origin.key),
         )
-        val noteAudio = files.voiceNoteAudioPath(text.take(30)).also { files.file(it).writeBytes(files.resolve(audio).readBytes()) }
         val existing = appendTo?.let { notes.get(it) }
+        // From the bubble, the keyboard or the tile the words go to the history only (and the clipboard); only the app makes notes.
+        if (existing == null && origin != Origin.App) return VoiceState.Done(0, tone, cleanupNote = cleanupNote, dictationId = dictId)
+        val noteAudio = files.voiceNoteAudioPath(text.take(30)).also { files.file(it).writeBytes(files.resolve(audio).readBytes()) }
         if (existing != null) {
             val merged = appendedTo(existing, text, enrich)
             notes.upsert(merged)

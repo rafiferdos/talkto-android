@@ -13,7 +13,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import app.talkto.design.DayHeader
+import app.talkto.design.ToneRunList
+import app.talkto.design.ToneSpine
 import app.talkto.design.TalktoScreen
+import app.talkto.model.Mood
+import app.talkto.model.ToneRuns
+import app.talkto.ui.editor.Player
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import java.time.LocalDate
 import app.talkto.design.TalktoMono
 import app.talkto.design.ruleColor
 import androidx.compose.ui.unit.sp
@@ -70,20 +81,22 @@ import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class HistoryViewModel @Inject constructor(private val dictations: DictationRepository, private val notes: NoteRepository) : ViewModel() {
+class HistoryViewModel @Inject constructor(private val dictations: DictationRepository, private val controller: app.talkto.voice.VoiceController) : ViewModel() {
     val query = MutableStateFlow("")
     val items: StateFlow<List<DictationRecord>> = query.flatMapLatest { dictations.observe(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val saved = MutableStateFlow(false)
-    fun delete(id: Long) = viewModelScope.launch { dictations.delete(id) }
+    fun delete(id: Long) = viewModelScope.launch { controller.deleteDictation(id) }
 
-    /** "Save as note": a new note with the text and its tone marks (the recording stays with the history row). */
+    /** "Save as note": a new note with the text, its tone marks and a copy of the recording. The history entry stays. */
     fun saveAsNote(r: DictationRecord) = viewModelScope.launch {
-        val enrich = AnnotatedTranscript.parse(r.rawText)
-        notes.upsert(Note.blank().copy(body = r.text, tone = enrich.dominantTone))
+        controller.saveAsNote(r.id)
         saved.value = true
     }
 }
 
+private class Day(val date: LocalDate, val rows: List<DictationRecord>)
+
+/** Dictations: everything said into the bubble, the keyboard or the app, by day, with how it sounded and the recording. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
@@ -91,7 +104,10 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
     val q by vm.query.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val fmt = remember { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT) }
+    val zone = remember { ZoneId.systemDefault() }
+    val today = remember(items) { LocalDate.now(zone) }
+    val days = remember(items) { items.groupBy { it.createdAt.atZone(zone).toLocalDate() }.map { Day(it.key, it.value) } }
+    var open by remember { mutableStateOf<Long?>(null) }
     TalktoScreen(stringResource(R.string.history_title), stringResource(R.string.navigate_back), onBack) { slot ->
         LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
             item {
@@ -99,22 +115,43 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
                 if (saved) Text(stringResource(R.string.history_saved), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.primary)
                 if (items.isEmpty()) Text(stringResource(R.string.history_empty), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            items(items, key = { it.id }) { r ->
-                Column(Modifier.fillMaxWidth().testTag("history-${r.id}")) {
-                    Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(fmt.format(r.createdAt.atZone(ZoneId.systemDefault())) + " · " + app.talkto.model.EngineModels.displayName(r.model) + " · ${r.durationMs / 1000}s", fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(r.text.ifBlank { r.error ?: "" }, style = MaterialTheme.typography.bodyLarge)
-                        if (r.tags.isNotEmpty()) Text(r.tags.filterNot { it.startsWith("emphasis:") }.joinToString(" · "), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                        Row {
-                            IconButton({ context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("dictation", r.text)) }) { Icon(Lucide.Copy, stringResource(R.string.action_copy_text)) }
-                            IconButton({ vm.saveAsNote(r) }) { Icon(Lucide.FilePlus, stringResource(R.string.history_save_note)) }
-                            IconButton({ vm.delete(r.id) }) { Icon(Lucide.Trash2, stringResource(R.string.editor_delete)) }
-                        }
+            for (day in days) {
+                item(key = "day-${day.date}") { DayHeader(app.talkto.ui.home.dayLabel(context, day.date, today), day.rows.size, Modifier.animateItem()) }
+                items(day.rows, key = { it.id }) { r -> DictationRow(r, open == r.id, { open = if (open == r.id) null else r.id }, { vm.saveAsNote(r) }, { vm.delete(r.id) }, Modifier.animateItem()) }
+            }
+        }
+    }
+}
+
+private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm")
+
+@Composable
+private fun DictationRow(r: DictationRecord, expanded: Boolean, onToggle: () -> Unit, onSaveNote: () -> Unit, onDelete: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val plain = MaterialTheme.colorScheme.onSurface
+    val runs = remember(r.enrichText) { ToneRuns.of(r.enrichText) }
+    val toned = runs.any { it.tone != null }
+    val mood = remember(r.enrichText) { Mood.of(r.enrichText) }
+    Column(modifier.fillMaxWidth().testTag("history-${r.id}")) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (Mood.hasTone(mood)) ToneSpine(mood, plain, Modifier.width(5.dp).heightIn(min = 40.dp).fillMaxHeight())
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    TimeFormat.format(r.createdAt.atZone(ZoneId.systemDefault())) + " · " + r.origin + " · ${r.durationMs / 1000}s · " + app.talkto.model.EngineModels.displayName(r.model),
+                    fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (toned) ToneRunList(runs, 17.sp, plain) else Text(r.text.ifBlank { r.error ?: "" }, style = MaterialTheme.typography.bodyLarge)
+                if (expanded) {
+                    r.audioPath?.let { Player(it) }
+                    Row {
+                        IconButton({ context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("dictation", r.text)) }) { Icon(Lucide.Copy, stringResource(R.string.action_copy_text)) }
+                        IconButton(onSaveNote) { Icon(Lucide.FilePlus, stringResource(R.string.history_save_note)) }
+                        IconButton(onDelete) { Icon(Lucide.Trash2, stringResource(R.string.editor_delete)) }
                     }
-                    HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
                 }
             }
         }
+        HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
     }
 }
 

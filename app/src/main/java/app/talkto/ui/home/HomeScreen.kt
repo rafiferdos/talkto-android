@@ -530,7 +530,7 @@ private fun TakeFeed(state: HomeUiState, vm: HomeViewModel, onOpenNote: (Long) -
 private val DayFormat = DateTimeFormatter.ofPattern("EEEE, d MMM")
 private val DayFormatYear = DateTimeFormatter.ofPattern("d MMM yyyy")
 
-private fun dayLabel(context: Context, d: LocalDate, today: LocalDate): String = when {
+internal fun dayLabel(context: Context, d: LocalDate, today: LocalDate): String = when {
     d == today -> context.getString(R.string.day_today)
     d == today.minusDays(1) -> context.getString(R.string.day_yesterday)
     d.year == today.year -> DayFormat.format(d)

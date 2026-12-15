@@ -43,6 +43,10 @@ data class DictationRecord(
     val latencyMs: Long,
     val status: String,
     val error: String?,
+    /** Kitten's annotated text with the tone tags (null for older records and for desktop imports). */
+    val enrichText: String? = null,
+    /** Where it was dictated: "app", "bubble", "keyboard" or "tile". */
+    val origin: String = "app",
 )
 
 private val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HHmm", Locale.ROOT)
