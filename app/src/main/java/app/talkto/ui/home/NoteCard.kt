@@ -11,7 +11,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.testTag
+import app.talkto.model.Mood
+import app.talkto.model.ToneColors
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -116,9 +121,23 @@ private fun Checklist(note: Note, text: Color, secondary: Color) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+/** A thin line under a voice note's words: one stretch per tone, in the colour of that tone, in the order it was spoken. */
+@Composable
+private fun MoodStrip(enrich: String?, plain: Color) {
+    val mood = remember(enrich) { Mood.of(enrich) }
+    if (!Mood.hasTone(mood)) return
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).height(4.dp).clip(CircleShape).testTag("mood-strip")) {
+        mood.forEach { seg ->
+            val c = seg.tone?.let { ToneColors.rgb(it) }?.let { Color(it.r, it.g, it.b) } ?: plain.copy(alpha = 0.22f)
+            Box(Modifier.weight(seg.words.toFloat()).fillMaxHeight().background(c))
+        }
+    }
+}
+
 @Composable
 private fun Footer(note: Note, secondary: Color) {
     if (note.audioPath == null && note.tone == null && note.labels.isEmpty()) return
+    MoodStrip(note.enrichText, secondary)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (note.audioPath != null) Icon(Icons.Outlined.Mic, stringResource(R.string.card_has_audio), Modifier.size(16.dp), tint = secondary)
         note.tone?.let { tone ->

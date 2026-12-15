@@ -91,3 +91,24 @@ data class LiveTranscript(val segments: List<LiveSegment> = emptyList(), val par
     fun noteEnrich() = segments.joinToString(" ") { it.enrich }
     fun dominantTone(): String? = if (isEmpty) null else AnnotatedTranscript.parse(noteEnrich()).dominantTone
 }
+
+/** One stretch of a note's mood: the tone (null = plain) and how many words it covers. */
+data class MoodSegment(val tone: String?, val words: Int)
+
+/** The tones of a voice note in the order they were spoken, for the thin mood strip on a card. Neighbouring words of one tone are one stretch. */
+object Mood {
+    fun of(enrich: String?): List<MoodSegment> {
+        val out = ArrayList<MoodSegment>()
+        for (t in AnnotatedTranscript.parse(enrich).tokens) {
+            if (t.kind != ToneKind.Text) continue
+            val words = t.text.split(Regex("""\s+""")).count { it.isNotEmpty() }
+            if (words == 0) continue
+            val tone = (t.emotion ?: t.delivery)?.takeIf { it != "Calm" }
+            if (out.isNotEmpty() && out.last().tone == tone) out[out.lastIndex] = MoodSegment(tone, out.last().words + words) else out += MoodSegment(tone, words)
+        }
+        return out
+    }
+
+    /** Worth drawing only when some stretch has a tone. */
+    fun hasTone(m: List<MoodSegment>) = m.any { it.tone != null }
+}

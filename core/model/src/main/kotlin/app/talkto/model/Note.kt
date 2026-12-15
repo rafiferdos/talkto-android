@@ -56,6 +56,8 @@ data class NoteFilter(
     val hasImages: Boolean? = null,
     val hasAudio: Boolean? = null,
     val kind: NoteKind? = null,
+    /** The note's dominant tone ("Angry", "Happy"...), for voice notes. */
+    val tone: String? = null,
 )
 
 /** Keep empties the trash after seven days. */

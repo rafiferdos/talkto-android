@@ -8,14 +8,14 @@ import app.talkto.model.NoteView
 enum class Section { Notes, Archive, Trash }
 
 /** The filter chips under the search bar (Keep's "types"). Colour is a stored colour name. */
-data class Chips(val lists: Boolean = false, val images: Boolean = false, val voice: Boolean = false, val color: String? = null) {
-    val any get() = lists || images || voice || color != null
+data class Chips(val lists: Boolean = false, val images: Boolean = false, val voice: Boolean = false, val color: String? = null, val tone: String? = null) {
+    val any get() = lists || images || voice || color != null || tone != null
 }
 
 data class HomeFilter(val section: Section = Section.Notes, val label: String? = null, val search: String = "", val chips: Chips = Chips()) {
     fun toNoteFilter() = NoteFilter(
         view = when (section) { Section.Notes -> NoteView.Notes; Section.Archive -> NoteView.Archive; Section.Trash -> NoteView.Trash },
-        search = search.ifBlank { null }, label = label, color = chips.color,
+        search = search.ifBlank { null }, label = label, color = chips.color, tone = chips.tone,
         hasImages = chips.images.takeIf { it }, hasAudio = chips.voice.takeIf { it }, kind = if (chips.lists) NoteKind.List else null,
     )
 }

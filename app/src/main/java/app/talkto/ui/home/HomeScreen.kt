@@ -111,6 +111,8 @@ import app.talkto.R
 import app.talkto.design.LocalIsDark
 import app.talkto.design.NoteColorTokens
 import app.talkto.model.NoteColors
+import app.talkto.model.ToneColors
+import androidx.compose.ui.graphics.Color
 import app.talkto.model.NoteKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -379,6 +381,7 @@ private fun FilterRow(state: HomeUiState, vm: HomeViewModel) {
         item { FilterChip(state.chips.lists, vm::toggleLists, { Text(stringResource(R.string.filter_lists)) }, Modifier.testTag("chip-lists")) }
         item { FilterChip(state.chips.images, vm::toggleImages, { Text(stringResource(R.string.filter_images)) }, Modifier.testTag("chip-images")) }
         item { FilterChip(state.chips.voice, vm::toggleVoice, { Text(stringResource(R.string.filter_voice)) }, Modifier.testTag("chip-voice")) }
+        item { ToneChip(state.chips.tone, vm::setToneFilter) }
         item {
             Box {
                 FilterChip(
@@ -393,6 +396,31 @@ private fun FilterRow(state: HomeUiState, vm: HomeViewModel) {
         }
     }
 }
+
+/** The tone chip: pick an emotion or delivery and only voice notes that sounded that way remain. */
+@Composable
+private fun ToneChip(selected: String?, onPick: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = selected != null, onClick = { open = true }, label = { Text(selected ?: stringResource(R.string.filter_tone)) },
+            modifier = Modifier.testTag("chip-tone"),
+            leadingIcon = selected?.let { t -> { Box(Modifier.size(10.dp).background(ToneColors.rgb(t)?.let { Color(it.r, it.g, it.b) } ?: MaterialTheme.colorScheme.outline, CircleShape)) } },
+        )
+        DropdownMenu(open, { open = false }) {
+            TONE_CHOICES.forEach { t ->
+                DropdownMenuItem(
+                    text = { Text(t) },
+                    leadingIcon = { Box(Modifier.size(10.dp).background(ToneColors.rgb(t)?.let { Color(it.r, it.g, it.b) } ?: MaterialTheme.colorScheme.outline, CircleShape)) },
+                    onClick = { open = false; onPick(if (t == selected) null else t) },
+                    modifier = Modifier.testTag("tone-$t"),
+                )
+            }
+        }
+    }
+}
+
+private val TONE_CHOICES = listOf("Angry", "Annoyed", "Excitement", "Happy", "Laughing", "Surprised", "Sad", "Fearful", "Disgusted", "Whispering", "Shouting", "Rushed", "Slow")
 
 @Composable
 private fun TrashBanner(onEmpty: () -> Unit) {

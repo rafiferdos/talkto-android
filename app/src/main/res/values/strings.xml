@@ -17,6 +17,7 @@
     <string name="filter_images">Images</string>
     <string name="filter_voice">Voice</string>
     <string name="filter_colour">Colour</string>
+    <string name="filter_tone">Tone</string>
     <string name="view_as_list">List view</string>
     <string name="view_as_grid">Grid view</string>
 

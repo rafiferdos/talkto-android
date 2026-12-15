@@ -81,6 +81,7 @@ class HomeViewModel @Inject constructor(
     fun toggleImages() = chips.update { it.copy(images = !it.images) }
     fun toggleVoice() = chips.update { it.copy(voice = !it.voice) }
     fun setColourFilter(color: String?) = chips.update { it.copy(color = color) }
+    fun setToneFilter(tone: String?) = chips.update { it.copy(tone = tone) }
     fun toggleListView() { listView.value = !listView.value }
 
     // ---- selection --------------------------------------------------------------------------------

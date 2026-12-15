@@ -165,6 +165,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
         if (f.hasImages == true) where.append(" AND EXISTS(SELECT 1 FROM note_images x WHERE x.note_id = n.id)")
         if (f.hasAudio == true) where.append(" AND n.audio_path IS NOT NULL")
         f.kind?.let { where.append(" AND n.kind = ?"); binds += kindText(it) }
+        f.tone?.let { where.append(" AND n.tone = ?"); binds += it }
         where.append(
             if (f.view == NoteView.Trash) " ORDER BY n.trashed_utc DESC, n.id DESC"
             else " ORDER BY n.pinned DESC, n.sort_order ASC, n.updated_utc DESC, n.id DESC",

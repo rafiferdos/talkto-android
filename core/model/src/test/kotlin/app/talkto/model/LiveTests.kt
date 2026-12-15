@@ -1,6 +1,7 @@
 package app.talkto.model
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -133,5 +134,27 @@ class LiveTranscriptTest {
         assertEquals("", LiveTranscript().noteText())
         assertNull(LiveTranscript().dominantTone())
         assertTrue(LiveTranscript().isEmpty)
+    }
+}
+
+class MoodTest {
+    @Test
+    fun `tones come out in spoken order with their word counts, calm and plain words are untoned`() {
+        val m = Mood.of("hello there [Angry]I am so angry[/Angry] [Calm]all fine now[/Calm] [Laughing]ha ha[/Laughing]")
+        assertEquals(listOf(MoodSegment(null, 2), MoodSegment("Angry", 4), MoodSegment(null, 3), MoodSegment("Laughing", 2)), m)
+    }
+
+    @Test
+    fun `neighbouring words of the same tone join into one stretch`() {
+        val m = Mood.of("[Sad]so sad[/Sad] [Sad]and lonely[/Sad]")
+        assertEquals(listOf(MoodSegment("Sad", 4)), m)
+    }
+
+    @Test
+    fun `pauses and sounds are not words, and a note with no tone has nothing to show`() {
+        val m = Mood.of("one [Pause_long] two [Sigh] three")
+        assertEquals(listOf(MoodSegment(null, 3)), m)
+        assertFalse(Mood.hasTone(m))
+        assertTrue(Mood.of(null).isEmpty())
     }
 }
