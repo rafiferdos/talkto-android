@@ -110,6 +110,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         get() = prefs.getInt("mic_device", 0)
         set(v) { prefs.edit().putInt("mic_device", v).apply() }
 
+    /** Boost quiet voices: the phone's automatic gain control while recording (on by default). */
+    var micBoost: Boolean
+        get() = prefs.getBoolean("mic_boost", true)
+        set(v) { prefs.edit().putBoolean("mic_boost", v).apply() }
+
     /** The voice keyboard types each tone's words with that tone's colour behind them, where the field keeps styled text. */
     var imeColour: Boolean
         get() = prefs.getBoolean("ime_colour", false)

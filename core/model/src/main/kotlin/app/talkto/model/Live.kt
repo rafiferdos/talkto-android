@@ -5,16 +5,26 @@ data class Span(val start: Int, val end: Int)
 
 /**
  * Cuts a running recording into sentences while it is still being made, so each can be transcribed on its own.
- * A sentence opens on the first loud 30 ms frame (with two frames of lead-in), closes after 700 ms of quiet, and is cut
- * at its quietest moment if it runs past 12 seconds. Pure counting, no clock: it only knows how much audio it has seen,
- * so the answer never depends on how the audio was chopped into chunks.
+ *
+ * Loudness is the RMS of each 30 ms frame, judged against the room: the threshold is three times the noise floor (the quiet fifth of
+ * the recent quiet frames), kept between [MIN_THRESHOLD] and [MAX_THRESHOLD], so a voice a metre away still counts and a noisy room does not.
+ * A sentence closes after 700 ms of quiet, or is cut at its quietest moment past 12 seconds.
+ *
+ * Sentences are contiguous: each one starts where the previous ended, so no audio falls between two sentences and goes unheard.
+ * Only a silence longer than three seconds is skipped (it keeps a 300 ms lead-in), unless voice-like sound hides in it.
+ * Pure counting, no clock: the answer never depends on how the audio was chopped into chunks.
  */
-class Segmenter(private val threshold: Float = 0.02f) {
+class Segmenter {
     private var carry = ByteArray(0)
     private val levels = ArrayList<Float>()
+    private val quiet = ArrayDeque<Float>()
+    private val recent = ArrayDeque<Float>()
     private var openFrame = -1
     private var lastSpeech = -1
     private var closedEnd = 0
+
+    /** The level a frame must reach to count as speech right now. */
+    var threshold = MIN_THRESHOLD; private set
 
     /** Feeds raw PCM16 bytes; returns the sentences that closed because of them. */
     fun feed(pcm: ByteArray): List<Span> {
@@ -23,7 +33,7 @@ class Segmenter(private val threshold: Float = 0.02f) {
         carry = all.copyOfRange(whole, all.size)
         val out = ArrayList<Span>(1)
         var p = 0
-        while (p < whole) { frame(AudioLevel.peak(all.copyOfRange(p, p + FRAME_BYTES)), out); p += FRAME_BYTES }
+        while (p < whole) { frame(AudioLevel.rms(all, p, p + FRAME_BYTES), out); p += FRAME_BYTES }
         return out
     }
 
@@ -42,19 +52,58 @@ class Segmenter(private val threshold: Float = 0.02f) {
         val idx = levels.size
         levels += level
         val speech = level >= threshold
+        learn(level, speech)
         if (openFrame < 0) {
             if (!speech) return
-            openFrame = maxOf(closedEnd, idx - LEAD_IN_FRAMES); lastSpeech = idx
+            openFrame = startFor(idx); lastSpeech = idx
             return
         }
         if (speech) lastSpeech = idx
         if (idx - lastSpeech >= SILENCE_FRAMES) { close(minOf(lastSpeech + 1 + TAIL_FRAMES, idx + 1), out); return }
         if (idx + 1 - openFrame >= MAX_FRAMES) {
-            var cut = idx + 1 - SEARCH_FRAMES
-            for (i in cut..idx) if (levels[i] < levels[cut]) cut = i
+            val cut = quietest(idx + 1 - SEARCH_FRAMES, idx)
             close(cut, out)
             openFrame = cut   // the speech goes on: the next sentence starts where this one was cut
         }
+    }
+
+    /**
+     * Updates the noise floor with this frame and recomputes the threshold for the next. The floor comes from frames judged quiet (so a
+     * long quiet-voiced sentence cannot raise it into itself), and from the quietest tenth of the last nine seconds, so a room that gets
+     * louder is learned too.
+     */
+    private fun learn(level: Float, speech: Boolean) {
+        if (!speech) { quiet.addLast(level); if (quiet.size > FLOOR_FRAMES) quiet.removeFirst() }
+        recent.addLast(level)
+        if (recent.size > SLOW_FRAMES) recent.removeFirst()
+        val fast = if (quiet.size < FLOOR_MIN_FRAMES) INITIAL_FLOOR else quiet.sorted()[quiet.size / 5]
+        val slow = if (recent.size < SLOW_FRAMES / 2) 0f else recent.sorted()[recent.size / 10]
+        threshold = (maxOf(fast, slow) * FLOOR_FACTOR).coerceIn(MIN_THRESHOLD, MAX_THRESHOLD)
+    }
+
+    /** Where a sentence that begins at frame [idx] starts: straight after the last one, unless a long silence lies between. */
+    private fun startFor(idx: Int): Int {
+        val lead = maxOf(closedEnd, idx - LEAD_IN_FRAMES)
+        if (lead - closedEnd <= MAX_GAP_FRAMES) return closedEnd
+        // A long gap: it is silence unless it holds a run of voice-like frames (speech that stayed under the threshold).
+        var run = 0
+        for (f in closedEnd until lead) {
+            run = if (levels[f] >= threshold * WEAK) run + 1 else 0
+            if (run >= WEAK_RUN) return maxOf(closedEnd, f - run + 1 - LEAD_IN_FRAMES)
+        }
+        return lead
+    }
+
+    /** The calmest frame in [from, to]: lowest three-frame average, so one dip is found as well as a long hush. */
+    private fun quietest(from: Int, to: Int): Int {
+        var best = from.coerceAtLeast(openFrame + 1)
+        var bestScore = Float.MAX_VALUE
+        for (i in best..to) {
+            val prev = levels[maxOf(i - 1, 0)]; val next = levels[minOf(i + 1, levels.size - 1)]
+            val score = (prev + levels[i] + next) / 3f + levels[i] * 0.01f
+            if (score < bestScore) { bestScore = score; best = i }
+        }
+        return best
     }
 
     private fun close(endFrame: Int, out: MutableList<Span>) {
@@ -64,11 +113,22 @@ class Segmenter(private val threshold: Float = 0.02f) {
 
     companion object {
         const val FRAME_BYTES = Wav.SAMPLE_RATE * 30 / 1000 * 2
-        private const val LEAD_IN_FRAMES = 2
-        private const val TAIL_FRAMES = 3
+        /** Quietest and loudest the speech threshold may be (RMS, 0..1). Estimates from Android's microphone requirements, to be tuned with real recordings. */
+        const val MIN_THRESHOLD = 0.002f
+        const val MAX_THRESHOLD = 0.012f
+        private const val INITIAL_FLOOR = 0.0006f
+        private const val FLOOR_FACTOR = 3f
+        private const val FLOOR_FRAMES = 100       // the last three seconds of quiet frames
+        private const val SLOW_FRAMES = 300        // nine seconds of everything
+        private const val FLOOR_MIN_FRAMES = 10
+        private const val LEAD_IN_FRAMES = 10      // 300 ms
+        private const val TAIL_FRAMES = 10         // 300 ms
         private const val SILENCE_FRAMES = 24      // 720 ms
         private const val MAX_FRAMES = 400         // 12 s
         private const val SEARCH_FRAMES = 66       // the last two seconds
+        private const val MAX_GAP_FRAMES = 100     // three seconds
+        private const val WEAK = 0.6f
+        private const val WEAK_RUN = 5
     }
 }
 

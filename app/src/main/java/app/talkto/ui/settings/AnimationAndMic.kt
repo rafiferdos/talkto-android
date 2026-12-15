@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +59,14 @@ fun MicControls(settings: SettingsRepository) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FilterChip(chosen == 0, { chosen = 0; settings.micDeviceId = 0 }, { Text(stringResource(R.string.mic_auto)) }, Modifier.testTag("mic-auto"))
         devices.forEach { d -> FilterChip(chosen == d.id, { chosen = d.id; settings.micDeviceId = d.id }, { Text(MicDevices.label(d)) }) }
+    }
+    var boost by remember { mutableStateOf(settings.micBoost) }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.mic_boost), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.mic_boost_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(boost, { boost = it; settings.micBoost = it }, Modifier.testTag("mic-boost"))
     }
     Text(stringResource(R.string.mic_note), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

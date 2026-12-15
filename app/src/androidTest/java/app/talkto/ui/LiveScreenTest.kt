@@ -49,19 +49,20 @@ class LiveScreenTest {
         rule.onNodeWithText("Start speaking…").assertExists()
     }
 
-    @Test fun settled_sentences_and_the_one_being_spoken_are_all_shown() {
+    @Test fun settled_sentences_and_the_one_being_spoken_flow_as_one_paragraph() {
         show(VoiceState.Recording(7, 0.2f), LiveTranscript(listOf(angry, laugh), partial = "and then"))
-        rule.onAllNodesWithTag("sentence").assertCountEquals(2)
-        rule.onNodeWithText("I am so angry").assertExists(); rule.onNodeWithText("that is funny").assertExists()
-        rule.onNodeWithTag("partial").assertTextContains("and then")
+        // One text node holds every sentence and the open one: a new sentence never starts a new line by itself.
+        rule.onAllNodesWithTag("tone-paragraph").assertCountEquals(1)
+        rule.onNodeWithTag("tone-paragraph").assertTextContains("I am so angry", substring = true)
+        rule.onNodeWithTag("tone-paragraph").assertTextContains("that is funny", substring = true)
+        rule.onNodeWithTag("tone-paragraph").assertTextContains("and then", substring = true)
     }
 
-    @Test fun a_toned_sentence_wears_its_emoji_and_a_plain_one_does_not() {
+    @Test fun a_toned_sentence_is_highlighted_in_place_and_a_plain_one_is_not() {
         val calm = LiveSegment.of("all is fine", "[Calm]all is fine[/Calm]")
         show(VoiceState.Recording(7, 0.2f), LiveTranscript(listOf(angry, laugh, calm)))
-        rule.onAllNodesWithTag("sentence").assertCountEquals(3)
-        rule.onAllNodesWithTag("sentence-emoji").assertCountEquals(2)
-        rule.onNodeWithText("😠").assertExists(); rule.onNodeWithText("😂").assertExists()
+        rule.onNodeWithTag("tone-paragraph").assertTextContains("all is fine", substring = true)
+        rule.onNode(androidx.compose.ui.test.SemanticsMatcher.expectValue(app.talkto.design.ToneSpansKey, listOf("Angry", "Laughing"))).assertExists()
     }
 
     @Test fun the_buttons_do_what_they_say() {

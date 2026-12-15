@@ -9,6 +9,7 @@ import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.AudioLevel
 import app.talkto.model.DictationRecord
 import app.talkto.model.EngineException
+import app.talkto.model.Gain
 import app.talkto.model.FileStore
 import app.talkto.model.LiveSegment
 import app.talkto.model.LiveTranscript
@@ -93,7 +94,7 @@ class VoiceController @Inject constructor(
     /** The demo engine needs no model; the real one needs the selected pack. */
     private val needsModel get() = engine !is FakeSpeechEngine
     /** The microphone; with the demo engine (no speech model, no microphone to rely on) a pretend voice, so the live page can be seen. Tests replace it. */
-    internal var sourceFactory: () -> PcmSource = { if (engine is FakeSpeechEngine) DemoSource() else MicSource(settings?.let { app.talkto.speech.MicDevices.find(context, it.micDeviceId) }) }
+    internal var sourceFactory: () -> PcmSource = { if (engine is FakeSpeechEngine) DemoSource() else MicSource(settings?.let { app.talkto.speech.MicDevices.find(context, it.micDeviceId) }, settings?.micBoost ?: true) }
 
     private sealed interface Event {
         data class Final(val span: Span) : Event
@@ -171,7 +172,7 @@ class VoiceController @Inject constructor(
 
     private suspend fun commit(r: Recorder, span: Span) {
         val pcm = r.slice(span.start, span.end)
-        if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < 0.01f) { _live.value = _live.value.copy(partial = ""); return }
+        if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < Gain.NOISE_PEAK) { _live.value = _live.value.copy(partial = ""); return }
         try {
             val res = engine.transcribe(toFloats(pcm), store.selected, settings?.language ?: "en")
             val words = dictations.words()
@@ -216,7 +217,7 @@ class VoiceController @Inject constructor(
 
     private fun precheck(pcm: ByteArray): VoiceState? {
         if (Wav.durationMs(pcm.size) < 300) return VoiceState.Failed(Failure.TooShort)
-        if (AudioLevel.peak(pcm) < 0.01f) return VoiceState.Failed(Failure.Silent)
+        if (AudioLevel.peak(pcm) < Gain.NOISE_PEAK) return VoiceState.Failed(Failure.Silent)
         return null
     }
 
@@ -270,8 +271,9 @@ class VoiceController @Inject constructor(
         else n.copy(body = (n.body.trimEnd() + "\n" + text).trimStart(), enrichText = enriched, tone = tone)
     }
 
+    /** The samples as floats, with a quiet voice brought up first (see [Gain]): the saved recording itself is not changed. */
     private fun toFloats(pcm: ByteArray): FloatArray =
-        FloatArray(pcm.size / 2).also { f -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in f.indices) f[i] = b.getShort(i * 2) / 32768f }
+        Gain.apply(FloatArray(pcm.size / 2).also { f -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in f.indices) f[i] = b.getShort(i * 2) / 32768f })
 
     private companion object {
         const val PARTIAL_EVERY = 16            // x 50 ms: a look at the open sentence every 0.8 s

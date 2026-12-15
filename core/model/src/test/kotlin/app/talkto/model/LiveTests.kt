@@ -36,8 +36,8 @@ class SegmenterTest {
         val closed = s.feed(quiet(5))                       // 750 ms: closed
         assertEquals(1, closed.size)
         val span = closed.single()
-        assertEquals(0, span.start)                         // starts at the first frame (the pre-roll cannot go below zero)
-        assertTrue(span.end in 33 * frame..(33 + 3) * frame, "end ${span.end}")   // speech end plus a short tail, not the whole silence
+        assertEquals(0, span.start)                         // the first sentence starts at the start of the recording
+        assertTrue(span.end in 33 * frame..(33 + 10) * frame, "end ${span.end}")   // speech end plus a 300 ms tail, not the whole silence
         assertNull(s.openSpan())
     }
 
@@ -54,8 +54,7 @@ class SegmenterTest {
         val s = Segmenter()
         val spans = s.feed(loud(30) + quiet(40) + loud(30) + quiet(40))
         assertEquals(2, spans.size)
-        assertTrue(spans[0].end <= spans[1].start, "$spans")
-        assertTrue(spans[1].start >= 70 * frame - 2 * frame, "pre-roll is only two frames: $spans")
+        assertEquals(spans[0].end, spans[1].start, "no audio falls between two sentences: $spans")
     }
 
     @Test
@@ -88,6 +87,67 @@ class SegmenterTest {
         val last = s.finish()
         assertNotNull(last); assertEquals(0, last!!.start)
         assertNull(s.finish())
+    }
+
+    @Test
+    fun `a long silence between sentences is skipped but keeps a 300 ms lead-in`() {
+        val s = Segmenter()
+        val spans = s.feed(loud(30) + quiet(300) + loud(30) + quiet(40))
+        assertEquals(2, spans.size)
+        assertEquals(330 - 10, spans[1].start / frame)       // the second sentence opens at frame 330, minus the lead-in
+    }
+
+    @Test
+    fun `a voice a metre away still opens a sentence`() {
+        val s = Segmenter()
+        val soft = pcm(1, 150)                              // rms 0.0046, well under the old fixed peak threshold of 0.02
+        val spans = s.feed(quiet(20) + soft + soft + soft + soft + soft + quiet(40))
+        assertEquals(1, spans.size)
+    }
+
+    @Test
+    fun `a noisy room raises the threshold so hiss is not speech`() {
+        val s = Segmenter()
+        s.feed(pcm(200, 300))                               // constant hiss at rms 0.009
+        assertTrue(s.threshold > 0.0085f, "threshold ${s.threshold}")
+        assertNull(s.openSpan())
+    }
+
+    @Test
+    fun `a quiet voice does not raise the floor into itself`() {
+        val s = Segmenter()
+        val voice = pcm(1, 200)                             // rms 0.006
+        s.feed(quiet(30))
+        s.feed(voice + voice + voice + voice + voice)
+        val before = s.threshold
+        for (i in 0 until 90) s.feed(voice)                 // 2.7 s of quiet voice, never closing
+        assertNotNull(s.openSpan())
+        assertTrue(s.threshold <= before * 1.5f + 0.0005f, "threshold climbed from $before to ${s.threshold}")
+    }
+
+    @Test
+    fun `the first sentence of a real clip scaled down to a murmur is still covered end to end`() {
+        val file = java.io.File("../../app/src/debug/assets/fixtures/tts-10s.wav")
+        org.junit.jupiter.api.Assumptions.assumeTrue(file.exists(), "fixture missing")
+        val wav = Wav.parse(file.readBytes())
+        for (scale in listOf(1.0f, 0.1f, 0.05f)) {
+            val pcm = ByteArray(wav.samples.size * 2)
+            for (i in wav.samples.indices) { val v = (wav.samples[i] * scale * 32768).toInt(); pcm[i * 2] = (v and 0xFF).toByte(); pcm[i * 2 + 1] = (v shr 8).toByte() }
+            val s = Segmenter()
+            val spans = ArrayList<Span>()
+            var p = 0
+            while (p < pcm.size) { val e = minOf(pcm.size, p + 1066); spans += s.feed(pcm.copyOfRange(p, e)); p = e }
+            s.finish()?.let { spans += it }
+            assertTrue(spans.isNotEmpty(), "scale $scale found no speech")
+            for (i in 1 until spans.size) assertEquals(spans[i - 1].end, spans[i].start, "gap between sentences at scale $scale")
+            // Every frame that was clearly voiced in the unscaled clip sits inside a sentence.
+            val orig = ByteArray(wav.samples.size * 2).also { for (i in wav.samples.indices) { val v = (wav.samples[i] * 32768).toInt(); it[i * 2] = (v and 0xFF).toByte(); it[i * 2 + 1] = (v shr 8).toByte() } }
+            var f = 0
+            while ((f + 1) * frame <= orig.size) {
+                if (AudioLevel.rms(orig, f * frame, (f + 1) * frame) >= 0.02f) assertTrue(spans.any { f * frame >= it.start && (f + 1) * frame <= it.end }, "voiced frame $f is outside every sentence at scale $scale")
+                f++
+            }
+        }
     }
 
     @Test

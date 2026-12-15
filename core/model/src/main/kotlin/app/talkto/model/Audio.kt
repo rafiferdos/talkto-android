@@ -84,6 +84,19 @@ object Wav {
 }
 
 object AudioLevel {
+    /** Root-mean-square level of the 16-bit little-endian samples in [from, to), 0..1. What a person hears as loudness; one click cannot fake it. */
+    fun rms(pcm16: ByteArray, from: Int = 0, to: Int = pcm16.size): Float {
+        var sum = 0.0
+        var n = 0
+        var i = from
+        while (i + 1 < to) {
+            val s = (pcm16[i].toInt() and 0xFF) or (pcm16[i + 1].toInt() shl 8)
+            sum += s.toDouble() * s
+            n++; i += 2
+        }
+        return if (n == 0) 0f else (kotlin.math.sqrt(sum / n) / 32768.0).toFloat()
+    }
+
     /** Loudest sample in a 16-bit little-endian PCM buffer, 0..1. */
     fun peak(pcm16: ByteArray): Float {
         var max = 0
@@ -94,5 +107,38 @@ object AudioLevel {
             i += 2
         }
         return minOf(1f, max / 32768f)
+    }
+}
+
+/**
+ * Brings a quiet voice up to a level the speech model hears well. The microphone source used for recognition has no automatic gain,
+ * so someone a forearm away records at a few percent of full scale; models transcribe that badly. Only ever louder, never quieter.
+ */
+object Gain {
+    const val TARGET = 0.9f
+    const val MAX_GAIN = 20f
+    /** Below this the "voice" is only noise: boosting it would just make noise. */
+    const val NOISE_PEAK = 0.003f
+    /** The loudest 0.2% of samples are ignored when measuring, so a single click does not stop the boost. */
+    private const val IGNORED_TOP = 0.002
+
+    fun of(samples: FloatArray): Float {
+        if (samples.isEmpty()) return 1f
+        val bins = IntArray(1025)
+        for (s in samples) bins[minOf(1024, (kotlin.math.abs(s) * 1024).toInt())]++
+        var seen = 0
+        val skip = (samples.size * IGNORED_TOP).toInt()
+        var top = 1024
+        while (top > 0) { seen += bins[top]; if (seen > skip) break; top-- }
+        val ref = (top + 1) / 1024f
+        if (ref < NOISE_PEAK) return 1f
+        return (TARGET / ref).coerceIn(1f, MAX_GAIN)
+    }
+
+    /** [samples] louder by [of], clipped at full scale. Returns the same array when no boost is needed. */
+    fun apply(samples: FloatArray): FloatArray {
+        val g = of(samples)
+        if (g <= 1.001f) return samples
+        return FloatArray(samples.size) { (samples[it] * g).coerceIn(-1f, 1f) }
     }
 }

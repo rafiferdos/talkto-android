@@ -33,7 +33,7 @@ class Recorder(private val onLevel: (Float) -> Unit, private val onChunk: (ByteA
             val buf = ByteArray(Wav.SAMPLE_RATE / 30 * 2)   // about 30 level updates per second
             while (running) {
                 val n = source.read(buf)
-                if (n <= 0) continue
+                if (n <= 0) { if (n < 0) Thread.sleep(5); continue }   // an error code: do not spin
                 if (paused) { onLevel(0f); continue }
                 val chunk = buf.copyOf(n)
                 synchronized(data) { data.write(chunk, 0, n) }

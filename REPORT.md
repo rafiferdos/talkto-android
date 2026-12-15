@@ -28,6 +28,13 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | AI cleanup | the desktop's styles, prompts and guard in Kotlin, 13 cleanup models as downloadable Q4_K_M GGUFs, an optional OpenAI-compatible server (key sealed in the keystore); runs in the voice pipeline and the keyboard. On-phone inference is not built |
 | Parity | Markdown export to a picked folder, orb speed and glow, microphone choice, keyboard tone colours |
 
+## What 0.4.1 changed (missing words, paragraph tone)
+- **Why words went missing** (found by reading the code, not yet measured on the phone): the audio was always saved in full, but only the stretches the sentence splitter marked as speech were transcribed. Its test was a fixed peak of 0.02 on a microphone source with no automatic gain, so a voice from about 30 cm or more never counted, and the note was built only from detected sentences. Soft starts and endings were also cut (60 ms before, 90 ms after).
+- **Fix:** adaptive speech detection (RMS against the room's noise floor), sentences that join end to end so no audio falls between them, 300 ms lead-in and tail, a quiet voice lifted before transcription (`Gain`, at most x20, never louder than full scale), the phone's automatic gain control while recording (Settings > Microphone > Boost quiet voices), and no more silent drops at a peak of 0.01.
+- **Tests:** the real 10 s clip scaled to x1, x0.1 and x0.05 is covered end to end by the sentences with no gap (JVM); a quiet pretend voice (peak 0.0076) yields every scripted sentence (emulator). 187 JVM and 59 emulator tests pass.
+- **Not measured:** the thresholds (`Segmenter.MIN_THRESHOLD`, `MAX_THRESHOLD`) are estimates. A real read-aloud at 30 cm and 1 m on the X200, old build against new, is still to do.
+- **Tone layout:** toned sentences are highlighted inside one flowing paragraph (one text node; a rounded background per line fragment, the emoji on the top-start corner), with no extra padding and no line break after a full stop. Paragraph breaks at long pauses are not done: the sentences carry no timing.
+
 ## Measured on the Vivo X200 (OriginOS 7, Android 17), 2026-12-15
 | Check | Result |
 |---|---|

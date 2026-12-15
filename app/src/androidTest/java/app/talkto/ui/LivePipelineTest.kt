@@ -59,6 +59,18 @@ class LivePipelineTest {
         assertEquals(1, dict.search(null).size)
     }
 
+    @Test fun a_voice_far_from_the_microphone_is_still_heard_sentence_by_sentence() = runBlocking {
+        val c = VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = script, pauseMs = 40), ModelStore(fx.context)).also {
+            it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000, amplitude = 250) }   // peak 0.0076: far under the old fixed threshold of 0.02
+        }
+        c.beginRecording()
+        withTimeout(20_000) { while (c.live.value.segments.size < 2) delay(40) }
+        c.stop()
+        val done = c.untilDone()
+        assertTrue("$done", done is VoiceState.Done)
+        assertEquals("I am so angry about this that is hilarious really", fx.repo.get((done as VoiceState.Done).noteId)!!.body)
+    }
+
     @Test fun discarding_keeps_nothing() = runBlocking {
         val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
         c.beginRecording(); delay(1800)

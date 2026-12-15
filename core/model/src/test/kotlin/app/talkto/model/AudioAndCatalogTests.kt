@@ -135,6 +135,40 @@ class WavTest {
         assertTrue(AudioLevel.peak(neg) in 0.49f..0.51f)
         assertEquals(0f, AudioLevel.peak(ByteArray(0)))
     }
+
+    @Test
+    fun `rms is the average power, so one click cannot fake loudness`() {
+        val b = ByteBuffer.allocate(2000).order(ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until 1000) b.putShort(if (i == 500) 30000 else 100)
+        assertTrue(AudioLevel.rms(b.array()) < 0.05f)   // the click alone has a peak of 0.92
+        assertEquals(0f, AudioLevel.rms(ByteArray(0)))
+        val c = ByteBuffer.allocate(2000).order(ByteOrder.LITTLE_ENDIAN).also { for (i in 0 until 1000) it.putShort(16384) }
+        assertEquals(0.5f, AudioLevel.rms(c.array()), 0.001f)
+    }
+}
+
+class GainTest {
+    @Test
+    fun `a quiet voice is brought up to near full scale`() {
+        val quiet = FloatArray(16000) { 0.04f * kotlin.math.sin(it * 0.1f) }
+        val out = Gain.apply(quiet)
+        assertTrue(out.maxOf { kotlin.math.abs(it) } in 0.75f..1f)
+    }
+
+    @Test
+    fun `a loud voice is left alone, and noise is not boosted`() {
+        val loud = FloatArray(16000) { 0.9f * kotlin.math.sin(it * 0.1f) }
+        assertTrue(Gain.apply(loud) === loud)
+        val hiss = FloatArray(16000) { 0.001f * kotlin.math.sin(it * 0.1f) }
+        assertTrue(Gain.apply(hiss) === hiss)
+    }
+
+    @Test
+    fun `the boost is capped and a single click does not stop it`() {
+        val v = FloatArray(16000) { 0.02f * kotlin.math.sin(it * 0.1f) }.also { it[100] = 0.9f }
+        assertEquals(Gain.MAX_GAIN, Gain.of(v), 0.01f)
+        assertEquals(1f, Gain.of(FloatArray(0)))
+    }
 }
 
 class ModelCatalogTest {

@@ -149,7 +149,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
         }
         if (engine !is FakeSpeechEngine && !store.isInstalled(store.selected)) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
-        val r = Recorder(onLevel = { level = it }, source = app.talkto.speech.MicSource(app.talkto.speech.MicDevices.find(this, settings.micDeviceId)))
+        val r = Recorder(onLevel = { level = it }, source = app.talkto.speech.MicSource(app.talkto.speech.MicDevices.find(this, settings.micDeviceId), settings.micBoost))
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
         recorder = r; phase = Phase.Listening; message = ""
@@ -189,8 +189,8 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             val ms = Wav.durationMs(pcm.size)
             val text = try {
                 if (ms < 300) { fail(R.string.voice_error_short); return@launch }
-                if (AudioLevel.peak(pcm) < 0.01f) { fail(R.string.voice_error_silent); return@launch }
-                val f = FloatArray(pcm.size / 2).also { a -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in a.indices) a[i] = b.getShort(i * 2) / 32768f }
+                if (AudioLevel.peak(pcm) < app.talkto.model.Gain.NOISE_PEAK) { fail(R.string.voice_error_silent); return@launch }
+                val f = app.talkto.model.Gain.apply(FloatArray(pcm.size / 2).also { a -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in a.indices) a[i] = b.getShort(i * 2) / 32768f })
                 val t0 = System.currentTimeMillis()
                 val res = engine.transcribe(f, store.selected, settings.language)
                 val words = dictations.words()

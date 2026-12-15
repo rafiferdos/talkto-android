@@ -344,6 +344,8 @@
     <string name="animation_speed">Speed %1$d%%</string>
     <string name="animation_glow">Glow %1$d%%</string>
     <string name="mic_auto">Automatic</string>
+    <string name="mic_boost">Boost quiet voices</string>
+    <string name="mic_boost_note">Uses automatic gain while recording and lifts a soft voice before it is transcribed.</string>
     <string name="mic_note">Automatic lets Android choose. A headset that is plugged in or connected shows up here.</string>
     <string name="keyboard_colour">Colour the typed words by tone</string>
     <string name="keyboard_colour_note">With a tone model the voice keyboard types each sentence on its tone colour. Many fields keep only plain text.</string>
