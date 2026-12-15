@@ -19,3 +19,11 @@ Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the
 | M3 | `FileStore` and `Interchange` in `:core:data` | in `:core:model` | pure JVM, so they get fast JUnit 5 tests; `:core:data` keeps only what needs Room |
 | M4 | one bundled variable font chosen with `typeset` | Roboto Flex subset (opsz, wght, wdth; Latin; 467 KB, OFL) | the variable face Material 3 Expressive is drawn for; keeps the Android feel while theming a brand-quality face through the type scale |
 | M4 | preset accent schemes authored by hand | seed colours through MaterialKolor 5.0.1 (`dynamicColorScheme`) | full M3 tonal schemes from one seed; every accent is contrast-tested in light, dark and AMOLED |
+| 0.3 | native streaming speech-to-text | sentences are cut on silence and each is transcribed as it closes; the open sentence is re-transcribed about every 0.8 s as a preview | the engine only transcribes whole clips (`Model.java`: only TTS streams). If any sentence fails, the whole clip is transcribed at the end, so nothing said is lost |
+| 0.3 | move to Expo / React Native for the React Bits effects | stay native Kotlin and Compose; shaders in AGSL | both effects are single fragment shaders, which Android runs natively; the engine, keyboard, tile, services and overlay are native anyway, and the 200+ tests would be thrown away |
+| 0.3 | port React Bits "Gradient Waves" and "Strands" | Strands is a port of the desktop app's own shader; Waves is an original shader with the same look | React Bits is MIT + Commons Clause, which forbids redistributing the components or a port; this repository is public |
+| 0.3 | bubble long-press menu (New note, Open talkto, Hide) | long-press opens talkto; drag onto the cross hides | a menu inside an overlay window needs a third window; the two gestures cover the same actions |
+| 0.3 | Glance widget | plain `AppWidgetProvider` with RemoteViews | one button needs no extra library |
+| 0.3 | static launcher shortcut | dynamic shortcut, published at app start | its intent carries the per-install start token, which a static XML file cannot hold |
+| 0.3 | Quick Settings tile, widget and bubble start recording in the background | they open the app, which starts recording | a microphone service cannot be created from the background; on Android 15 an overlay does not lift this for while-in-use permissions |
+

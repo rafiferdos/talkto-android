@@ -7,3 +7,6 @@
 - **MaterialKolor** 5.0.1: MIT. **AndroidX / Jetpack Compose / Material 3 / Room / Hilt (Dagger) / kotlinx**: Apache-2.0.
 
 Parakeet (CC-BY-4.0 or NVIDIA terms: the engine repository contradicts itself), Qwen3-ASR (Apache-2.0) and Whisper (MIT) are listed here only if and when they ship (plan M7b).
+
+The Strands orb is a port of this project's own desktop shader, which is an original design inspired by the "Strands" animation on React Bits; the Gradient Waves background is an original shader inspired by the look of React Bits' "Gradient Waves". No React Bits code is used (React Bits is MIT with the Commons Clause).
+

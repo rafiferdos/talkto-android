@@ -21,5 +21,12 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - Gradle 9.9.4, Kotlin 2.5.0, KSP 2.3.15, Compose BOM 2026.12.00; pins live in `gradle/libs.versions.toml`.
 - Gradle daemon is capped (`-Xmx3g`, Kotlin 2 GB): 15 GB RAM shared with the emulator.
 
+## Live page, bubble (0.3), rules worth keeping
+- Live text is chunked, not streamed: `Segmenter` (core:model) cuts sentences on 700 ms of quiet (12 s max, cut at the quietest frame), `VoiceController` transcribes each when it closes and previews the open one every 0.8 s. Any failed sentence means the whole clip is transcribed at the end.
+- Every start path goes through the visible activity (a mic service cannot be created from the background; an overlay does not change that). The bubble, tile, widget and shortcut send `ACTION_START_VOICE` with the per-install token.
+- Shader composables stop their frame loop with reduced motion (or `animate = false`): Compose tests must provide `LocalReducedMotion = true` or they never go idle. A parked bubble is a still picture.
+- `ksp.incremental=false` in `gradle.properties`: the incremental KSP snapshot kept failing ("Number of loaded files in snapshots differs"). If it still happens, delete `*/build/kspCaches`.
+- `adb shell input` and uiautomator work for driving the emulator; `python` cannot see Git Bash `/tmp`, use the scratchpad.
+
 ## Status
-M0 to M9 and parts of M10 to M12 built; see REPORT.md for results and the not-tested list, docs/deviations.md for departures from the plan. The Vivo X200 was never connected, so real speech timing is unmeasured.
+M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, Strands bubble, waves, tone colours); see REPORT.md for results and the not-tested list, docs/deviations.md for departures from the plan. The Vivo X200 was never connected, so real speech timing is unmeasured.
