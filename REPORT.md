@@ -1,6 +1,6 @@
 # talkto for Android: report
 
-Phone version of the Windows talkto: voice-first Keep-style notes with local speech-to-text and tone sensing. Built 2026-12-15; version 0.3.0 (live voice page) added 2026-12-16. Numbers below were measured; anything not measured is under "Not tested".
+Phone version of the Windows talkto: voice-first notes (a day-grouped log, no longer Keep cards) with local speech-to-text and tone sensing. Built 2026-12-15; 0.3.0 (live voice page) and 0.3.5 (Siri-style overlay) the same week; 0.4.0 (new design, model catalogue, AI cleanup) on 2026-12-15/16 (the phone clock). Numbers below were measured; anything not measured is under "Not tested".
 
 ## What was built
 | Area | State |
@@ -19,19 +19,39 @@ Phone version of the Windows talkto: voice-first Keep-style notes with local spe
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 0.4 added
+| Area | State |
+|---|---|
+| Overlay | tapping the bubble does not open the app: the orb docks at the bottom, the top half becomes a blurred black gradient with the live sentences (each on its tone colour with an emoji), chips Discard / Pause while listening and Copy / Open note / Undo afterwards. Verified on the Vivo X200 |
+| Design | new visual world (ink palette, Bricolage Grotesque, JetBrains Mono, Lucide icons, Haze glass): home as a day-grouped log with tone spines, editor with tone blocks, grouped Settings, ruled Models and History, onboarding |
+| Models | all 18 desktop speech models in the catalogue with pinned URLs and SHA-256 (checked against Hugging Face), sort and filter, Auto pick; only Kitten runs |
+| AI cleanup | the desktop's styles, prompts and guard in Kotlin, 13 cleanup models as downloadable Q4_K_M GGUFs, an optional OpenAI-compatible server (key sealed in the keystore); runs in the voice pipeline and the keyboard. On-phone inference is not built |
+| Parity | Markdown export to a picked folder, orb speed and glow, microphone choice, keyboard tone colours |
+
+## Measured on the Vivo X200 (OriginOS 7, Android 17), 2026-12-15
+| Check | Result |
+|---|---|
+| Kitten Small, 9.9 s clip | cold 3.9 s and 6.7 s, warm 1.9 to 2.4 s (real-time factor about 0.2), peak memory 1.59 to 1.72 GB (`docs/results/n0-x200-bench.md`) |
+| Bubble records in the background | yes: service promoted to `specialUse|microphone` while talkto was visible; tap from the launcher recorded with the microphone indicator on |
+| Overlay blur over other apps | works (12 stacked `Dialog` windows with `setBackgroundBlurRadius`), over the launcher and a media player |
+| Live tone from real speech | seen: sentences coloured and tagged (lavender, pink, green, orange, amber) from people talking near the phone; no systematic test |
+| Instrumented tests on the phone | not possible: OriginOS freezes the test process (`am_app_frozen`), so a visible debug screen (`EngineBenchActivity`) does the timing |
+
 ## Measured
 | Check | Result |
 |---|---|
-| `:core:model` JVM tests | 137 pass, 0 fail (segmenter, live transcript, mood, tone colours, bubble maths added in 0.3) |
+| `:core:model` JVM tests | 158 pass, 0 fail (0.4 added tone style and runs, model choice, cleanup styles, guard and server client) |
 | `:core:designsystem` JVM tests | 10 pass (every accent readable >= 4.5:1 on 10 role pairs in light, dark, AMOLED; note colours >= 4.5:1) |
 | `:core:data` instrumented (API 36 emulator) | 37 pass |
-| `:app` instrumented tests (emulator) | 56 pass: notes, search/filters, tone filter, multi-select, undo, labels, editor, voice pipeline, live pipeline (sentences, pause, discard, fallback, append), live page, word list |
+| `:app` instrumented tests (emulator) | 58 pass (0.4 added cleanup in the pipeline): notes, search/filters, tone filter, multi-select, undo, labels, editor, voice pipeline, live pipeline (sentences, pause, discard, fallback, append), live page, word list |
 | Downloader tests (local server) | 5 pass: full download, resume after a dropped connection, bad checksum removed, https-only, remove |
 | Release APK (R8, arm64 only) | 12.2 MB, signed with a local key. Debug APK 85.7 MB |
 | Native libraries | libkasr 6.24 MB, libmultimodal 0.85 MB, libmultimodal_jni 0.45 MB (stripped), SONAME unversioned, 16 KiB aligned |
 | Cold start | 2.15 s on the x86_64 emulator running the arm64 release build through translation (not a phone figure) |
 
 ## Not tested (needs the Vivo X200, or was not built)
+- **0.4:** the invisible `VoiceTrampolineActivity` fallback (used only when the bubble service restarts in the background); the Android 10 to 12 look of the panel (no blur there, a darker gradient); Kitten Tiny and Medium timings; the keyboard's tone colours and cleanup in real apps; the microphone choice with a headset; Markdown export into a real Obsidian folder (SAF); the real-device look of the new screens (reviewed on the emulator and, for the overlay and editor, on the phone).
+- **Not built in 0.4:** the Parakeet, Qwen3 and Whisper runners and the on-phone cleanup engine (llama.cpp). They need static, hidden-ggml builds with the Windows NDK, checked with `llvm-nm`, then a phone run; see CLAUDE.md.
 - **Live transcription on the real engine** (0.3): the live page was run end to end on the emulator with a pretend voice and the scripted demo engine (screenshots in `docs/screenshots/v0.3/`). Not measured: how long a partial look at an open sentence takes with Small or Medium, whether it slows the final transcripts, CPU and battery during a long recording, and the real emotion colours from a human voice. Run `pwsh scripts\run-speech-spike.ps1`, then speak for a minute.
 - The floating bubble on OriginOS (overlay permission screens, background-start rules) and on Android 13+ phones other than the emulator; the Android 10 to 12 fallbacks (plain glow and layered waves) were written but not rendered on a device.
 - The home-screen widget was registered but not placed on a launcher; the shortcut was only checked in `dumpsys shortcut`.
@@ -43,7 +63,7 @@ Phone version of the Windows talkto: voice-first Keep-style notes with local spe
 - Parakeet, Qwen3 ASR and Whisper Turbo are listed as "not available in this version yet": each must first transcribe on the phone.
 
 ## Not built
-Drag-to-reorder (the data layer supports `sort_order`), camera capture, Markdown export to a chosen folder, optional AI cleanup, the AGSL glass orb (the Strands orb is used instead), card-to-editor shared-element transition and predictive-back polish, Baseline Profile, WorkManager trash worker (the trash is purged whenever the home opens).
+Drag-to-reorder (the data layer supports `sort_order`), camera capture, the AGSL glass orb (the Strands orb is used instead), card-to-editor shared-element transition and predictive-back polish, Baseline Profile, WorkManager trash worker (the trash is purged whenever the home opens).
 
 ## Known issues and decisions
 See `docs/deviations.md`. Notable: the first ten milestones' reviews fixed hangs on hostile WAV chunk sizes, an endless export loop, unsafe import paths and invalid YAML tags. Impeccable reports a newer version (v4.13.16) than installed (4.8.2); it was not updated.
