@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug only: the design gallery. Extras: mode (light, dark, system), accent (aurora, violet, rose, amber, ocean, forest),
+             amoled (boolean), dynamic (boolean), section (all, controls, notes, type, components). See scripts/shoot-gallery.ps1. -->
+        <activity
+            android:name="app.talkto.gallery.DesignGalleryActivity"
+            android:exported="false"
+            android:label="talkto design gallery" />
+    </application>
+</manifest>

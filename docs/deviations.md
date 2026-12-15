@@ -17,3 +17,5 @@ Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the
 | M3 | migration test | schema exported to `core/data/schemas/` only | version 1 is the first schema; a migration test needs a version 2 |
 | M3 | `docs/port-spec.md` with the full string table at M2 | the table stays in plan section 3b; strings land in `strings.xml` with the screens (M5 on) | one source of truth, no copy to keep in step |
 | M3 | `FileStore` and `Interchange` in `:core:data` | in `:core:model` | pure JVM, so they get fast JUnit 5 tests; `:core:data` keeps only what needs Room |
+| M4 | one bundled variable font chosen with `typeset` | Roboto Flex subset (opsz, wght, wdth; Latin; 467 KB, OFL) | the variable face Material 3 Expressive is drawn for; keeps the Android feel while theming a brand-quality face through the type scale |
+| M4 | preset accent schemes authored by hand | seed colours through MaterialKolor 5.0.1 (`dynamicColorScheme`) | full M3 tonal schemes from one seed; every accent is contrast-tested in light, dark and AMOLED |
