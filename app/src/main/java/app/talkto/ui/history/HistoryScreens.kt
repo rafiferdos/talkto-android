@@ -201,7 +201,7 @@ fun WordListScreen(onBack: () -> Unit, vm: WordListViewModel = hiltViewModel()) 
                 if (words.isEmpty()) Text(stringResource(R.string.words_empty), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(words, key = { it.id }) { w ->
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().animateItem()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).testTag("word-${w.find}"), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Text(w.find, style = MaterialTheme.typography.bodyLarge); Text("→ " + w.replace.ifEmpty { stringResource(R.string.words_removed) }, fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
                         IconButton({ vm.clearError(); editing = w }) { Icon(Lucide.Pencil, stringResource(R.string.labels_rename) + " " + w.find) }

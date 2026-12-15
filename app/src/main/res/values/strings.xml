@@ -247,6 +247,9 @@
     <string name="keyboard_choose">Choose keyboard</string>
     <string name="keyboard_body">Turn on talkto in the keyboard list, then pick it with the keyboard icon whenever you want to dictate into another app.</string>
     <!-- History and word list -->
+    <string name="drawer_caption_notes">Notes</string>
+    <string name="drawer_caption_voice">Voice</string>
+    <string name="drawer_caption_keep">Kept</string>
     <string name="drawer_history">Dictations</string>
     <string name="drawer_words">Word list</string>
     <string name="history_title">Dictations</string>

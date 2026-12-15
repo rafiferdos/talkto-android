@@ -57,6 +57,21 @@ import app.talkto.model.WordList
 import app.talkto.speech.FakeSpeechEngine
 import app.talkto.speech.ModelStore
 import app.talkto.speech.Recorder
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import app.talkto.speech.SpeechEngine
 import app.talkto.ui.settings.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
@@ -94,6 +109,8 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     private var phase by mutableStateOf(Phase.Idle)
     private var message by mutableStateOf("")
     private var levelUi by mutableStateOf(0f)
+    /** The last dictation as tone runs, shown under the orb after it was typed. */
+    private var preview by mutableStateOf<List<app.talkto.model.ToneRun>>(emptyList())
     private var inPassword by mutableStateOf(false)
     /** Counts input sessions; a result is typed only if the field it was spoken into is still the one in front of the user. */
     @Volatile private var session = 0
@@ -114,7 +131,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         window.window?.decorView?.let { d -> d.setViewTreeLifecycleOwner(this); d.setViewTreeSavedStateRegistryOwner(this); d.setViewTreeViewModelStoreOwner(this) }
         return ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { TalktoTheme(settings.theme.value) { Keyboard() } }
+            setContent { TalktoTheme(settings.theme.value) { androidx.compose.runtime.CompositionLocalProvider(app.talkto.design.LocalOrbPrefs provides settings.orb.value, app.talkto.design.LocalOrbStyle provides settings.orbStyle.value) { Keyboard() } } }
         }
     }
 
@@ -127,7 +144,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         inPassword = cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) ||
             cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-        phase = Phase.Idle; message = ""
+        phase = Phase.Idle; message = ""; preview = emptyList()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) { session++; cancelRecording(); registry.currentState = Lifecycle.State.STARTED; super.onFinishInputView(finishingInput) }
@@ -159,6 +176,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     @Volatile private var started = 0
     /** The last result with each tone's colour behind its words, when the setting is on and the words were not rewritten; fields that keep no styling show plain text. */
     @Volatile private var typed: CharSequence? = null
+    @Volatile private var lastRuns: List<app.talkto.model.ToneRun> = emptyList()
 
     private fun toneSpanned(enrich: String, plain: String): CharSequence? {
         val runs = app.talkto.model.ToneRuns.of(enrich)
@@ -201,6 +219,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 val cleaned = if (hidden || !cleanup.enabled) null else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(target), voiceNote = false).takeIf { it.error == null }
                 val out = cleaned?.text ?: spoken
                 if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, model, null, System.currentTimeMillis() - t0, "ok", null, res.enrichText, "keyboard"))
+                lastRuns = if (cleaned == null) app.talkto.model.ToneRuns.of(WordList.apply(res.enrichText, words)) else emptyList()
                 typed = if (cleaned == null && settings.imeColour) toneSpanned(WordList.apply(res.enrichText, words), out) else null
                 out
             } catch (e: Exception) { fail(R.string.voice_error_mic); return@launch }
@@ -208,6 +227,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 if (mine != session || inPassword) { phase = Phase.Idle; return@withContext }   // the field changed while transcribing: never type into another app
                 currentInputConnection?.commitText(typed?.let { android.text.SpannableStringBuilder(it).append(" ") } ?: "$text ", 1)
                 phase = Phase.Done; message = InsertPreview.of(text)
+                preview = lastRuns.ifEmpty { listOf(app.talkto.model.ToneRun(text, null)) }
             }
         }
     }
@@ -227,29 +247,71 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         if (!switchToPreviousInputMethod()) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
     }
 
+    /** What the keyboard says under the orb: the last result with its tone highlights, or the state in a few words. */
     @androidx.compose.runtime.Composable
     private fun Keyboard() {
-        Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    when {
-                        inPassword -> stringResource(R.string.ime_password)
-                        phase == Phase.Listening -> stringResource(R.string.voice_listening)
-                        phase == Phase.Transcribing -> stringResource(R.string.voice_transcribing)
-                        message.isNotEmpty() -> message
-                        else -> stringResource(R.string.ime_hint)
-                    },
-                    style = MaterialTheme.typography.bodyMedium, color = if (phase == Phase.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    IconButton(::switchKeyboard) { Icon(Lucide.Keyboard, stringResource(R.string.ime_switch)) }
-                    if (phase == Phase.Transcribing) CircularProgressIndicator(Modifier.size(72.dp))
-                    else FilledIconButton(::toggle, Modifier.size(72.dp), enabled = !inPassword) {
-                        Icon(if (phase == Phase.Listening) Lucide.Square else Lucide.Mic, stringResource(if (phase == Phase.Listening) R.string.voice_stop else R.string.ime_mic), Modifier.size(32.dp + 12.dp * levelUi.coerceIn(0f, 1f)))
+        val scheme = MaterialTheme.colorScheme
+        val status = when {
+            inPassword -> stringResource(R.string.ime_password)
+            phase == Phase.Listening -> stringResource(R.string.voice_listening)
+            phase == Phase.Transcribing -> stringResource(R.string.voice_transcribing)
+            message.isNotEmpty() && phase != Phase.Done -> message
+            else -> stringResource(R.string.ime_hint)
+        }
+        val showing = if (phase == Phase.Done && preview.isNotEmpty()) 1 else 0
+        Surface(Modifier.fillMaxWidth(), color = scheme.background) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.animation.AnimatedContent(
+                    showing, Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    transitionSpec = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) }, label = "ime-status",
+                ) { mode ->
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                        if (mode == 1) app.talkto.design.ToneRunList(preview, 15.sp, scheme.onSurface, Modifier.fillMaxWidth())
+                        else Text(status, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = if (phase == Phase.Error) scheme.error else scheme.onSurfaceVariant)
                     }
-                    Row { IconButton(::backspace) { Icon(Lucide.Delete, stringResource(R.string.ime_backspace)) }; IconButton(::enter) { Icon(Lucide.CornerDownLeft, stringResource(R.string.ime_enter)) } }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { KeyButton(Lucide.Keyboard, stringResource(R.string.ime_switch), onClick = ::switchKeyboard) }
+                    Box(
+                        Modifier.size(92.dp).clip(CircleShape).clickable(enabled = !inPassword && phase != Phase.Transcribing, onClick = ::toggle)
+                            .semantics { contentDescription = if (phase == Phase.Listening) getString(R.string.voice_stop) else getString(R.string.ime_mic); role = androidx.compose.ui.semantics.Role.Button },
+                    ) {
+                        app.talkto.design.TalktoOrb(
+                            levelUi, Modifier.fillMaxSize().padding(4.dp), mode = when (phase) { Phase.Listening -> app.talkto.model.OrbMode.Listening; Phase.Transcribing -> app.talkto.model.OrbMode.Thinking; else -> app.talkto.model.OrbMode.Idle },
+                            palette = app.talkto.model.OrbLook.paletteOf(settings.orbPalette), animate = phase == Phase.Listening || phase == Phase.Transcribing,
+                        )
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RepeatKey(Lucide.Delete, stringResource(R.string.ime_backspace), ::backspace)
+                            KeyButton(Lucide.CornerDownLeft, stringResource(R.string.ime_enter), onClick = ::enter)
+                        }
+                    }
                 }
             }
         }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun KeyButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+        Box(Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, label, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+
+    /** A key that deletes once on press and keeps deleting while it is held. */
+    @androidx.compose.runtime.Composable
+    private fun RepeatKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, action: () -> Unit) {
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }
+                .pointerInput(Unit) {
+                    detectTapGestures(onPress = {
+                        action()
+                        val hold = scope.launch(Dispatchers.Main) { kotlinx.coroutines.delay(380); while (true) { action(); kotlinx.coroutines.delay(55) } }
+                        tryAwaitRelease(); hold.cancel()
+                    })
+                },
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface) }
     }
 }

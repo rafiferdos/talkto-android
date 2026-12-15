@@ -1,6 +1,7 @@
 package app.talkto.ui.models
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -141,11 +142,11 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
                 item { Text(stringResource(R.string.models_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 item { SortAndFilter(vm) }
                 if (rows.isEmpty()) item { Text(stringResource(R.string.models_no_match), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                items(rows, key = { it.info.id }) { r -> ModelCard(r, vm, onRemove = { removing = r.info }) }
+                items(rows, key = { it.info.id }) { r -> Box(Modifier.animateItem()) { ModelCard(r, vm, onRemove = { removing = r.info }) } }
             } else {
                 item { Text(stringResource(R.string.cleanup_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 item { Text(stringResource(R.string.cleanup_engine_note), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                items(cleanupRows, key = { it.model.id }) { r -> CleanupCard(r, vm) }
+                items(cleanupRows, key = { it.model.id }) { r -> Box(Modifier.animateItem()) { CleanupCard(r, vm) } }
             }
         }
     }

@@ -98,7 +98,7 @@ fun EditLabelsScreen(onBack: () -> Unit, vm: LabelsViewModel = hiltViewModel()) 
                 if (labels.isEmpty()) Text(stringResource(R.string.labels_empty), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(labels, key = { it }) { name ->
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().animateItem()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("label-$name"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.weight(1f).padding(vertical = 12.dp)) { Text("#", fontFamily = TalktoMono, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(name, fontFamily = TalktoMono, fontSize = 15.sp) }
                         IconButton({ renaming = name }) { Icon(Lucide.Pencil, stringResource(R.string.labels_rename) + " " + name) }

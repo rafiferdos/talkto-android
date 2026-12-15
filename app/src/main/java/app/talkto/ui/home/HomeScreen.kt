@@ -87,6 +87,17 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
+import app.talkto.design.TalktoMono
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -199,7 +210,18 @@ fun HomeScreen(
         var headerPx by remember { mutableIntStateOf(0) }
         var dockPx by remember { mutableIntStateOf(0) }
         val showDock = state.section == Section.Notes && !state.selecting
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { Box(Modifier.fillMaxSize()) {
+        // The dock steps out of the way when you scroll down to read and comes back the moment you scroll up.
+        var dockHidden by remember { mutableStateOf(false) }
+        val dockAway by androidx.compose.animation.core.animateFloatAsState(if (dockHidden) 1f else 0f, androidx.compose.animation.core.spring(0.85f, 400f), label = "dock-away")
+        val dockScroll = remember {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                    if (available.y < -6f) dockHidden = true else if (available.y > 6f) dockHidden = false
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+            }
+        }
+        Surface(Modifier.fillMaxSize().nestedScroll(dockScroll), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { Box(Modifier.fillMaxSize()) {
             val topPad = with(density) { headerPx.toDp() }
             when {
                 !state.loaded -> Unit
@@ -219,7 +241,8 @@ fun HomeScreen(
             }
             if (showDock) Dock(
                 glass, onVoice, { kind -> onNewNote(kind, state.label) },
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).onSizeChanged { dockPx = it.height },
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).onSizeChanged { dockPx = it.height }
+                    .graphicsLayer { translationY = dockAway * (dockPx + 48.dp.toPx()); alpha = 1f - 0.6f * dockAway },
             )
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showDock) with(density) { dockPx.toDp() } + 28.dp else 12.dp))
         } }
@@ -341,48 +364,52 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
 
 @Composable
 private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit, onModels: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?, onWords: (() -> Unit)?) {
-    Spacer(Modifier.height(24.dp))
-    Text("talkto", Modifier.padding(horizontal = 28.dp, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_notes)) }, icon = { Icon(Lucide.NotebookText, null) },
-        selected = state.section == Section.Notes && state.label == null, onClick = { vm.openSection(Section.Notes); onSelect() },
-        modifier = Modifier.padding(horizontal = 12.dp),
-    )
-    state.labels.forEach { name ->
-        NavigationDrawerItem(
-            label = { Text(name) }, icon = { Icon(Lucide.Tag, null) },
-            selected = state.section == Section.Notes && state.label == name, onClick = { vm.openLabel(name); onSelect() },
-            modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-label-$name"),
-        )
+    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+        Row(Modifier.padding(start = 10.dp, top = 28.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(44.dp)) { TalktoOrb(0f, Modifier.fillMaxSize(), animate = false) }
+            Text("talkto", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+        }
+        DrawerCaption(stringResource(R.string.drawer_caption_notes))
+        DrawerItem(Lucide.NotebookText, stringResource(R.string.drawer_notes), state.section == Section.Notes && state.label == null, "drawer-notes") { vm.openSection(Section.Notes); onSelect() }
+        state.labels.forEach { name -> DrawerItem(Lucide.Tag, name, state.section == Section.Notes && state.label == name, "drawer-label-$name") { vm.openLabel(name); onSelect() } }
+        DrawerItem(Lucide.Pencil, stringResource(R.string.drawer_edit_labels), false, "drawer-edit-labels", onClick = onEditLabels)
+        DrawerCaption(stringResource(R.string.drawer_caption_voice))
+        if (onHistory != null) DrawerItem(Lucide.History, stringResource(R.string.drawer_history), false, "drawer-history", onClick = onHistory)
+        if (onWords != null) DrawerItem(Lucide.Replace, stringResource(R.string.drawer_words), false, "drawer-words", onClick = onWords)
+        if (onModels != null) DrawerItem(Lucide.Cpu, stringResource(R.string.drawer_models), false, "drawer-models", onClick = onModels)
+        DrawerCaption(stringResource(R.string.drawer_caption_keep))
+        DrawerItem(Lucide.Archive, stringResource(R.string.drawer_archive), state.section == Section.Archive, "drawer-archive") { vm.openSection(Section.Archive); onSelect() }
+        DrawerItem(Lucide.Trash2, stringResource(R.string.drawer_trash), state.section == Section.Trash, "drawer-trash") { vm.openSection(Section.Trash); onSelect() }
+        Spacer(Modifier.weight(1f, fill = false).height(18.dp))
+        HorizontalDivider(color = ruleColor(), modifier = Modifier.padding(vertical = 8.dp))
+        if (onSettings != null) DrawerItem(Lucide.Settings, stringResource(R.string.drawer_settings), false, "drawer-settings", onClick = onSettings)
+        Spacer(Modifier.height(20.dp))
     }
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_edit_labels)) }, icon = { Icon(Lucide.Pencil, null) },
-        selected = false, onClick = onEditLabels, modifier = Modifier.padding(horizontal = 12.dp),
-    )
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_archive)) }, icon = { Icon(Lucide.Archive, null) },
-        selected = state.section == Section.Archive, onClick = { vm.openSection(Section.Archive); onSelect() }, modifier = Modifier.padding(horizontal = 12.dp),
-    )
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_trash)) }, icon = { Icon(Lucide.Trash2, null) },
-        selected = state.section == Section.Trash, onClick = { vm.openSection(Section.Trash); onSelect() }, modifier = Modifier.padding(horizontal = 12.dp),
-    )
-    if (onHistory != null) NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_history)) }, icon = { Icon(Lucide.History, null) },
-        selected = false, onClick = onHistory, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-history"),
-    )
-    if (onWords != null) NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_words)) }, icon = { Icon(Lucide.Replace, null) },
-        selected = false, onClick = onWords, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-words"),
-    )
-    if (onModels != null) NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_models)) }, icon = { Icon(Lucide.Cpu, null) },
-        selected = false, onClick = onModels, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-models"),
-    )
-    if (onSettings != null) NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_settings)) }, icon = { Icon(Lucide.Settings, null) },
-        selected = false, onClick = onSettings, modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-settings"),
-    )
+}
+
+@Composable
+private fun DrawerCaption(text: String) {
+    Text(text.uppercase(), Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp), fontFamily = TalktoMono, fontSize = 11.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** A drawer row: the active one has a tinted pill and an accent bar that grows in; press feedback is a slight squeeze. */
+@Composable
+private fun DrawerItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val fill by androidx.compose.animation.animateColorAsState(if (selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent, androidx.compose.animation.core.tween(200), label = "drawer-fill")
+    val bar by androidx.compose.animation.core.animateDpAsState(if (selected) 4.dp else 0.dp, androidx.compose.animation.core.spring(0.7f, 600f), label = "drawer-bar")
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val squeeze by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f, androidx.compose.animation.core.spring(0.8f, 800f), label = "drawer-press")
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 1.dp).graphicsLayer { scaleX = squeeze; scaleY = squeeze }.clip(RoundedCornerShape(16.dp)).background(fill)
+            .clickable(interactionSource = source, indication = null, onClick = onClick).padding(end = 16.dp).heightIn(min = 52.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(bar).height(24.dp).clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(scheme.primary))
+        Icon(icon, null, Modifier.padding(start = 12.dp - bar.coerceAtMost(4.dp) + 4.dp).size(22.dp), tint = if (selected) scheme.primary else scheme.onSurfaceVariant)
+        Text(label, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.titleMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0.86f))
+    }
 }
 
 @Composable

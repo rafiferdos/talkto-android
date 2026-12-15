@@ -64,7 +64,22 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
     }
     Box(Modifier.fillMaxSize()) {
     val settings = hiltViewModel<app.talkto.ui.settings.SettingsViewModel>().settings
-    NavHost(nav, startDestination = if (settings.onboarded) Routes.HOME else Routes.ONBOARDING) {
+    // Screens glide a tenth of their width and fade (shared axis), the live page rises from below; reduced motion keeps only the fade.
+    val reduced = app.talkto.design.LocalReducedMotion.current
+    val ms = 260
+    NavHost(
+        nav, startDestination = if (settings.onboarded) Routes.HOME else Routes.ONBOARDING,
+        enterTransition = {
+            if (targetState.destination.route == Routes.LIVE && !reduced) androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(ms)) { it / 6 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))
+            else (if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ms)) { it / 10 }) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))
+        },
+        exitTransition = { (if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(ms)) { -it / 14 }) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms * 3 / 4)) },
+        popEnterTransition = { (if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ms)) { -it / 14 }) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) },
+        popExitTransition = {
+            if (initialState.destination.route == Routes.LIVE && !reduced) androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(ms)) { it / 6 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms))
+            else (if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(ms)) { it / 10 }) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms * 3 / 4))
+        },
+    ) {
         composable(Routes.ONBOARDING) { app.talkto.ui.onboarding.OnboardingScreen(onDone = { nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } } }) }
         composable(Routes.HOME) {
             HomeRoute(
