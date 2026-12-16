@@ -84,13 +84,13 @@ Rule: never write `body` and `body_html` apart.
 | D | audio lost when the engine failed | WAV written in `stop()`, `Failed(audioPath)`, `retryWith` (a726144) | `LivePipelineTest.when_the_engine_fails_...` |
 | E | appended audio dropped | `Wav.concat`, new file per append (a726144) | `LivePipelineTest.the_new_clip_is_added_...`, `P1Tests` |
 | F | language changed mid-recording | pinned in `beginRecording` (a726144) | `LivePipelineTest.the_language_is_fixed_...` |
-| G | live page read the wrong model for tone | `VoiceController.activeModel()` (a726144, FOLLOWUP) | `LivePipelineTest.the_live_page_judges_tone_by_the_model_the_recording_started_with` |
+| G | live page read the wrong model for tone | `VoiceController.activeModel()` (a726144, ac6c145) | `LivePipelineTest.the_live_page_judges_tone_by_the_model_the_recording_started_with` |
 | H | IME picked the model twice, wrong error, no audio | pinned model, error mapping, WAV saved (a726144) | none (service; needs the phone, see phone-checklist) |
-| I | Bangla sent to Kitten as English | `UnsupportedLanguageException`, `ModelStore.active` never returns a model that cannot speak the language ("" if none) (a726144, FOLLOWUP) | `RoutingEngineTest`, `ModelStoreTest` |
+| I | Bangla sent to Kitten as English | `UnsupportedLanguageException`, `ModelStore.active` never returns a model that cannot speak the language ("" if none) (a726144, ac6c145) | `RoutingEngineTest`, `ModelStoreTest` |
 | J | a fast restart lost its target | locals in `stop()`, `appendTo` cleared before the result is published (a726144) | `LivePipelineTest.the_target_note_is_cleared_...` |
 | K | two engines stayed loaded | `RoutingSpeechEngine.route` unloads the other (a726144) | `RoutingEngineTest` |
 
-Also fixed in the follow-up (FOLLOWUP): dictation rows exported by `Interchange` lost `enrichText` and `origin`; `ModelStore.active()` returning `""` made the Settings language warning disappear and `Refiner.suggestedModel` return `""`; "Try another model" listed models that cannot hear the language, and `Failure.Language` had no Models action.
+Also fixed in the follow-up (ac6c145): dictation rows exported by `Interchange` lost `enrichText` and `origin`; `ModelStore.active()` returning `""` made the Settings language warning disappear and `Refiner.suggestedModel` return `""`; "Try another model" listed models that cannot hear the language, and `Failure.Language` had no Models action.
 
 Also fixed in the follow-up: `EditorViewModel.save` could store a new note twice when a keystroke cancelled a save that had already inserted (now `NonCancellable`).
 
