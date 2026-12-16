@@ -1,6 +1,7 @@
 package app.talkto.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,10 +47,25 @@ fun AnimationControls(settings: SettingsRepository) {
     var glow by remember { mutableStateOf(settings.orb.value.glow) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OrbGallery(settings, speed, glow)
+        OrbColours(settings)
         Text(stringResource(R.string.animation_speed, (speed * 100).toInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(speed, { speed = it }, Modifier.testTag("orb-speed"), valueRange = 0.5f..2f, onValueChangeFinished = { settings.setOrb(speed, glow) })
         Text(stringResource(R.string.animation_glow, (glow * 100).toInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(glow, { glow = it }, Modifier.testTag("orb-glow"), valueRange = 0f..2f, onValueChangeFinished = { settings.setOrb(speed, glow) })
+    }
+}
+
+/** The orb's colours, for every look: the chips change the preview, the bubble, the keyboard, the dock and the live page as you tap. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OrbColours(settings: SettingsRepository) {
+    val chosen by settings.palette.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.bubble_colours), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OrbLook.palettes.forEach { p ->
+            FilterChip(chosen == p.id, { settings.orbPalette = p.id }, { Text(p.name) }, Modifier.testTag("orb-palette-${p.id}"),
+                leadingIcon = { Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color(p.a.r, p.a.g, p.a.b))) })
+        }
     }
 }
 
@@ -99,7 +116,8 @@ fun SpeedControls(settings: SettingsRepository, store: app.talkto.speech.ModelSt
 @Composable
 private fun OrbGallery(settings: SettingsRepository, speed: Float, glow: Float) {
     var style by remember { mutableStateOf(settings.orbStyle.value) }
-    val palette = OrbLook.paletteOf(settings.orbPalette)
+    val paletteId by settings.palette.collectAsStateWithLifecycle()
+    val palette = OrbLook.paletteOf(paletteId)
     val level by androidx.compose.runtime.produceState(0.2f) {
         var t = 0.0
         var last = 0L

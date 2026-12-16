@@ -181,6 +181,22 @@
     <string name="widget_description">One tap to start a voice note.</string>
 
     <!-- Floating bubble -->
+    <string name="settings_emotion">Emotion</string>
+    <string name="emotion_body">Some speech models hear how you said something and mark it. These settings decide when the app trusts a mark enough to colour your words.</string>
+    <string name="emotion_show">Show emotions</string>
+    <string name="emotion_sensitivity">How sure it must be</string>
+    <string name="emotion_strict">Strict</string>
+    <string name="emotion_balanced">Balanced</string>
+    <string name="emotion_everything">Everything</string>
+    <string name="emotion_sensitivity_note">Strict colours only longer, clear stretches. Everything shows every mark the model writes, even for one word, and is often wrong.</string>
+    <string name="emotion_colours">Colours</string>
+    <string name="emotion_highlighter">Highlighter</string>
+    <string name="emotion_deep">Deep</string>
+    <string name="emotion_chalk">Chalk</string>
+    <string name="emotion_sample_1">So I went to the shop this morning.</string>
+    <string name="emotion_sample_2">You will not believe what they gave me for free!</string>
+    <string name="emotion_sample_3">I took it home and put it on the shelf.</string>
+    <string name="emotion_sample_4">I really miss the old place already.</string>
     <string name="settings_bubble">Floating bubble</string>
     <string name="bubble_body">A small orb over your other apps. Tap it to start a voice note; drag it to the edge to park it, or onto the cross to put it away. It needs permission to display over other apps.</string>
     <string name="bubble_switch">Show the bubble</string>
@@ -270,17 +286,20 @@
     <string name="bubble_listening">Listening</string>
     <string name="bubble_working">Writing it down…</string>
     <string name="bubble_saved">Copied · saved to Dictations</string>
-    <string name="bubble_copy">Copy</string>
-    <string name="bubble_copied">Copied</string>
-    <string name="bubble_open_note">Open note</string>
-    <string name="bubble_undo">Undo</string>
     <string name="bubble_stop">Stop</string>
     <string name="bubble_discard">Discard</string>
     <string name="bubble_pause">Pause</string>
     <string name="bubble_resume">Resume</string>
-    <string name="bubble_menu_new">Voice note in talkto</string>
-    <string name="bubble_menu_open">Open talkto</string>
     <string name="bubble_menu_hide">Hide bubble</string>
+    <string name="bubble_menu_note">Save as note</string>
+    <string name="bubble_menu_dictate">Dictate</string>
+    <string name="bubble_saved_note">Saved as a note · copied</string>
+    <string name="bubble_tap_title">A tap on the bubble</string>
+    <string name="bubble_tap_dictate">Dictate</string>
+    <string name="bubble_tap_note">Save as note</string>
+    <string name="bubble_size_value">%1$d dp</string>
+    <string name="bubble_size_tiny">Tiny</string>
+    <string name="bubble_size_large">Large</string>
     <string name="bubble_no_model">Download a speech model in talkto first.</string>
     <string name="day_today">Today</string>
     <string name="day_yesterday">Yesterday</string>
@@ -381,7 +400,6 @@
     <string name="speed_manual">My choice (Models)</string>
     <string name="settings_auto_title">Write titles automatically</string>
     <string name="settings_auto_title_note">A new voice note gets a title from its first words; a cleanup model writes a better one when it can.</string>
-    <string name="bubble_save_note">Save as note</string>
     <string name="mic_auto">Automatic</string>
     <string name="mic_boost">Boost quiet voices</string>
     <string name="mic_boost_note">Uses automatic gain while recording and lifts a soft voice before it is transcribed.</string>

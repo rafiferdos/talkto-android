@@ -58,14 +58,14 @@ private class Mark(val start: Int, val end: Int, val look: ToneStyle.Look, val t
 private class Built(val text: AnnotatedString, val marks: List<Mark>)
 
 /** An en space around highlights, so two neighbouring highlights do not touch; an ordinary space between plain words. */
-private fun build(spans: List<ToneSpan>, plain: Color): Built {
+private fun build(spans: List<ToneSpan>, plain: Color, theme: String): Built {
     val marks = ArrayList<Mark>()
     val text = buildAnnotatedString {
         spans.forEachIndexed { i, s ->
-            val look = if (s.open) null else ToneStyle.of(s.tone)
+            val look = if (s.open) null else ToneStyle.of(s.tone, theme)
             if (i > 0) {
                 val prev = spans[i - 1]
-                append(if (look != null || (!prev.open && ToneStyle.of(prev.tone) != null)) " " else " ")
+                append(if (look != null || (!prev.open && ToneStyle.of(prev.tone, theme) != null)) " " else " ")
             }
             val start = length
             when {
@@ -86,7 +86,8 @@ private fun build(spans: List<ToneSpan>, plain: Color): Built {
  */
 @Composable
 fun ToneParagraph(spans: List<ToneSpan>, textSize: TextUnit, plain: Color, modifier: Modifier = Modifier, animate: Boolean = true) {
-    val built = remember(spans, plain) { build(spans, plain) }
+    val theme = LocalToneTheme.current
+    val built = remember(spans, plain, theme) { build(spans, plain, theme) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val measurer = rememberTextMeasurer()
     val appear = remember { Animatable(1f) }

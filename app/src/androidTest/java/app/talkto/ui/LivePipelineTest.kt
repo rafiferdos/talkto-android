@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 class LivePipelineTest {
     private val fx = HomeFixture()
     private val dict = DictationRepository(fx.db)
-    private val script = listOf("[Angry]I am so angry about this[/Angry]", "[Laughing]that is hilarious really[/Laughing]")
+    private val script = listOf("[Angry]I am so angry about this[/Angry]", "[Laughing]that is really truly hilarious to me[/Laughing]")
 
     private fun controller(engine: SpeechEngine) = VoiceController(fx.context, fx.repo, dict, fx.files, engine, ModelStore(fx.context)).also {
         it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) }
@@ -53,7 +53,7 @@ class LivePipelineTest {
         val done = c.untilDone()
         assertTrue("$done", done is VoiceState.Done)
         val note = fx.repo.get((done as VoiceState.Done).noteId)!!
-        assertEquals("I am so angry about this that is hilarious really", note.body)
+        assertEquals("I am so angry about this that is really truly hilarious to me", note.body)
         assertEquals("Angry", note.tone)
         assertEquals(1, fx.repo.query(NoteFilter()).size)
         assertEquals(1, dict.search(null).size)
@@ -68,7 +68,7 @@ class LivePipelineTest {
         c.stop()
         val done = c.untilDone()
         assertTrue("$done", done is VoiceState.Done)
-        assertEquals("I am so angry about this that is hilarious really", fx.repo.get((done as VoiceState.Done).noteId)!!.body)
+        assertEquals("I am so angry about this that is really truly hilarious to me", fx.repo.get((done as VoiceState.Done).noteId)!!.body)
     }
 
     @Test fun a_dictation_from_the_bubble_goes_to_the_history_only_and_can_become_a_note_or_be_undone() = runBlocking {
@@ -83,9 +83,9 @@ class LivePipelineTest {
         val saved = dict.get(done.dictationId)!!
         assertEquals("bubble", saved.origin)
         assertTrue(saved.enrichText!!.contains("[Angry]"))
-        assertEquals("I am so angry about this that is hilarious really", c.lastText)
+        assertEquals("I am so angry about this that is really truly hilarious to me", c.lastText)
         val noteId = c.saveAsNote(done.dictationId)!!
-        assertEquals("I am so angry about this that is hilarious really", fx.repo.get(noteId)!!.body)
+        assertEquals("I am so angry about this that is really truly hilarious to me", fx.repo.get(noteId)!!.body)
         assertEquals(1, dict.search(null).size)   // saving as a note keeps the history entry
         c.undo(done)                              // the dictation is removed; the note made from it stays
         assertEquals(0, dict.search(null).size)
@@ -190,7 +190,7 @@ class LivePipelineTest {
         assertEquals("I am so angry about this. That is hilarious, really.", fx.repo.get(done.noteId)!!.body)
         assertEquals("I am so angry about this. That is hilarious, really.", c.lastText)
         val saved = dict.search(null).single()
-        assertEquals("I am so angry about this that is hilarious really", saved.rawText)
+        assertEquals("I am so angry about this that is really truly hilarious to me", saved.rawText)
         assertEquals("Angry", fx.repo.get(done.noteId)!!.tone)   // the tone still comes from what was heard
     }
 
@@ -201,6 +201,6 @@ class LivePipelineTest {
         c.stop()
         val done = c.untilDone() as VoiceState.Done
         assertTrue(done.cleanupNote != null)
-        assertEquals("I am so angry about this that is hilarious really", fx.repo.get(done.noteId)!!.body)
+        assertEquals("I am so angry about this that is really truly hilarious to me", fx.repo.get(done.noteId)!!.body)
     }
 }

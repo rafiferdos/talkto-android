@@ -38,12 +38,11 @@ class AnnotatedTranscript private constructor(
 
         private val piece = Regex("""\[(/?)([A-Za-z_]+)(?:='([^']*)')?\]|(\({1,3})([^()\[\]\s]+)(\){1,3})|[^\[(]+|[\[(]""")
 
-        fun parse(enriched: String?): AnnotatedTranscript {
+        fun parse(enriched: String?, rules: ToneRules = ToneRules.current): AnnotatedTranscript {
             val tokens = mutableListOf<ToneToken>()
             var accent: String? = null
             val emotions = ArrayDeque<String>()
             val deliveries = ArrayDeque<String>()
-            val weight = LinkedHashMap<String, Int>()
 
             for (m in piece.findAll(enriched ?: "")) {
                 val g = m.groups
@@ -64,13 +63,21 @@ class AnnotatedTranscript private constructor(
                 val text = g[5]?.value ?: m.value
                 val emo = emotions.lastOrNull(); val del = deliveries.lastOrNull()
                 tokens += ToneToken(ToneKind.Text, text, emo, del, level)
-                val words = text.split(Regex("\\s+")).count { it.isNotEmpty() }
+            }
+            // Only the stretches the rules believe count: the rest are plain words.
+            val kept = rules.apply(tokens)
+            val weight = LinkedHashMap<String, Int>()
+            var total = 0
+            for (t in kept) {
+                if (t.kind != ToneKind.Text) continue
+                val words = t.text.split(Regex("\\s+")).count { it.isNotEmpty() }
+                total += words
                 if (words > 0) {
-                    if (emo != null) weight[emo] = (weight[emo] ?: 0) + words
-                    if (del != null) weight[del] = (weight[del] ?: 0) + words
+                    t.emotion?.let { weight[it] = (weight[it] ?: 0) + words }
+                    t.delivery?.let { weight[it] = (weight[it] ?: 0) + words }
                 }
             }
-            return AnnotatedTranscript(tokens, accent, dominant(weight))
+            return AnnotatedTranscript(kept, accent, dominant(weight, total, rules.minShare))
         }
 
         private fun toggle(stack: ArrayDeque<String>, name: String, closing: Boolean) {
@@ -79,11 +86,12 @@ class AnnotatedTranscript private constructor(
         }
 
         // A single word tagged "Calm" is noise, not a mood: it needs two words. Other tones count from one.
-        private fun dominant(weight: Map<String, Int>): String? {
+        private fun dominant(weight: Map<String, Int>, total: Int, minShare: Float): String? {
             var best: String? = null
             var bestScore = 0
             for ((tone, words) in weight) {
                 if (tone == "Calm" && words < 2) continue
+                if (total > 0 && words < minShare * total) continue   // a tone that covers a sliver of the words is not the mood
                 val score = words * if (tone in EMOTIONS) 3 else 1   // an emotion outranks a delivery of the same length
                 if (score > bestScore) { best = tone; bestScore = score }
             }

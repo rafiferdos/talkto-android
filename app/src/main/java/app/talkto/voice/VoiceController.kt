@@ -60,7 +60,7 @@ sealed interface VoiceState {
 enum class Failure { TooShort, Silent, Empty, Microphone, Engine }
 
 /** Where a dictation was started. Inside the app it makes a note; from the bubble, the keyboard or the tile it goes to the history only. */
-enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile") }
+enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile"), BubbleNote("app") }   // BubbleNote: recorded in the bubble but kept as a note, so its history row is a plain app dictation
 
 /**
  * Records a voice note and turns it into a note: record (foreground service keeps it alive with the screen off), stop, transcribe,
@@ -289,7 +289,7 @@ class VoiceController @Inject constructor(
         )
         val existing = appendTo?.let { notes.get(it) }
         // From the bubble, the keyboard or the tile the words go to the history only (and the clipboard); only the app makes notes.
-        if (existing == null && origin != Origin.App) return VoiceState.Done(0, tone, cleanupNote = cleanupNote, dictationId = dictId)
+        if (existing == null && origin != Origin.App && origin != Origin.BubbleNote) return VoiceState.Done(0, tone, cleanupNote = cleanupNote, dictationId = dictId)
         val noteAudio = files.voiceNoteAudioPath(text.take(30)).also { files.file(it).writeBytes(files.resolve(audio).readBytes()) }
         if (existing != null) {
             val merged = appendedTo(existing, text, enrich)

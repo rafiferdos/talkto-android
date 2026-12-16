@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
@@ -55,14 +56,14 @@ fun TalktoScreen(
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         Box(Modifier.fillMaxSize()) {
             content(ScreenSlot(Modifier.glassSource(glass), with(density) { barPx.toDp() }))
-            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.72f).onSizeChanged { barPx = it.height }) {
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.94f).onSizeChanged { barPx = it.height }) {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) IconButton(onBack) { Icon(Lucide.ArrowLeft, backLabel) } else Spacer(Modifier.width(16.dp))
                     Text(title, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     actions()
                 }
-                HorizontalDivider(color = ruleColor())
             }
+            GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, barPx) })
             floating()
         }
     }

@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -131,7 +132,10 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         window.window?.decorView?.let { d -> d.setViewTreeLifecycleOwner(this); d.setViewTreeSavedStateRegistryOwner(this); d.setViewTreeViewModelStoreOwner(this) }
         return ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { TalktoTheme(settings.theme.value) { androidx.compose.runtime.CompositionLocalProvider(app.talkto.design.LocalOrbPrefs provides settings.orb.value, app.talkto.design.LocalOrbStyle provides settings.orbStyle.value) { Keyboard() } } }
+            setContent {
+                val orb by settings.orb.collectAsState(); val style by settings.orbStyle.collectAsState(); val pal by settings.palette.collectAsState(); val toneTheme by settings.toneTheme.collectAsState()
+                TalktoTheme(settings.theme.value) { androidx.compose.runtime.CompositionLocalProvider(app.talkto.design.LocalOrbPrefs provides orb, app.talkto.design.LocalOrbStyle provides style, app.talkto.design.LocalOrbPalette provides app.talkto.model.OrbLook.paletteOf(pal), app.talkto.design.LocalToneTheme provides toneTheme) { Keyboard() } }
+            }
         }
     }
 
@@ -186,7 +190,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             if (b.isNotEmpty()) b.append(' ')
             val from = b.length
             b.append(r.text)
-            app.talkto.model.ToneStyle.of(r.tone)?.let { look ->
+            app.talkto.model.ToneStyle.of(r.tone, settings.toneTheme.value)?.let { look ->
                 fun argb(c: app.talkto.model.Rgb) = android.graphics.Color.rgb((c.r * 255).toInt(), (c.g * 255).toInt(), (c.b * 255).toInt())
                 b.setSpan(android.text.style.BackgroundColorSpan(argb(look.bg)), from, b.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 b.setSpan(android.text.style.ForegroundColorSpan(argb(look.fg)), from, b.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -278,7 +282,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                     ) {
                         app.talkto.design.TalktoOrb(
                             levelUi, Modifier.fillMaxSize().padding(4.dp), mode = when (phase) { Phase.Listening -> app.talkto.model.OrbMode.Listening; Phase.Transcribing -> app.talkto.model.OrbMode.Thinking; else -> app.talkto.model.OrbMode.Idle },
-                            palette = app.talkto.model.OrbLook.paletteOf(settings.orbPalette), animate = phase == Phase.Listening || phase == Phase.Transcribing,
+                            animate = phase == Phase.Listening || phase == Phase.Transcribing,
                         )
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {

@@ -4,7 +4,21 @@ data class WordEntry(val find: String, val replace: String, val id: Long = 0)
 
 /** Personal find-and-replace fixes applied after transcription. */
 object WordList {
+    private val tagPattern = Regex("""\[[^\]]*\]""")
+
+    /** Replaces in the words only: a tone tag such as [Sad] is not text the speaker said, so a word-list entry never rewrites it. */
     fun apply(text: String, entries: Iterable<WordEntry>): String {
+        if (text.isEmpty() || '[' !in text) return applyPlain(text, entries)
+        val sb = StringBuilder()
+        var last = 0
+        for (m in tagPattern.findAll(text)) {
+            sb.append(applyPlain(text.substring(last, m.range.first), entries)).append(m.value)
+            last = m.range.last + 1
+        }
+        return sb.append(applyPlain(text.substring(last), entries)).toString()
+    }
+
+    private fun applyPlain(text: String, entries: Iterable<WordEntry>): String {
         if (text.isEmpty()) return text
         var result = text
         // Longest first so "open ai" wins over "open". Entries run one after another (as on the desktop), so a later

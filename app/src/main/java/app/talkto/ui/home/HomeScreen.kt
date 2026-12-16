@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -228,7 +229,7 @@ fun HomeScreen(
                 state.isEmpty -> EmptyState(state, topPad)
                 else -> TakeFeed(state, vm, onOpenNote, Modifier.glassSource(glass), topPad, bottomPad = with(density) { dockPx.toDp() } + 40.dp)
             }
-            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.72f).onSizeChanged { headerPx = it.height }) {
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.94f).onSizeChanged { headerPx = it.height }) {
                 if (state.selecting) Box(Modifier.statusBarsPadding()) { SelectionBar(state, vm, onDeleteForever = { confirmDelete = true }) }
                 else {
                     HomeSearchBar(state, vm, onMenu = { scope.launch { drawer.open() } })
@@ -237,8 +238,8 @@ fun HomeScreen(
                     Spacer(Modifier.height(10.dp))
                 }
                 if (state.section == Section.Trash && !state.isEmpty) TrashBanner(onEmpty = { confirmEmptyTrash = true })
-                HorizontalDivider(color = ruleColor())
             }
+            app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, headerPx) })
             if (showDock) Dock(
                 glass, onVoice, { kind -> onNewNote(kind, state.label) },
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).onSizeChanged { dockPx = it.height }
@@ -357,6 +358,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
                 }
             }
         },
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),   // the glass bar shows through
     )
 }
 

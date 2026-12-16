@@ -30,7 +30,7 @@ class LiveScreenTest {
     @get:Rule val rule = createComposeRule()
 
     private val angry = LiveSegment.of("I am so angry", "[Angry]I am so angry[/Angry]")
-    private val laugh = LiveSegment.of("that is funny", "[Laughing]that is funny[/Laughing]")
+    private val laugh = LiveSegment.of("that is really very funny to me", "[Laughing]that is really very funny to me[/Laughing]")
     private var done = 0; private var paused = 0; private var resumed = 0; private var discarded = 0; private var models = 0
 
     private fun show(state: VoiceState, live: LiveTranscript = LiveTranscript(), toneHint: Boolean = false) {
@@ -54,7 +54,7 @@ class LiveScreenTest {
         // One text node holds every sentence and the open one: a new sentence never starts a new line by itself.
         rule.onAllNodesWithTag("tone-paragraph").assertCountEquals(1)
         rule.onNodeWithTag("tone-paragraph").assertTextContains("I am so angry", substring = true)
-        rule.onNodeWithTag("tone-paragraph").assertTextContains("that is funny", substring = true)
+        rule.onNodeWithTag("tone-paragraph").assertTextContains("that is really very funny to me", substring = true)
         rule.onNodeWithTag("tone-paragraph").assertTextContains("and then", substring = true)
     }
 

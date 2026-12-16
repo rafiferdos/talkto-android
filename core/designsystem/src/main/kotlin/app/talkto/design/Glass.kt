@@ -1,6 +1,11 @@
 package app.talkto.design
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,7 +34,7 @@ fun Modifier.glass(state: HazeState, strength: Float = 0.62f, blur: Int = 22): M
         HazeBlurStyle {
             blurRadius(blur.dp)
             colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = strength))))
-            noiseFactor(0.035f)
+            noiseFactor(0f)   // grain on a bar that stays put while the content moves under it reads as shimmering lines
         }
     }
     return hazeBlur(input = HazeInput.Backdrop(state), style = style)
@@ -37,3 +42,13 @@ fun Modifier.glass(state: HazeState, strength: Float = 0.62f, blur: Int = 22): M
 
 /** The hairline between rows of a log. */
 @Composable fun ruleColor(): Color = MaterialTheme.colorScheme.outlineVariant
+
+/**
+ * The lower edge of a glass bar, melted instead of cut: a short fade from the bar's tint to nothing, drawn just under the bar
+ * (not inside it). Rows that scroll under a bar used to meet a hard blur edge plus a hairline, which flickered as they passed.
+ */
+@Composable
+fun GlassEdge(modifier: Modifier = Modifier, strength: Float = 0.9f) {
+    val tint = MaterialTheme.colorScheme.surface
+    Box(modifier.fillMaxWidth().height(16.dp).background(Brush.verticalGradient(listOf(tint.copy(alpha = strength), tint.copy(alpha = strength * 0.4f), androidx.compose.ui.graphics.Color.Transparent))))
+}

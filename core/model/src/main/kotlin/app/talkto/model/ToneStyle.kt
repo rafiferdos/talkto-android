@@ -12,29 +12,41 @@ object ToneStyle {
 
     private fun hex(rgb: Int) = Rgb((rgb shr 16 and 0xFF) / 255f, (rgb shr 8 and 0xFF) / 255f, (rgb and 0xFF) / 255f)
 
-    private fun look(emoji: String, bg: Int): Look {
-        val b = hex(bg)
+    private fun mix(a: Rgb, b: Rgb, t: Float) = Rgb(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t)
+
+    private fun look(emoji: String, bg: Int, theme: String = HIGHLIGHTER): Look {
+        val base = hex(bg)
+        // Highlighter keeps the bright colour; Deep darkens it (white text); Chalk is the same hue washed toward white (ink text).
+        val b = when (theme) { DEEP -> mix(base, Rgb(0f, 0f, 0f), 0.5f); CHALK -> mix(base, WHITE, 0.55f); else -> base }
         val fg = if (ToneColors.contrast(b, WHITE) >= ToneColors.contrast(b, ToneColors.INK)) WHITE else ToneColors.INK
         return Look(emoji, b, fg)
     }
 
-    private val table: Map<String, Look> = mapOf(
-        "Angry" to look("😠", 0xD92D2D),
-        "Shouting" to look("📢", 0xC62020),
-        "Annoyed" to look("😤", 0xF26B1D),
-        "Laughing" to look("😂", 0xFFD43B),
-        "Happy" to look("😊", 0x34C77B),
-        "Excitement" to look("🤩", 0xFF9A2E),
-        "Surprised" to look("😮", 0xE0509B),
-        "Sad" to look("😢", 0x3B6FE0),
-        "Fearful" to look("😨", 0x7A5AE6),
-        "Disgusted" to look("🤢", 0x9BBF2E),
-        "Whispering" to look("🤫", 0xB9B4FF),
-        "Rushed" to look("⏩", 0xFFBE3D),
-        "Slow" to look("🐢", 0x4FC3F7),
+    private val base: List<Triple<String, String, Int>> = listOf(
+        Triple("Angry", "😠", 0xD92D2D),
+        Triple("Shouting", "📢", 0xC62020),
+        Triple("Annoyed", "😤", 0xF26B1D),
+        Triple("Laughing", "😂", 0xFFD43B),
+        Triple("Happy", "😊", 0x34C77B),
+        Triple("Excitement", "🤩", 0xFF9A2E),
+        Triple("Surprised", "😮", 0xE0509B),
+        Triple("Sad", "😢", 0x3B6FE0),
+        Triple("Fearful", "😨", 0x7A5AE6),
+        Triple("Disgusted", "🤢", 0x9BBF2E),
+        Triple("Whispering", "🤫", 0xB9B4FF),
+        Triple("Rushed", "⏩", 0xFFBE3D),
+        Triple("Slow", "🐢", 0x4FC3F7),
     )
 
-    val tones: Set<String> get() = table.keys
+    const val HIGHLIGHTER = "highlighter"
+    const val DEEP = "deep"
+    const val CHALK = "chalk"
+    /** The ways the tone backgrounds can look, in the order Settings lists them. */
+    val themes = listOf(HIGHLIGHTER, DEEP, CHALK)
 
-    fun of(tone: String?): Look? = table[tone]
+    private val tables: Map<String, Map<String, Look>> = themes.associateWith { th -> base.associate { (name, emoji, hex) -> name to look(emoji, hex, th) } }
+
+    val tones: Set<String> get() = tables.getValue(HIGHLIGHTER).keys
+
+    fun of(tone: String?, theme: String = HIGHLIGHTER): Look? = tables[theme]?.get(tone) ?: tables.getValue(HIGHLIGHTER)[tone]
 }

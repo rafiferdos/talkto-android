@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
@@ -179,7 +180,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
             }
         }
         // top bar
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.72f).onSizeChanged { topPx = it.height }) {
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.94f).onSizeChanged { topPx = it.height }) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(leave) { Icon(Lucide.ArrowLeft, stringResource(R.string.navigate_back), tint = text) }
                 Spacer(Modifier.weight(1f))
@@ -196,8 +197,8 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
                     }
                 }
             }
-            HorizontalDivider(color = ruleColor())
         }
+        app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, topPx) })
         // bottom bar
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(glass, strength = 0.94f).onSizeChanged { bottomPx = it.height }) {
             HorizontalDivider(color = ruleColor())

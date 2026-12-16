@@ -4,6 +4,8 @@ import android.content.Context
 import app.talkto.design.Accent
 import app.talkto.design.ThemeMode
 import app.talkto.design.ThemeSettings
+import app.talkto.model.ToneRules
+import app.talkto.model.ToneStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +16,22 @@ import javax.inject.Singleton
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    // ---- emotion: whether tones show, how sure the app must be of one, and how their backgrounds look ----
+    private val _toneRules = MutableStateFlow(ToneRules.of(prefs.getString("tone_sensitivity", null), prefs.getBoolean("tone_show", true)))
+    val toneRules: StateFlow<ToneRules> = _toneRules
+    var toneSensitivity: String
+        get() = prefs.getString("tone_sensitivity", "balanced")!!.takeIf { it == "strict" || it == "everything" } ?: "balanced"
+        set(v) { prefs.edit().putString("tone_sensitivity", v).apply(); applyToneRules() }
+    var toneShow: Boolean
+        get() = prefs.getBoolean("tone_show", true)
+        set(v) { prefs.edit().putBoolean("tone_show", v).apply(); applyToneRules() }
+    private fun applyToneRules() { _toneRules.value = ToneRules.of(toneSensitivity, toneShow); ToneRules.current = _toneRules.value }
+    private val _toneTheme = MutableStateFlow(prefs.getString("tone_theme", ToneStyle.HIGHLIGHTER)!!.takeIf { it in ToneStyle.themes } ?: ToneStyle.HIGHLIGHTER)
+    /** A [ToneStyle] theme id: highlighter, deep or chalk. */
+    val toneTheme: StateFlow<String> = _toneTheme
+    fun setToneTheme(id: String) { _toneTheme.value = id.takeIf { it in ToneStyle.themes } ?: ToneStyle.HIGHLIGHTER; prefs.edit().putString("tone_theme", _toneTheme.value).apply() }
+    init { ToneRules.current = _toneRules.value }
 
     private val _theme = MutableStateFlow(
         ThemeSettings(
@@ -39,19 +57,27 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         set(v) { prefs.edit().putFloat("live_text_sp", v.coerceIn(28f, 64f)).apply() }
 
     /** Which Strands palette the orb wears (an [app.talkto.model.OrbLook] palette id). */
+    private val _palette = MutableStateFlow(prefs.getString("orb_palette", "siri") ?: "siri")
+    /** The palette id as a flow, so the bubble, keyboard and previews follow a change without restarting. */
+    val palette: StateFlow<String> = _palette
     var orbPalette: String
-        get() = prefs.getString("orb_palette", "siri") ?: "siri"
-        set(v) { prefs.edit().putString("orb_palette", v).apply() }
+        get() = _palette.value
+        set(v) { _palette.value = v; prefs.edit().putString("orb_palette", v).apply() }
 
     /** The floating bubble is switched on (it needs the "display over other apps" permission). */
     var bubbleOn: Boolean
         get() = prefs.getBoolean("bubble_on", false)
         set(v) { prefs.edit().putBoolean("bubble_on", v).apply() }
 
-    /** An [app.talkto.model.OrbLook] size id. */
-    var bubbleSize: String
-        get() = prefs.getString("bubble_size", "medium") ?: "medium"
-        set(v) { prefs.edit().putString("bubble_size", v).apply() }
+    /** The bubble's size in dp, 40 (tiny) to 140 (large). An older "small/medium/large" choice carries over as 80/104/136. */
+    var bubbleSizeDp: Int
+        get() = if (prefs.contains("bubble_size_dp")) prefs.getInt("bubble_size_dp", 104).coerceIn(BUBBLE_MIN_DP, BUBBLE_MAX_DP) else app.talkto.model.OrbLook.sizeDip(prefs.getString("bubble_size", null))
+        set(v) { prefs.edit().putInt("bubble_size_dp", v.coerceIn(BUBBLE_MIN_DP, BUBBLE_MAX_DP)).apply() }
+
+    /** What a tap on the bubble records: "dictate" (copy and type the words, saved in Dictations) or "note" (a new note). */
+    var bubbleTap: String
+        get() = prefs.getString("bubble_tap", "dictate")!!.takeIf { it == "note" } ?: "dictate"
+        set(v) { prefs.edit().putString("bubble_tap", if (v == "note") "note" else "dictate").apply() }
 
     /** Where the bubble was left, in pixels; -1 means "not placed yet". */
     var bubbleX: Int
@@ -147,4 +173,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     var exportTree: String
         get() = prefs.getString("export_tree", "") ?: ""
         set(v) { prefs.edit().putString("export_tree", v).apply() }
+
+    companion object { const val BUBBLE_MIN_DP = 40; const val BUBBLE_MAX_DP = 140 }
 }

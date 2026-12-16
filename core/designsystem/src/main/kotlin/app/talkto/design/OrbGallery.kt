@@ -18,6 +18,8 @@ import app.talkto.model.OrbMode
 import app.talkto.model.OrbPalette
 import app.talkto.model.OrbStyles
 import app.talkto.model.Rgb
+import app.talkto.model.ToneColors
+import app.talkto.model.ToneStyle
 import com.burkido.kraft.effects.core.EffectTheme
 import com.burkido.kraft.effects.orbs.OrbSize
 import com.burkido.kraft.effects.orbs.OrbState
@@ -32,7 +34,25 @@ import io.androidpoet.mirage.SmokeRing
 /** The orb look chosen in Settings > Animation (an [OrbStyles] id). Provided once at the top of each window. */
 val LocalOrbStyle = staticCompositionLocalOf { OrbStyles.DEFAULT }
 
+/** How the tone backgrounds look (a [ToneStyle] theme id), chosen in Settings > Emotion. */
+val LocalToneTheme = staticCompositionLocalOf { ToneStyle.HIGHLIGHTER }
+
+/** The palette chosen in Settings > Animation, for every orb that does not pass its own. */
+val LocalOrbPalette = staticCompositionLocalOf { OrbLook.paletteOf("siri") }
+
 private fun Rgb.c() = Color(r, g, b)
+
+/**
+ * Glow, for the looks that have no glow of their own: it scales how saturated and how bright the palette is (1 leaves it as drawn, 0 pales it,
+ * 2 pushes it). Strands has a real glow in its shader; this makes the slider mean something on every other look.
+ */
+internal fun Color.glowed(glow: Float): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(android.graphics.Color.argb(255, (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt()), hsv)
+    hsv[1] = (hsv[1] * (0.4f + 0.6f * glow)).coerceIn(0f, 1f)
+    hsv[2] = (hsv[2] * (0.5f + 0.5f * glow)).coerceIn(0f, 1f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
 private val Ink = Color(0xFF0B0D14)
 
 /**
@@ -46,7 +66,7 @@ fun TalktoOrb(
     modifier: Modifier = Modifier,
     mode: OrbMode = OrbMode.Listening,
     tone: String? = null,
-    palette: OrbPalette = OrbLook.paletteOf("siri"),
+    palette: OrbPalette = LocalOrbPalette.current,
     pulse: Int = 0,
     animate: Boolean = true,
 ) {
@@ -59,7 +79,9 @@ fun TalktoOrb(
     val still = LocalReducedMotion.current || !animate
     val speed = if (still) 0f else prefs.speed
     val swell = 1f + 0.10f * level.coerceIn(0f, 1f) * prefs.glow
-    val colors = listOf(palette.a.c(), palette.b.c(), palette.c.c())
+    // The tone of the sentence being spoken tints the first colour, as it does on Strands.
+    val toneTint = ToneColors.rgb(tone)?.c()
+    val colors = listOf(palette.a.c(), palette.b.c(), palette.c.c()).mapIndexed { i, c -> (if (i == 0 && toneTint != null) androidx.compose.ui.graphics.lerp(c, toneTint, 0.5f) else c).glowed(prefs.glow) }
     Box(
         modifier.graphicsLayer { scaleX = swell; scaleY = swell }.clip(CircleShape).background(Ink).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
     ) {
@@ -78,7 +100,7 @@ fun TalktoOrb(
                     "web" -> OrbState.Connecting; "braid" -> OrbState.Weaving; "ribbon" -> OrbState.Composing; "ring" -> OrbState.Breathing
                     else -> OrbState.Shaping
                 },
-                modifier = fill, size = OrbSize.S64, theme = EffectTheme.Dark, speed = (speed.toDouble()).coerceAtLeast(0.0001), paused = still, color = palette.a.c(),
+                modifier = fill, size = OrbSize.S64, theme = EffectTheme.Dark, speed = (speed.toDouble()).coerceAtLeast(0.0001), paused = still, color = colors[0],
             )
         }
     }

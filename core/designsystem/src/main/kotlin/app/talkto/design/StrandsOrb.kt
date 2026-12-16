@@ -65,7 +65,7 @@ fun StrandsOrb(
     modifier: Modifier = Modifier,
     mode: OrbMode = OrbMode.Listening,
     tone: String? = null,
-    palette: OrbPalette = OrbLook.paletteOf("siri"),
+    palette: OrbPalette = LocalOrbPalette.current,
     speed: Float = LocalOrbPrefs.current.speed,
     glow: Float = LocalOrbPrefs.current.glow,
     pulse: Int = 0,

@@ -32,7 +32,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -91,6 +93,7 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
             }
 
             } }
+            Group(stringResource(R.string.settings_emotion)) { EmotionControls(vm.settings) }
             Group(stringResource(R.string.settings_animation)) { AnimationControls(vm.settings) }
             Group(stringResource(R.string.settings_speed_title)) { SpeedControls(vm.settings, vm.store) }
             Group(stringResource(R.string.settings_mic)) { MicControls(vm.settings) }
@@ -107,8 +110,6 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
             Group(stringResource(R.string.settings_bubble)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.bubble_body), style = MaterialTheme.typography.bodyMedium)
             var bubbleOn by remember { mutableStateOf(vm.settings.bubbleOn && Settings.canDrawOverlays(context)) }
-            var orbPalette by remember { mutableStateOf(vm.settings.orbPalette) }
-            var bubbleSize by remember { mutableStateOf(vm.settings.bubbleSize) }
             val restartBubble = { if (bubbleOn) { BubbleService.stop(context); BubbleService.start(context) } }
             val allowOverlay = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                 if (Settings.canDrawOverlays(context)) { vm.settings.bubbleOn = true; bubbleOn = true; BubbleService.start(context) }
@@ -121,19 +122,7 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
                 }
             }
             BubbleBehaviour(vm.settings, restartBubble)
-            Text(stringResource(R.string.bubble_colours), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OrbLook.palettes.forEach { p ->
-                    FilterChip(orbPalette == p.id, { orbPalette = p.id; vm.settings.orbPalette = p.id; restartBubble() }, { Text(p.name) },
-                        leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(p.a.r, p.a.g, p.a.b))) })
-                }
-            }
-            Text(stringResource(R.string.bubble_size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                OrbLook.sizes.forEachIndexed { i, sz ->
-                    SegmentedButton(bubbleSize == sz.id, { bubbleSize = sz.id; vm.settings.bubbleSize = sz.id; restartBubble() }, SegmentedButtonDefaults.itemShape(i, OrbLook.sizes.size)) { Text(sz.name) }
-                }
-            }
+            BubbleSize(vm.settings, restartBubble)
 
             } }
             Group(stringResource(R.string.settings_keyboard)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -185,6 +174,13 @@ private fun BubbleBehaviour(settings: SettingsRepository, restartBubble: () -> U
             SegmentedButton(mode == id, { mode = id; settings.bubbleMode = id; restartBubble() }, SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.testTag("bubble-mode-$id")) { Text(stringResource(label)) }
         }
     }
+    var tap by remember { mutableStateOf(settings.bubbleTap) }
+    Text(stringResource(R.string.bubble_tap_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        listOf("dictate" to R.string.bubble_tap_dictate, "note" to R.string.bubble_tap_note).forEachIndexed { i, (id, label) ->
+            SegmentedButton(tap == id, { tap = id; settings.bubbleTap = id }, SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.testTag("bubble-tap-$id")) { Text(stringResource(label)) }
+        }
+    }
     SwitchRow(stringResource(R.string.bubble_type_into_field), typeInto, true) { typeInto = it; settings.typeIntoField = it }
     Text(stringResource(R.string.bubble_type_into_field_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if ((mode == "typing" || typeInto) && !watching) {
@@ -197,4 +193,23 @@ private fun BubbleBehaviour(settings: SettingsRepository, restartBubble: () -> U
     OutlinedButton({
         context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, app.talkto.bubble.BubbleService.CHANNEL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }, Modifier.fillMaxWidth().testTag("bubble-notification")) { Text(stringResource(R.string.bubble_notification_hide)) }
+}
+
+/** Settings > Floating bubble > size: a slider from tiny to large, with the orb itself as the preview. It applies when the finger lifts. */
+@Composable
+private fun BubbleSize(settings: SettingsRepository, restartBubble: () -> Unit) {
+    var dp by remember { mutableStateOf(settings.bubbleSizeDp.toFloat()) }
+    val palette by settings.palette.collectAsStateWithLifecycle()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.bubble_size), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.bubble_size_value, dp.toInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Box(Modifier.fillMaxWidth().height(SettingsRepository.BUBBLE_MAX_DP.dp), contentAlignment = Alignment.Center) {
+        app.talkto.design.TalktoOrb(0.25f, Modifier.size(dp.dp).testTag("bubble-size-preview"), palette = OrbLook.paletteOf(palette))
+    }
+    Slider(dp, { dp = it }, Modifier.testTag("bubble-size"), valueRange = SettingsRepository.BUBBLE_MIN_DP.toFloat()..SettingsRepository.BUBBLE_MAX_DP.toFloat(), onValueChangeFinished = { settings.bubbleSizeDp = dp.toInt(); restartBubble() })
+    Row(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.bubble_size_tiny), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.bubble_size_large), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

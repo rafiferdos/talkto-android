@@ -27,8 +27,8 @@ android {
         applicationId = "app.talkto"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.5.0"
+        versionCode = 8
+        versionName = "0.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The speech engine is arm64-only (plan section 1); the x86_64 emulator image runs the app with a fake engine,
         // so debug keeps x86_64 and release is arm64-only.

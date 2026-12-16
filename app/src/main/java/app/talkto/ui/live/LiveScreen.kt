@@ -99,7 +99,7 @@ class LiveViewModel @Inject constructor(
     private val controller: VoiceController,
     private val settings: SettingsRepository,
     private val store: ModelStore,
-    engine: SpeechEngine,
+    private val engine: SpeechEngine,
 ) : ViewModel() {
     val state = controller.state
     val live = controller.live
@@ -107,7 +107,7 @@ class LiveViewModel @Inject constructor(
     val palette get() = OrbLook.paletteOf(settings.orbPalette)
 
     /** The demo engine writes toned sentences; a real model that does not sense tone (Tiny) gets a hint about it. */
-    val sensesTone = engine is FakeSpeechEngine || ModelCatalog.find(store.selected)?.tones != false
+    val sensesTone get() = engine is FakeSpeechEngine || ModelCatalog.find(store.active(settings.language))?.tones != false   // the model this recording uses, which Auto may have chosen
 
     fun changeTextSp(v: Float) { textSp = v.coerceIn(28f, 64f); settings.liveTextSp = textSp }
     fun stop() = controller.stop()
