@@ -22,7 +22,7 @@ class ModelChoiceTest {
         assertTrue(bn.containsAll(listOf("indic-bn", "omnilingual-300m", "omnilingual-1b", "dolphin-small", "bangla-vosk")), bn.toString())
         assertTrue(EngineModels.SMALL !in bn && "parakeet-v3" !in bn && "qwen3-asr" !in bn)
         assertTrue(!ModelCatalog.find("indic-bn")!!.speaks("en") && !ModelCatalog.find("bangla-vosk")!!.speaks("en"))
-        assertTrue(ModelCatalog.all.filter { it.bangla }.all { it.banglaRank != null })
+        assertTrue(ModelCatalog.all.filter { it.bangla }.all { it.bnCer != null })
     }
 
     @Test fun `Auto quality takes the most accurate downloaded model that fits free memory, Auto speed the fastest`() {
@@ -35,9 +35,9 @@ class ModelChoiceTest {
         assertEquals(EngineModels.SMALL, AutoProfiles.pick(AutoProfile.Speed, HardwareProfile(12_000, 8_000), "en", have, all, phone), "a measurement on this phone beats the PC reference")
     }
 
-    @Test fun `Auto for Bangla only picks Bangla models, in my order for quality`() {
+    @Test fun `Auto for Bangla only picks Bangla models, by measured error for quality`() {
         val have = setOf("indic-bn", "omnilingual-300m", "whisper-small", EngineModels.SMALL)
-        assertEquals("omnilingual-300m", AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "bn", have), "of these, my order puts Omnilingual before IndicConformer")
+        assertEquals("indic-bn", AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "bn", have), "IndicConformer measured lower character errors than Omnilingual 300M")
         assertEquals(null, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "bn", setOf(EngineModels.SMALL)))
     }
 
@@ -69,7 +69,7 @@ class ModelChoiceTest {
     @Test fun `other languages get a multilingual model and Bangla a Bangla one`() {
         assertEquals("parakeet-v3", AutoPick.speech(hw(8_000), false, "auto", all))
         assertEquals("whisper-small", AutoPick.speech(hw(3_000), false, "auto", all))
-        assertEquals("dolphin-small", AutoPick.speech(hw(8_000), false, "bn", all))
+        assertEquals("indic-bn", AutoPick.speech(hw(8_000), false, "bn", all), "the lowest measured Bangla error that fits")
     }
 
     @Test fun `a model this build cannot run is never picked`() {
@@ -102,7 +102,7 @@ class ModelChoiceTest {
         assertEquals(bySize.sorted(), bySize)
         assertEquals("bangla-vosk", ModelRanking.order(ModelCatalog.all, RankBy.Size, language = "bn").first().id, "smallest of the Bangla models")
         assertEquals(1600, ModelRanking.order(ModelCatalog.all, RankBy.Languages).first().languageCount)
-        assertEquals("dolphin-small", ModelRanking.order(ModelCatalog.all, RankBy.Recommended, language = "bn").first().id)
+        assertEquals("indic-bn", ModelRanking.order(ModelCatalog.all, RankBy.Recommended, language = "bn").first().id, "lowest measured CER first")
         val rec = ModelRanking.order(ModelCatalog.all, RankBy.Recommended, language = "en")
         assertTrue(rec.first().speaks("en"))
         val onlyKitten = { m: ModelInfo -> m.runner == "kitten-asr" }

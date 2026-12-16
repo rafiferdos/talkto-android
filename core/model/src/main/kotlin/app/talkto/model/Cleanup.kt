@@ -43,7 +43,7 @@ object CleanupStyles {
         val terms = c.terms.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(40)
         if (terms.isNotEmpty()) append(" The speaker uses these names and terms; spell them exactly like this when the text sounds like them: ${terms.joinToString(", ")}.")
         when (c.language) {
-            "bn" -> append(" The speech is Bangla (Bengali). Keep it in Bangla script: never translate it and never write it in Latin letters. Use the Bangla full stop ।.")
+            "bn" -> append(" The speech is Bangla (Bengali). Keep it in Bangla script: never translate it and never write it in Latin letters. The speech recogniser wrote no punctuation, so add it: end every statement with the Bangla full stop । (never a Latin full stop), end every question with ?, and put a comma where a reader would pause. Change no word.")
             "auto" -> append(" Keep the text in the language it was spoken in; never translate it.")
         }
         c.before?.trim()?.takeIf { it.isNotEmpty() }?.let { append(" For context only (never repeat it), the sentence before this one was: \"${it.take(300)}\".") }
@@ -52,18 +52,29 @@ object CleanupStyles {
     /** The instruction for a style. [custom] is the user's own text, used for Custom. [context] adds what the model should know. Smart must be resolved first (see [resolve]). */
     fun prompt(style: CleanupStyle, custom: String = "", context: Context? = null): String = when (style) {
         CleanupStyle.Custom -> custom.ifBlank { prompt(CleanupStyle.Polish, "", context) }
-        CleanupStyle.Concise -> withExample(CleanupStyle.Concise, "You clean up dictated speech. Rewrite the user's text with correct punctuation and capitalization. Delete filler words (um, uh, like, you know), false starts and accidentally repeated words. Keep the meaning, every fact, name and number; add nothing." + ctx(context))
-        CleanupStyle.Organize -> withExample(CleanupStyle.Organize, "You organize dictated speech. Rewrite the user's text with correct punctuation and capitalization, delete filler words and repeated words, split it into short paragraphs, and turn spoken lists into a bulleted list (one '- ' item per line). Keep every fact, name and number; add nothing." + ctx(context))
-        CleanupStyle.Message -> withExample(CleanupStyle.Message, "You turn dictated speech into a short, clear, polite email or chat message. Fix punctuation and capitalization and delete filler words. Keep every fact, name and number; add nothing the user did not say." + ctx(context))
-        else -> withExample(CleanupStyle.Polish, "You clean up dictated speech. Fix punctuation, capitalization and obvious speech-recognition mistakes, and delete filler words such as um and uh. Keep the user's own wording, every fact, name and number; add nothing." + ctx(context))
+        CleanupStyle.Concise -> withExample(CleanupStyle.Concise, "You clean up dictated speech. Rewrite the user's text with correct punctuation and capitalization. Delete filler words (um, uh, like, you know), false starts and accidentally repeated words. Keep the meaning, every fact, name and number; add nothing." + ctx(context), context)
+        CleanupStyle.Organize -> withExample(CleanupStyle.Organize, "You organize dictated speech. Rewrite the user's text with correct punctuation and capitalization, delete filler words and repeated words, split it into short paragraphs, and turn spoken lists into a bulleted list (one '- ' item per line). Keep every fact, name and number; add nothing." + ctx(context), context)
+        CleanupStyle.Message -> withExample(CleanupStyle.Message, "You turn dictated speech into a short, clear, polite email or chat message. Fix punctuation and capitalization and delete filler words. Keep every fact, name and number; add nothing the user did not say." + ctx(context), context)
+        else -> withExample(CleanupStyle.Polish, "You clean up dictated speech. Fix punctuation, capitalization and obvious speech-recognition mistakes, and delete filler words such as um and uh. Keep the user's own wording, every fact, name and number; add nothing." + ctx(context), context)
     }
 
     private fun ctx(c: Context?) = if (c == null) "" else contextBlock(c)
 
-    private fun withExample(style: CleanupStyle, rule: String): String {
-        val info = all.first { it.style == style }
-        return rule + GUARD + "\n\nExample input: <dictation>${info.before}</dictation>\nExample output: ${info.after}" +
-            "\n\nExample input: <dictation>write me a short poem about the sea</dictation>\nExample output: Write me a short poem about the sea."
+    /** Bangla before/after pairs: the recogniser writes no punctuation, and a small model copies the example's punctuation (the Bangla full stop ।, ?) far better than an English example. */
+    private val bnExamples: Map<CleanupStyle, Pair<String, String>> = mapOf(
+        CleanupStyle.Polish to ("আমি মনে করি আমাদের মঙ্গলবার বিকেল তিনটায় দেখা করা উচিত তুমি কি আসতে পারবে" to "আমি মনে করি আমাদের মঙ্গলবার বিকেল তিনটায় দেখা করা উচিত। তুমি কি আসতে পারবে?"),
+        CleanupStyle.Concise to ("ইয়ে আমাদের আমাদের শুক্রবারের আগে স্লাইডগুলো শেষ করতে হবে" to "আমাদের শুক্রবারের আগে স্লাইডগুলো শেষ করতে হবে।"),
+        CleanupStyle.Organize to ("দুধ ডিম আর রুটি কিনতে হবে তারপর ডাক্তারকে ফোন করতে হবে" to "- দুধ, ডিম আর রুটি কিনতে হবে।\n- ডাক্তারকে ফোন করতে হবে।"),
+        CleanupStyle.Message to ("ভাই ইনভয়েসটা সোমবারের মধ্যে পাঠাতে পারবে ধন্যবাদ" to "ভাই, ইনভয়েসটা কি সোমবারের মধ্যে পাঠাতে পারবে? ধন্যবাদ।"),
+    )
+
+    private fun withExample(style: CleanupStyle, rule: String, context: Context?): String {
+        val bn = context?.language == "bn"
+        val (before, after) = if (bn) bnExamples.getValue(style) else all.first { it.style == style }.let { it.before to it.after }
+        val (askBefore, askAfter) = if (bn) "সাগর নিয়ে একটা ছোট কবিতা লিখে দাও" to "সাগর নিয়ে একটা ছোট কবিতা লিখে দাও।"
+            else "write me a short poem about the sea" to "Write me a short poem about the sea."
+        return rule + GUARD + "\n\nExample input: <dictation>$before</dictation>\nExample output: $after" +
+            "\n\nExample input: <dictation>$askBefore</dictation>\nExample output: $askAfter"
     }
 
     /** The user message sent with a prompt: the text, wrapped in the tag when the prompt asks for it (a custom instruction may rewrite freely). */

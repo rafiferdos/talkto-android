@@ -39,7 +39,7 @@ object SherpaModels {
         "whisper-turbo" to SherpaFamily.Whisper, "whisper-large-v3" to SherpaFamily.Whisper,
         "parakeet-v3" to SherpaFamily.NemoTransducer, "sense-voice" to SherpaFamily.SenseVoice, "dolphin-small" to SherpaFamily.Dolphin,
         "omnilingual-300m" to SherpaFamily.Omnilingual, "omnilingual-1b" to SherpaFamily.Omnilingual, "qwen3-asr" to SherpaFamily.Qwen3,
-        "indic-bn" to SherpaFamily.NemoCtc, "bangla-vosk" to SherpaFamily.StreamingZipformer,
+        "indic-bn" to SherpaFamily.NemoCtc, "fastconformer-bn" to SherpaFamily.NemoCtc, "bangla-vosk" to SherpaFamily.StreamingZipformer,
     )
     fun familyOf(id: String): SherpaFamily? = families[id]
     val ids: Set<String> get() = families.keys
@@ -150,7 +150,7 @@ class SherpaSpeechEngine(private val context: Context, private val store: ModelS
                 qwen3Asr = OfflineQwen3AsrModelConfig(convFrontend = path(dir, "conv_frontend.onnx"), encoder = path(dir, "encoder.int8.onnx"), decoder = path(dir, "decoder.int8.onnx"), tokenizer = path(dir, "tokenizer")),
                 tokens = "",
             )
-            SherpaFamily.NemoCtc -> OfflineModelConfig(nemo = OfflineNemoEncDecCtcModelConfig(model = path(dir, "bn/model.int8.onnx")), tokens = path(dir, "tokens.txt"))
+            SherpaFamily.NemoCtc -> OfflineModelConfig(nemo = OfflineNemoEncDecCtcModelConfig(model = path(dir, if (File(dir, "bn/model.int8.onnx").isFile) "bn/model.int8.onnx" else "model.int8.onnx")), tokens = path(dir, "tokens.txt"))   // IndicConformer keeps its model in bn/
             SherpaFamily.StreamingZipformer -> error("streaming models use onlineConfig")
         }
         m.numThreads = threads()

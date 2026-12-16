@@ -1,0 +1,85 @@
+package app.talkto.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.talkto.design.LocalReducedMotion
+import app.talkto.design.TalktoTheme
+import app.talkto.design.ThemeSettings
+import app.talkto.speech.FakeSpeechEngine
+import app.talkto.speech.KittenPacks
+import app.talkto.speech.ModelMeasuring
+import app.talkto.speech.ModelStore
+import app.talkto.speech.SherpaPacks
+import app.talkto.ui.models.ModelDownloads
+import app.talkto.ui.models.ModelsScreen
+import app.talkto.ui.models.ModelsViewModel
+import app.talkto.ui.settings.SettingsRepository
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Not a check: saves screenshots of the Models page (English, Bangla, a download in progress, the details sheet) to the app's external files folder, for docs/screenshots. */
+@RunWith(AndroidJUnit4::class)
+class ModelsShotsTest {
+    @get:Rule val compose = createComposeRule()
+    private val fx = HomeFixture()
+    private val settings = SettingsRepository(fx.context)
+    private val root = File(fx.context.cacheDir, "models-shots-${System.nanoTime()}")
+    private val store = ModelStore(fx.context, root)
+    private val downloads = ModelDownloads(store)
+    private val selectedBefore = store.selected
+    private val languageBefore = settings.language
+
+    @After fun tearDown() { store.selected = selectedBefore; settings.language = languageBefore; fx.close(); root.deleteRecursively() }
+
+    private fun install(id: String) {
+        val pack = (KittenPacks.all + SherpaPacks.all).first { it.engineId == id }
+        for (name in pack.sha256.keys) File(store.packDir(id)!!, name).apply { parentFile!!.mkdirs(); writeText("stand-in") }
+    }
+
+    private fun show(language: String) {
+        settings.language = language
+        val vm = ModelsViewModel(store, downloads, settings, ModelMeasuring(fx.context, store, FakeSpeechEngine()))
+        compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { CompositionLocalProvider(LocalReducedMotion provides true) { ModelsScreen(onBack = {}, vm = vm) } } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("models-inuse")).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(600)
+    }
+
+    private fun shot(name: String) {
+        val dir = fx.context.getExternalFilesDir(null)!!.also { it.mkdirs() }
+        File(dir, "p10-$name.png").outputStream().use { InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun scrollTo(tag: String) { compose.onNodeWithTag("models-list").performScrollToNode(hasTestTag(tag)); Thread.sleep(300) }
+
+    @Test fun english_page() {
+        install("kitten-asr-small-enhanced"); install("kitten-asr-tiny"); store.selected = "kitten-asr-small-enhanced"
+        downloads.progress.value = mapOf("parakeet-v3" to 0.42f)
+        show("en"); shot("english-top")
+        scrollTo("model-card-parakeet-v3"); shot("english-download")
+        scrollTo("models-section-small"); shot("english-small")
+    }
+
+    @Test fun bangla_page() {
+        install("indic-bn"); store.selected = "indic-bn"
+        show("bn"); shot("bangla-top")
+        scrollTo("model-card-fastconformer-bn"); shot("bangla-fastconformer")
+    }
+
+    @Test fun details_sheet() {
+        install("indic-bn")
+        show("bn")
+        scrollTo("model-open-indic-bn")
+        compose.onNodeWithTag("model-open-indic-bn").performClick()
+        compose.waitUntil(3_000) { compose.onAllNodes(hasTestTag("model-details-indic-bn")).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(700); shot("details")
+    }
+}

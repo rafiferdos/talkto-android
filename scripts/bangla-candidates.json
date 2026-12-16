@@ -1,0 +1,10 @@
+{
+  "meetsync-indic": {
+    "repo": "meetsync/indic-conformer-onnx-sherpa",
+    "rev": "e19ba0d2f49c243fe4ce79ae3334526a03e753ae",
+    "files": {
+      "model.int8.onnx": "b99a01834cd1a72cd9be682a0b9543df6b152ef7dfceba88d3dbf59fbb77075d",
+      "tokens.txt": "743aeb755c4489bc734a6705578552b072ffb45055aeeb5db19ae7761a424882"
+    }
+  }
+}

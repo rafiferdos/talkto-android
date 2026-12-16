@@ -5,7 +5,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.speech.DownloadException
 import app.talkto.speech.DownloadProgress
 import app.talkto.speech.ModelStore
+import app.talkto.speech.KittenPacks
 import app.talkto.speech.Pack
+import app.talkto.speech.SherpaModels
+import app.talkto.speech.SherpaPacks
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -63,6 +66,29 @@ class ModelStoreTest {
         assertEquals("kitten-asr-small-enhanced", store.active("en"))
         store.selected = "bangla-vosk"
         assertEquals("", store.active("en"))                         // a Bangla-only choice cannot do English either
+    }
+
+    @Test fun every_catalogue_model_has_a_pinned_pack_and_every_sherpa_pack_a_catalogue_entry_and_a_family() {   // 0.7 P10
+        val catalogue = app.talkto.model.ModelCatalog.all
+        for (m in catalogue) {
+            val p = (KittenPacks.all + SherpaPacks.all).firstOrNull { it.engineId == m.id }
+            assertTrue("${m.id} has no pack", p != null)
+            assertTrue("${m.id}: a SHA-256 of 64 hex digits for every file", p!!.sha256.isNotEmpty() && p.sha256.values.all { it.matches(Regex("[0-9a-f]{64}")) })
+            if (m.runner == "sherpa") {
+                assertTrue("${m.id} has no engine family", SherpaModels.familyOf(m.id) != null)
+                assertTrue("${m.id}: every URL is pinned to a 40-digit commit", p.urls.size == p.sha256.size && p.urls.values.all { Regex("/resolve/[0-9a-f]{40}/").containsMatchIn(it) })
+            }
+        }
+        for (p in SherpaPacks.all) assertTrue("${p.engineId} is not in the catalogue", catalogue.any { it.id == p.engineId })
+        assertEquals("one family per sherpa model", SherpaPacks.all.map { it.engineId }.toSet(), SherpaModels.ids)
+    }
+
+    @Test fun a_models_pinned_revision_is_what_the_details_sheet_shows() {
+        val store = ModelStore(context, root)
+        assertEquals("47ae16ffe8296c615b38407145d645adf5f9e8c0", store.revisionOf("parakeet-v3"))
+        assertEquals("336395654289ad90945ea2273327802aa1c3e0e9", store.revisionOf("fastconformer-bn"))
+        assertEquals(KittenPacks.REVISION, store.revisionOf("kitten-asr-small-enhanced"))
+        assertEquals(null, store.revisionOf("no-such-model"))
     }
 
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }

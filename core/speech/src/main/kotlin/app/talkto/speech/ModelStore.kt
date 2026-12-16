@@ -18,7 +18,8 @@ class Pack(val engineId: String, val folder: String, val sha256: Map<String, Str
 
 object KittenPacks {
     // KittenML/multimodal.cpp-ggufs at the revision the desktop engine is pinned to (tools/gguf-release.json).
-    private const val REPO = "https://huggingface.co/KittenML/multimodal.cpp-ggufs/resolve/9025ae152bcb1b31e920fb7471da9e5d773012a8"
+    const val REVISION = "9025ae152bcb1b31e920fb7471da9e5d773012a8"
+    private const val REPO = "https://huggingface.co/KittenML/multimodal.cpp-ggufs/resolve/$REVISION"
 
     val all = listOf(
         Pack("kitten-asr-tiny", "KittenASR-Tiny-GGUF/int4", mapOf(
@@ -53,6 +54,13 @@ class DownloadException(message: String, cause: Throwable? = null) : IOException
 /** Models live in `filesDir/models/<pack folder>`. Downloads resume from `.part` files and are verified before they are renamed into place. */
 class ModelStore(context: Context, private val root: File = File(context.filesDir, "models"), private val packs: List<Pack> = KittenPacks.all + SherpaPacks.all + CleanupPacks.all, private val urlOf: (Pack, String) -> String = KittenPacks::url) {
     private val prefs = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
+
+    /** The Hugging Face commit a pack is pinned to (shown in the model's details), or null when it has none. */
+    fun revisionOf(engineId: String): String? {
+        val p = packs.firstOrNull { it.engineId == engineId } ?: return null
+        return p.urls.values.firstNotNullOfOrNull { Regex("/resolve/([0-9a-f]{40})/").find(it)?.groupValues?.get(1) }
+            ?: KittenPacks.REVISION.takeIf { p.urls.isEmpty() && KittenPacks.of(engineId) != null }
+    }
 
     fun packDir(engineId: String): File? = packs.firstOrNull { it.engineId == engineId }?.let { File(root, it.folder) }
 

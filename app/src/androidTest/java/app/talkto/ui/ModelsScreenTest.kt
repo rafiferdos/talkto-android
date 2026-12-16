@@ -1,0 +1,207 @@
+package app.talkto.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.assertTextEquals
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.talkto.design.LocalReducedMotion
+import app.talkto.design.TalktoTheme
+import app.talkto.design.ThemeSettings
+import app.talkto.model.ModelCatalog
+import app.talkto.speech.FakeSpeechEngine
+import app.talkto.speech.KittenPacks
+import app.talkto.speech.ModelMeasuring
+import app.talkto.speech.ModelStore
+import app.talkto.speech.SherpaPacks
+import app.talkto.ui.models.ModelDownloads
+import app.talkto.ui.models.ModelsScreen
+import app.talkto.ui.models.ModelsViewModel
+import app.talkto.ui.settings.SettingsRepository
+import androidx.compose.runtime.CompositionLocalProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** 0.7 P10: the Models page v2 on the emulator: language switch, hero, sections, meters, inline download, details sheet, switch. Model files are empty stand-ins in a cache folder. */
+@RunWith(AndroidJUnit4::class)
+class ModelsScreenTest {
+    @get:Rule val compose = createComposeRule()
+    private val fx = HomeFixture()
+    private val settings = SettingsRepository(fx.context)
+    private val root = File(fx.context.cacheDir, "models-screen-${System.nanoTime()}")
+    private val store = ModelStore(fx.context, root)
+    private val downloads = ModelDownloads(store)
+    private val selectedBefore = store.selected
+    private val profileBefore = store.autoProfile
+    private val languageBefore = settings.language
+
+    @Before fun manual() { store.autoProfile = "manual" }
+
+    @After fun tearDown() { store.selected = selectedBefore; store.autoProfile = profileBefore; settings.language = languageBefore; fx.close(); root.deleteRecursively() }
+
+    private fun install(id: String) {
+        val pack = (KittenPacks.all + SherpaPacks.all).first { it.engineId == id }
+        for (name in pack.sha256.keys) File(store.packDir(id)!!, name).apply { parentFile!!.mkdirs(); writeText("stand-in") }
+    }
+
+    private fun show(language: String = "en") {
+        settings.language = language
+        val vm = ModelsViewModel(store, downloads, settings, ModelMeasuring(fx.context, store, FakeSpeechEngine()))
+        compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { CompositionLocalProvider(LocalReducedMotion provides true) { ModelsScreen(onBack = {}, vm = vm) } } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("models-kind")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun scrollTo(tag: String) { compose.onNodeWithTag("models-list").performScrollToNode(hasTestTag(tag)) }
+    private fun click(tag: String) { scrollTo(tag); compose.onNodeWithTag(tag).performClick() }
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun the_language_switch_shows_only_models_for_that_language() {
+        show("en")
+        scrollTo("model-card-kitten-asr-small-enhanced")
+        assertTrue(!exists("model-card-bangla-vosk"))
+        click("models-language-bn")
+        compose.waitUntil(3_000) { exists("models-section-best") }
+        scrollTo("model-card-indic-bn")
+        assertTrue(!exists("model-card-kitten-asr-small-enhanced"))
+        click("models-language-all")
+        scrollTo("model-card-kitten-asr-small-enhanced")
+        scrollTo("model-card-bangla-vosk")
+        assertTrue(exists("model-card-bangla-vosk"))
+    }
+
+    @Test fun the_switch_starts_on_the_language_in_settings() {
+        show("bn")
+        scrollTo("model-card-indic-bn")
+        assertTrue(!exists("model-card-kitten-asr-small-enhanced"))
+    }
+
+    @Test fun with_nothing_downloaded_the_hero_says_so() {
+        show("en")
+        scrollTo("models-inuse-none"); compose.onNodeWithTag("models-inuse-none").assertIsDisplayed()
+    }
+
+    @Test fun sections_have_their_titles_and_bangla_has_no_tone_section() {
+        show("en")
+        scrollTo("models-section-best"); compose.onNodeWithTag("models-section-best").assertIsDisplayed()
+        click("models-language-bn")
+        compose.waitUntil(3_000) { exists("models-section-best") }
+        assertTrue(!exists("models-section-tone"))
+    }
+
+    @Test fun meters_show_measured_numbers_and_say_not_measured_otherwise() {
+        show("all")
+        scrollTo("model-card-kitten-asr-small-enhanced")
+        compose.onNodeWithTag("meter-acc-kitten-asr-small-enhanced", useUnmergedTree = true).assertTextEquals("6.6 % WER (PC)")
+        compose.onNodeWithTag("meter-size-kitten-asr-small-enhanced", useUnmergedTree = true).assertTextEquals("583 MB")
+        scrollTo("model-card-whisper-tiny")
+        compose.onNodeWithTag("meter-acc-whisper-tiny", useUnmergedTree = true).assertTextEquals("not measured")
+        compose.onNodeWithTag("meter-spd-whisper-tiny", useUnmergedTree = true).assertTextEquals("not measured")
+    }
+
+    @Test fun a_bangla_card_shows_the_measured_character_error() {
+        show("bn")
+        val m = ModelCatalog.find("indic-bn")!!
+        scrollTo("model-card-indic-bn")
+        compose.onNodeWithTag("meter-acc-indic-bn", useUnmergedTree = true).assertTextEquals("%.1f %% CER (PC, Bangla)".format(m.bnCer!!))
+    }
+
+    @Test fun the_phone_line_stays_for_every_model_not_tried_on_a_phone() {
+        show("all")
+        scrollTo("model-card-parakeet-v3")
+        assertTrue(exists("phone-status-parakeet-v3"))
+        scrollTo("model-card-kitten-asr-small-enhanced")
+        assertTrue("Kitten ran on the X200 already, so no line", !exists("phone-status-kitten-asr-small-enhanced"))
+    }
+
+    @Test fun a_download_shows_its_progress_inline_with_a_cancel_and_no_download_button() {
+        show("en")
+        scrollTo("model-card-parakeet-v3")
+        compose.onNodeWithTag("download-parakeet-v3").assertIsDisplayed()
+        downloads.progress.value = mapOf("parakeet-v3" to 0.4f)
+        compose.waitUntil(3_000) { exists("download-progress-parakeet-v3") }
+        compose.onNodeWithTag("download-percent-parakeet-v3").assertTextEquals("40 %")
+        compose.onNodeWithTag("download-cancel-parakeet-v3").assertIsDisplayed()
+        assertTrue(!exists("download-parakeet-v3"))
+        downloads.progress.value = emptyMap()
+        compose.waitUntil(3_000) { exists("download-parakeet-v3") }
+    }
+
+    @Test fun the_details_sheet_has_licence_revision_size_and_languages_and_deletes_only_what_is_downloaded() {
+        show("en")
+        scrollTo("model-card-parakeet-v3")
+        compose.onNodeWithTag("model-open-parakeet-v3").performClick()
+        compose.waitUntil(3_000) { exists("model-details-parakeet-v3") }
+        compose.onNodeWithTag("details-licence").assertTextEquals("CC-BY-4.0")
+        compose.onNodeWithTag("details-revision").assertTextEquals("47ae16ffe8296c615b38407145d645adf5f9e8c0")
+        compose.onNodeWithTag("details-size").assertTextEquals("640 MB")
+        compose.onNodeWithTag("details-languages").assertTextEquals("25 European languages.")
+        assertTrue("not downloaded, nothing to delete", !exists("model-delete-parakeet-v3"))
+    }
+
+    @Test fun a_downloaded_model_can_be_deleted_from_its_details() {
+        install("parakeet-v3")
+        show("en")
+        scrollTo("model-card-parakeet-v3")
+        compose.onNodeWithTag("model-open-parakeet-v3").performClick()
+        compose.waitUntil(3_000) { exists("model-delete-parakeet-v3") }
+        compose.onNodeWithTag("model-delete-parakeet-v3").performClick()
+        compose.onNodeWithTag("model-delete-confirm").performClick()
+        compose.waitUntil(3_000) { !store.isInstalled("parakeet-v3") }
+        assertTrue(!File(store.packDir("parakeet-v3")!!, "encoder.int8.onnx").exists())
+    }
+
+    @Test fun the_hero_shows_the_model_in_use_and_switch_changes_it() {
+        install("kitten-asr-small-enhanced"); install("kitten-asr-tiny")
+        store.selected = "kitten-asr-small-enhanced"
+        show("en")
+        compose.waitUntil(3_000) { exists("models-inuse-name") }
+        compose.onNodeWithTag("models-inuse-name").assertTextEquals("Kitten Small")
+        compose.onNodeWithTag("inuse-meter-acc-kitten-asr-small-enhanced", useUnmergedTree = true).assertTextEquals("6.6 % WER (PC)")
+        click("models-inuse-switch")
+        compose.onNodeWithTag("models-switch-kitten-asr-tiny").performClick()
+        compose.waitUntil(3_000) { store.selected == "kitten-asr-tiny" }
+        compose.waitUntil(3_000) { runCatching { compose.onNodeWithTag("models-inuse-name").assertTextEquals("Kitten Tiny") }.isSuccess }
+    }
+
+    @Test fun with_the_Bangla_chip_the_hero_still_names_the_model_the_next_recording_uses() {
+        install("kitten-asr-small-enhanced"); install("indic-bn")
+        store.selected = "kitten-asr-small-enhanced"
+        show("en")
+        click("models-language-bn")
+        scrollTo("model-card-indic-bn")
+        scrollTo("models-inuse-name")
+        compose.onNodeWithTag("models-inuse-name").assertTextEquals("Kitten Small")
+        compose.onNodeWithTag("inuse-meter-acc-kitten-asr-small-enhanced", useUnmergedTree = true).assertTextEquals("6.6 % WER (PC)")
+        scrollTo("model-card-indic-bn")
+        assertTrue("the Bangla model is not marked in use while English is the language", !exists("model-inuse-indic-bn"))
+    }
+
+    @Test fun a_downloaded_model_offers_Use_and_the_one_in_use_says_so() {
+        install("kitten-asr-small-enhanced"); install("kitten-asr-tiny")
+        store.selected = "kitten-asr-small-enhanced"
+        show("en")
+        scrollTo("model-card-kitten-asr-small-enhanced")
+        assertTrue(exists("model-inuse-kitten-asr-small-enhanced"))
+        scrollTo("model-card-kitten-asr-tiny")
+        compose.onNodeWithTag("use-kitten-asr-tiny").performClick()
+        compose.waitUntil(3_000) { store.selected == "kitten-asr-tiny" }
+        assertEquals("kitten-asr-tiny", store.selected)
+    }
+
+    @Test fun the_cleanup_tab_still_lists_cleanup_models() {
+        show("en")
+        compose.onNodeWithTag("models-tab-1").performClick()
+        compose.waitUntil(3_000) { compose.onAllNodes(hasTestTag("cleanup-model-gemma4:e2b")).fetchSemanticsNodes().isNotEmpty() || exists("models-list") }
+        compose.onNodeWithTag("models-list").performScrollToNode(hasTestTag("cleanup-model-gemma4:e2b"))
+        assertTrue(exists("cleanup-model-gemma4:e2b"))
+    }
+}

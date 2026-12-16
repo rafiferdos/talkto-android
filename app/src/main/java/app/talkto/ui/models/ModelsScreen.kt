@@ -1,218 +1,288 @@
 package app.talkto.ui.models
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SegmentedButton
-import app.talkto.model.ModelFilter
-import app.talkto.model.CleanupHardware
-import app.talkto.model.CleanupModel
-import app.talkto.model.CleanupModels
-import app.talkto.speech.CleanupPacks
-import app.talkto.model.ModelRanking
-import app.talkto.model.RankBy
-import app.talkto.design.TalktoScreen
-import app.talkto.design.ruleColor
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import app.talkto.R
+import app.talkto.design.LocalReducedMotion
+import app.talkto.design.TalktoMono
+import app.talkto.design.TalktoScreen
+import app.talkto.design.ruleColor
+import app.talkto.model.Meter
 import app.talkto.model.ModelCatalog
 import app.talkto.model.ModelInfo
-import app.talkto.speech.ModelStore
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
-
-/** Downloads run in the app's own scope so leaving the screen does not stop them; killing the process pauses them (the `.part` files stay). */
-@Singleton
-class ModelDownloads @Inject constructor(private val store: ModelStore) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val jobs = HashMap<String, Job>()
-    /** 0..1 per model being downloaded; -1 while the size is unknown. */
-    val progress = MutableStateFlow<Map<String, Float>>(emptyMap())
-    val errors = MutableStateFlow<Map<String, String>>(emptyMap())
-    val changes = MutableStateFlow(0)
-
-    @Synchronized fun start(id: String) {
-        if (jobs[id]?.isActive == true) return
-        errors.value = errors.value - id
-        jobs[id] = scope.launch {
-            try {
-                progress.value = progress.value + (id to -1f)
-                store.download(id).collect { p -> progress.value = progress.value + (id to if (p.total > 0) p.done.toFloat() / p.total else -1f) }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { errors.value = errors.value + (id to (e.message ?: "unknown error")) }
-            finally { progress.value = progress.value - id; changes.value++ }
-        }
-    }
-
-    @Synchronized fun cancel(id: String) { jobs[id]?.cancel() }
-    fun remove(id: String) { cancel(id); store.remove(id); changes.value++ }
-}
-
-data class CleanupRow(val model: CleanupModel, val installed: Boolean, val progress: Float?, val error: String?, val chosen: Boolean, val auto: Boolean)
-
-/** One card on the Models page: the model, where it stands, and the numbers behind its rank (each says whether it was measured on this phone or on the PC). */
-data class ModelRow(
-    val info: ModelInfo, val installed: Boolean, val progress: Float?, val selected: Boolean, val error: String?, val supported: Boolean, val partial: Boolean,
-    val position: Int = 0, val total: Int = 0, val crowns: List<String> = emptyList(),
-    val rtfx: Double? = null, val rtfxOnPhone: Boolean = false, val memoryMb: Int? = null, val memoryOnPhone: Boolean = false,
-)
-
-@HiltViewModel
-class ModelsViewModel @Inject constructor(private val store: ModelStore, private val downloads: ModelDownloads, private val settings: app.talkto.ui.settings.SettingsRepository, private val measuring: app.talkto.speech.ModelMeasuring) : ViewModel() {
-    /** The speech model Auto would pick for this phone. */
-    val recommendedId: String = app.talkto.model.AutoPick.speech(app.talkto.model.HardwareProfile(CleanupHardware.totalMb, 0), true, settings.language)
-    /** 0 = speech models, 1 = cleanup models. */
-    val tab = MutableStateFlow(0)
-    private val cleanupChoice = MutableStateFlow(settings.cleanupModel)
-    val cleanupRows: StateFlow<List<CleanupRow>> = combine(downloads.progress, downloads.errors, downloads.changes, cleanupChoice) { prog, err, _, choice ->
-        val auto = CleanupModels.pick(CleanupHardware.totalMb, settings.language).id
-        CleanupModels.all.map { m -> val id = CleanupPacks.idOf(m); CleanupRow(m, store.isInstalled(id), prog[id], err[id], choice == m.id, m.id == auto) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    fun downloadCleanup(m: CleanupModel) = downloads.start(CleanupPacks.idOf(m))
-    fun cancelCleanup(m: CleanupModel) = downloads.cancel(CleanupPacks.idOf(m))
-    fun removeCleanup(m: CleanupModel) { downloads.remove(CleanupPacks.idOf(m)); if (settings.cleanupModel == m.id) { settings.cleanupModel = "auto"; cleanupChoice.value = "auto" } }
-    fun useCleanup(m: CleanupModel) { settings.cleanupModel = m.id; cleanupChoice.value = m.id }
-
-    private val selection = MutableStateFlow(store.selected)
-    val rank = MutableStateFlow(RankBy.Recommended)
-    val filter = MutableStateFlow(ModelFilter.All)
-    private val phone = MutableStateFlow(store.measures())
-    /** The model being measured on this phone right now, if any. */
-    val measuringId = MutableStateFlow<String?>(null)
-    val rows: StateFlow<List<ModelRow>> = combine(downloads.progress, downloads.errors, downloads.changes, selection, combine(rank, filter, phone) { r, f, p -> Triple(r, f, p) }) { prog, err, _, sel, (by, flt, ph) ->
-        val installed = ModelCatalog.all.filter { store.isInstalled(it.id) }.map { it.id }.toSet()
-        val language = settings.language
-        val ordered = ModelRanking.order(ModelCatalog.all, by, language = language, phone = ph)
-        ordered.filter { ModelRanking.matches(it, flt, installed) }.map { m ->
-            ModelRow(
-                m, m.id in installed, prog[m.id], sel == m.id, err[m.id], ModelCatalog.isSupported(m), store.packDir(m.id)?.let { d -> d.exists() && m.id !in installed } ?: false,
-                position = ordered.indexOf(m) + 1, total = ordered.size, crowns = ModelRanking.crowns(m, ModelCatalog.all, ph),
-                rtfx = ModelRanking.speedOf(m, ph), rtfxOnPhone = m.id in ph, memoryMb = ModelRanking.memoryOf(m, ph), memoryOnPhone = m.id in ph,
-            )
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Runs the test clip through every downloaded model that can run for real here, one after another, and keeps the numbers. */
-    fun measureAll() {
-        if (measuringId.value != null) return
-        viewModelScope.launch(Dispatchers.Default) {
-            try {
-                for (m in ModelCatalog.all.filter { store.isInstalled(it.id) }) {
-                    measuringId.value = m.id
-                    runCatching { measuring.measure(m.id) }.getOrNull()?.let { phone.value = store.measures() }
-                }
-            } finally { measuringId.value = null }
-        }
-    }
-    fun hasInstalled(): Boolean = ModelCatalog.all.any { store.isInstalled(it.id) }
-
-    fun download(id: String) = downloads.start(id)
-    fun cancel(id: String) = downloads.cancel(id)
-    fun remove(id: String) { downloads.remove(id); if (selection.value == id) selection.value = store.selected }
-    fun use(id: String) { store.selected = id; selection.value = id }
-}
+import app.talkto.model.ModelLanguage
+import app.talkto.model.ModelSection
+import com.composables.icons.lucide.Laptop
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
-    val rows by vm.rows.collectAsStateWithLifecycle()
+    val page by vm.page.collectAsStateWithLifecycle()
+    val language by vm.language.collectAsStateWithLifecycle()
     val cleanupRows by vm.cleanupRows.collectAsStateWithLifecycle()
     val tab by vm.tab.collectAsStateWithLifecycle()
     var removing by remember { mutableStateOf<ModelInfo?>(null) }
+    var details by remember { mutableStateOf<String?>(null) }
     TalktoScreen(stringResource(R.string.models_title), stringResource(R.string.navigate_back), onBack) { slot ->
-        LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
+        LazyColumn(slot.source.fillMaxSize().testTag("models-list"), contentPadding = PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
             item { Tabs(tab, vm) }
             if (tab == 0) {
-                item { Text(stringResource(R.string.models_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                item { SortAndFilter(vm) }
+                item { LanguageSwitch(language, vm) }
+                item { InUse(page.inUse, page.switchTo, vm) }
                 item { MeasureRow(vm) }
-                if (rows.isEmpty()) item { Text(stringResource(R.string.models_no_match), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                items(rows, key = { it.info.id }) { r -> Box(Modifier.animateItem()) { ModelCard(r, vm, onRemove = { removing = r.info }) } }
+                if (page.sections.isEmpty()) item { Text(stringResource(R.string.models_no_match), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                for ((section, rows) in page.sections) {
+                    item(key = "head-${section.key}") { SectionHead(section, rows.size) }
+                    items(rows, key = { "${section.key}-${it.info.id}" }) { r -> ModelCard(r, vm, onDetails = { details = r.info.id }) }
+                }
             } else {
                 item { Text(stringResource(R.string.cleanup_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 item { Text(stringResource(R.string.cleanup_engine_note), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                items(cleanupRows, key = { it.model.id }) { r -> Box(Modifier.animateItem()) { CleanupCard(r, vm) } }
+                items(cleanupRows, key = { it.model.id }) { r -> CleanupCard(r, vm) }
             }
         }
+    }
+    details?.let { id ->
+        val row = page.sections.flatMap { it.second }.firstOrNull { it.info.id == id }
+        if (row == null) details = null
+        else DetailsSheet(row, onDelete = { removing = row.info; details = null }, onDismiss = { details = null })
     }
     removing?.let { m ->
         AlertDialog(
             onDismissRequest = { removing = null }, title = { Text(stringResource(R.string.models_remove_q, m.name)) }, text = { Text(stringResource(R.string.models_remove_text)) },
-            confirmButton = { TextButton({ vm.remove(m.id); removing = null }) { Text(stringResource(R.string.models_remove, m.name)) } },
+            confirmButton = { TextButton({ vm.remove(m.id); removing = null }, Modifier.testTag("model-delete-confirm")) { Text(stringResource(R.string.models_remove, m.name)) } },
             dismissButton = { TextButton({ removing = null }) { Text(stringResource(R.string.dialog_cancel)) } },
         )
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun SortAndFilter(vm: ModelsViewModel) {
-    val by by vm.rank.collectAsStateWithLifecycle()
-    val flt by vm.filter.collectAsStateWithLifecycle()
-    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RankBy.entries.forEach { r -> FilterChip(by == r, { vm.rank.value = r }, { Text(stringResource(when (r) { RankBy.Recommended -> R.string.sort_recommended; RankBy.Speed -> R.string.sort_speed; RankBy.Accuracy -> R.string.sort_accuracy; RankBy.Memory -> R.string.sort_memory; RankBy.Size -> R.string.sort_size; RankBy.Languages -> R.string.sort_languages })) }, Modifier.testTag("sort-${r.name}")) }
+private fun Tabs(tab: Int, vm: ModelsViewModel) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("models-kind")) {
+        listOf(R.string.models_tab_speech, R.string.models_tab_cleanup).forEachIndexed { i, label ->
+            SegmentedButton(tab == i, { vm.tab.value = i }, SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.testTag("models-tab-$i")) { Text(stringResource(label)) }
         }
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { item {
-            ModelFilter.entries.filter { it != ModelFilter.All }.forEach { f ->
-                FilterChip(flt == f, { vm.filter.value = if (flt == f) ModelFilter.All else f }, {
-                    Text(stringResource(when (f) { ModelFilter.Downloaded -> R.string.filter_downloaded; ModelFilter.EnglishOnly -> R.string.filter_english; ModelFilter.ManyLanguages -> R.string.filter_many; ModelFilter.SensesTone -> R.string.filter_senses_tone; ModelFilter.Under500Mb -> R.string.filter_under_500; ModelFilter.Bangla -> R.string.filter_bangla; ModelFilter.All -> R.string.filter_all }))
-                }, Modifier.testTag("filter-${f.name}"))
-            }
-        } }
     }
 }
 
 @Composable
-private fun Tabs(tab: Int, vm: ModelsViewModel) {
-    androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-        listOf(R.string.models_tab_speech, R.string.models_tab_cleanup).forEachIndexed { i, label ->
-            SegmentedButton(tab == i, { vm.tab.value = i }, androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.testTag("models-tab-$i")) { Text(stringResource(label)) }
+private fun LanguageSwitch(selected: ModelLanguage, vm: ModelsViewModel) {
+    Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ModelLanguage.entries.forEach { l ->
+            FilterChip(selected == l, { vm.language.value = l }, { Text(stringResource(when (l) { ModelLanguage.English -> R.string.models_language_en; ModelLanguage.Bangla -> R.string.models_language_bn; ModelLanguage.All -> R.string.models_language_all })) }, Modifier.testTag("models-language-${l.key}"))
         }
+    }
+}
+
+private val monoLabel = TextStyle(fontFamily = TalktoMono, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+
+/** The model that hears the next recording: a ruled block, not a card. */
+@Composable
+private fun InUse(row: ModelRow?, others: List<ModelRow>, vm: ModelsViewModel) {
+    val scheme = MaterialTheme.colorScheme
+    HorizontalDivider(Modifier.padding(top = 12.dp), color = ruleColor())
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).testTag("models-inuse"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.models_inuse_label), style = monoLabel, color = scheme.onSurfaceVariant)
+        if (row == null) {
+            Text(stringResource(R.string.models_inuse_none), Modifier.testTag("models-inuse-none"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+        } else {
+            Text(row.info.name, Modifier.testTag("models-inuse-name"), style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp), fontWeight = FontWeight.ExtraBold)
+            Text(languagesOf(row.info), style = monoLabel, color = scheme.onSurfaceVariant)
+            Meters(row, "inuse-")
+            var menu by remember { mutableStateOf(false) }
+            if (others.isNotEmpty()) Box {
+                OutlinedButton({ menu = true }, Modifier.testTag("models-inuse-switch")) { Text(stringResource(R.string.models_switch)) }
+                DropdownMenu(menu, { menu = false }) {
+                    others.forEach { o -> DropdownMenuItem({ Text(o.info.name) }, { vm.use(o.info.id); menu = false }, Modifier.testTag("models-switch-${o.info.id}")) }
+                }
+            }
+        }
+    }
+    HorizontalDivider(color = ruleColor())
+}
+
+private fun languagesOf(m: ModelInfo): String = buildList {
+    if (m.english) add("English")
+    if (m.bangla) add("বাংলা")
+    val n = m.languageCount
+    if (n != null && n > 2) add("$n languages")
+}.joinToString(" · ")
+
+@Composable
+private fun SectionHead(section: ModelSection, count: Int) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 18.dp).padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 40.dp).testTag("models-section-${section.key}"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(stringResource(when (section) { ModelSection.Best -> R.string.models_section_best; ModelSection.Tone -> R.string.models_section_tone; ModelSection.Small -> R.string.models_section_small; ModelSection.More -> R.string.models_section_more }), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text("$count", fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Three neutral bars: accuracy, speed, size. An unmeasured one keeps an empty track and says so. [prefix] separates the hero's tags from the card's. */
+@Composable
+private fun Meters(r: ModelRow, prefix: String = "") {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        MeterBar(stringResource(R.string.meter_acc), r.accuracy, "${prefix}meter-acc-${r.info.id}")
+        MeterBar(stringResource(R.string.meter_spd), r.speed, "${prefix}meter-spd-${r.info.id}")
+        MeterBar(stringResource(R.string.meter_size), r.size, "${prefix}meter-size-${r.info.id}")
+    }
+}
+
+@Composable
+private fun MeterBar(label: String, meter: Meter, tag: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$label ${meter.text}" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(label, Modifier.width(38.dp), style = monoLabel, color = scheme.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(scheme.surfaceContainerHighest)) {
+                meter.fill?.let { Box(Modifier.fillMaxWidth(it).height(4.dp).background(scheme.onSurface)) }
+            }
+            Text(meter.text, Modifier.testTag(tag), style = monoLabel, color = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onDetails: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().testTag("model-card-${r.info.id}")) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().clickable(onClick = onDetails).testTag("model-open-${r.info.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.info.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.ExtraBold)
+                    Text(stringResource(if (r.info.tones) R.string.models_tone_yes else R.string.models_tone_no), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                }
+                Text(r.info.blurb, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Meters(r)
+            if (!r.info.phoneTested) Row(Modifier.testTag("phone-status-${r.info.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Lucide.Laptop, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
+                Text(stringResource(R.string.models_phone_untested), style = monoLabel, color = scheme.onSurfaceVariant)
+            }
+            when {
+                !r.supported -> Text(stringResource(R.string.models_unavailable), color = scheme.onSurfaceVariant)
+                r.progress != null -> DownloadBar(r, vm)
+                r.installed -> if (r.inUse) Text(stringResource(R.string.models_in_use), Modifier.padding(top = 4.dp).testTag("model-inuse-${r.info.id}"), color = scheme.onSurface, fontWeight = FontWeight.SemiBold)
+                    else Button({ vm.use(r.info.id) }, Modifier.testTag("use-${r.info.id}")) { Text(stringResource(R.string.models_use)) }
+                else -> {
+                    if (r.partial) Text(stringResource(R.string.models_paused), style = MaterialTheme.typography.bodySmall)
+                    r.error?.let { Text(stringResource(R.string.models_failed, it), color = scheme.error, style = MaterialTheme.typography.bodySmall) }
+                    val label = stringResource(R.string.models_download, sizeText(r.info.downloadMb))
+                    // Only the model this phone would pick gets the filled button; the others are quieter.
+                    if (r.info.id == vm.recommendedId) Button({ vm.download(r.info.id) }, Modifier.testTag("download-${r.info.id}")) { Text(label) }
+                    else FilledTonalButton({ vm.download(r.info.id) }, Modifier.testTag("download-${r.info.id}")) { Text(label) }
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
+    }
+}
+
+/** The download as a 3dp line under the row, the percentage in mono and a cancel X. */
+@Composable
+private fun DownloadBar(r: ModelRow, vm: ModelsViewModel) {
+    val p = r.progress ?: return
+    val shown by animateFloatAsState(p.coerceAtLeast(0f), tween(if (LocalReducedMotion.current) 0 else 250, easing = LinearEasing), label = "download")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val bar = Modifier.weight(1f).height(3.dp).testTag("download-progress-${r.info.id}")
+        if (p >= 0) LinearProgressIndicator(progress = { shown }, bar, drawStopIndicator = {}) else LinearProgressIndicator(bar)
+        Text(if (p >= 0) "%d %%".format((p * 100).toInt()) else "…", Modifier.testTag("download-percent-${r.info.id}"), style = monoLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton({ vm.cancel(r.info.id) }, Modifier.testTag("download-cancel-${r.info.id}")) { Icon(Lucide.X, stringResource(R.string.models_cancel)) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun DetailsSheet(r: ModelRow, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val m = r.info
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), modifier = Modifier.testTag("model-details-${m.id}")) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(m.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp), fontWeight = FontWeight.ExtraBold)
+            Text(m.blurb, style = MaterialTheme.typography.bodyMedium)
+            DetailLine(R.string.models_d_licence, m.license, "details-licence")
+            DetailLine(R.string.models_d_revision, r.revision ?: "—", "details-revision", mono = true)
+            DetailLine(R.string.models_d_size, r.size.text, "details-size")
+            DetailLine(R.string.models_d_languages, m.languages, "details-languages")
+            DetailLine(R.string.models_d_tone, stringResource(if (m.tones) R.string.models_tone_yes else R.string.models_tone_no), "details-tone")
+            DetailLine(R.string.models_d_english, m.wer?.let { "%.1f %% WER · %s".format(it, m.pcRtfx?.let { x -> "%.1fx real time (PC)".format(x) } ?: "speed not measured") } ?: if (m.english) "not measured" else "not for English", "details-english")
+            DetailLine(R.string.models_d_bangla, if (m.bangla) m.bnCer?.let { "%.1f %% CER · %.1f %% WER".format(it, m.bnWer ?: Double.NaN) } ?: "not measured" else "not for Bangla", "details-bangla")
+            if (!m.phoneTested) Text(stringResource(R.string.models_phone_untested), style = monoLabel, color = scheme.onSurfaceVariant)
+            if (r.installed) OutlinedButton(onDelete, Modifier.testTag("model-delete-${m.id}")) { Text(stringResource(R.string.models_remove, m.name)) }
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: Int, value: String, tag: String, mono: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(label), Modifier.width(96.dp), style = monoLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, Modifier.weight(1f).testTag(tag), style = if (mono) monoLabel.copy(fontSize = 12.sp) else MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -221,7 +291,7 @@ private fun CleanupCard(r: CleanupRow, vm: ModelsViewModel) {
     val m = r.model
     Column(Modifier.fillMaxWidth().testTag("cleanup-model-${m.id}")) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 if (r.auto) Text(stringResource(R.string.cleanup_auto_pick), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
@@ -248,63 +318,12 @@ private fun CleanupCard(r: CleanupRow, vm: ModelsViewModel) {
 }
 
 @Composable
-private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onRemove: () -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag("model-${r.info.id}")) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(r.info.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                Text(stringResource(if (r.info.tones) R.string.models_tone_yes else R.string.models_tone_no), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(r.info.blurb, style = MaterialTheme.typography.bodyMedium)
-            if (r.crowns.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                r.crowns.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 2.dp)) }
-            }
-            Text(facts(r), Modifier.testTag("facts-${r.info.id}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!r.info.phoneTested) Text(stringResource(R.string.models_phone_untested), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            when {
-                !r.supported -> Text(stringResource(R.string.models_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                r.progress != null -> {
-                    if (r.progress >= 0) LinearProgressIndicator(progress = { r.progress }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
-                    OutlinedButton({ vm.cancel(r.info.id) }) { Text(stringResource(R.string.models_cancel)) }
-                }
-                r.installed -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (r.selected) Text(stringResource(R.string.models_in_use), Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.primary)
-                    else Button({ vm.use(r.info.id) }) { Text(stringResource(R.string.models_use)) }
-                    TextButton(onRemove) { Text(stringResource(R.string.models_remove, r.info.name)) }
-                }
-                else -> {
-                    if (r.partial) Text(stringResource(R.string.models_paused), style = MaterialTheme.typography.bodySmall)
-                    r.error?.let { Text(stringResource(R.string.models_failed, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    val label = stringResource(R.string.models_download, sizeText(r.info.downloadMb))
-                    // Only the model this phone would pick gets the filled button; the others are quieter.
-                    if (r.info.id == vm.recommendedId) Button({ vm.download(r.info.id) }, Modifier.testTag("download-${r.info.id}")) { Text(label) }
-                    else androidx.compose.material3.FilledTonalButton({ vm.download(r.info.id) }, Modifier.testTag("download-${r.info.id}")) { Text(label) }
-                }
-            }
-        }
-        HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
-    }
-}
-
-/** "#2 of 17 · 3.5 % word errors (PC, English) · 4.1× real time (this phone) · 1.1 GB (this phone) · CC-BY-4.0" */
-@Composable
-private fun facts(r: ModelRow): String {
-    val parts = ArrayList<String>()
-    if (r.total > 0) parts += stringResource(R.string.models_rank, r.position, r.total)
-    r.info.wer?.let { parts += stringResource(R.string.models_wer, "%.1f".format(it)) }
-    r.rtfx?.let { parts += stringResource(if (r.rtfxOnPhone) R.string.models_speed_phone else R.string.models_speed_pc, "%.1f".format(it)) }
-    r.memoryMb?.let { parts += stringResource(if (r.memoryOnPhone) R.string.models_memory_phone else R.string.models_memory_pc, "%.1f GB".format(it / 1024.0)) }
-    parts += r.info.license
-    return parts.joinToString(" · ")
-}
-
-@Composable
 private fun MeasureRow(vm: ModelsViewModel) {
     val measuringId by vm.measuringId.collectAsStateWithLifecycle()
     if (!vm.hasInstalled()) return
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton({ vm.measureAll() }, enabled = measuringId == null, modifier = Modifier.testTag("models-measure")) {
-            Text(if (measuringId == null) stringResource(R.string.models_measure) else stringResource(R.string.models_measuring, androidx.compose.runtime.remember(measuringId) { ModelCatalog.find(measuringId)?.name ?: "" }))
+            Text(if (measuringId == null) stringResource(R.string.models_measure) else stringResource(R.string.models_measuring, remember(measuringId) { ModelCatalog.find(measuringId)?.name ?: "" }))
         }
         Text(stringResource(R.string.models_measure_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

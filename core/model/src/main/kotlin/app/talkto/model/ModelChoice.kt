@@ -14,7 +14,8 @@ object AutoPick {
      */
     fun speech(hw: HardwareProfile, preferTone: Boolean, language: String, available: (ModelInfo) -> Boolean = ModelCatalog::isSupported): String {
         val order: List<String> = when {
-            language == "bn" -> if (hw.totalMb >= 6144) listOf("dolphin-small", "bangla-vosk", "omnilingual-1b", "omnilingual-300m", "indic-bn") else listOf("dolphin-small", "bangla-vosk", "omnilingual-300m", "indic-bn")
+            // Bangla: the lowest measured character-error rate among the models this phone can hold (a model may use a quarter of its RAM).
+            language == "bn" -> ModelCatalog.all.filter { it.bangla && AutoProfiles.memoryMb(it) <= hw.totalMb / 4 }.sortedBy { it.bnCer ?: 999.0 }.map { it.id }.ifEmpty { listOf("bangla-vosk") }
             language != "en" -> if (hw.totalMb >= 4096) listOf("parakeet-v3", "whisper-turbo", "whisper-small") else listOf("whisper-small", "whisper-tiny")
             preferTone && hw.totalMb >= 3072 -> listOf(EngineModels.SMALL)
             hw.totalMb >= 4096 -> listOf("parakeet-v3", EngineModels.SMALL)
@@ -48,8 +49,8 @@ object AutoProfiles {
 
     /**
      * The model Auto uses right now, among those downloaded and runnable here, or null when there is none (the caller keeps the user's choice).
-     * Models need 30% headroom over free memory; if none fits, the smallest is used. Quality takes the lowest word-error rate (for Bangla the
-     * editorial order, since no Bangla benchmark was run), then a model that hears tone; Speed takes the fastest, then the smallest download.
+     * Models need 30% headroom over free memory; if none fits, the smallest is used. Quality takes the lowest word-error rate (for Bangla the lowest
+     * measured character-error rate), then a model that hears tone; Speed takes the fastest, then the smallest download.
      * Only models that speak the language setting count.
      */
     fun pick(
@@ -62,7 +63,7 @@ object AutoProfiles {
         val fits = all.filter { memoryMb(it, phone) * 1.3 <= hw.availMb }.ifEmpty { listOf(all.minBy { memoryMb(it, phone) }) }
         return when (profile) {
             AutoProfile.Quality ->
-                if (language == "bn") fits.minBy { it.banglaRank ?: 99 }
+                if (language == "bn") fits.minBy { it.bnCer ?: 999.0 }
                 else fits.minWith(compareBy<ModelInfo>({ it.wer ?: 50.0 }, { if (it.tones) 0 else 1 }))
             else -> fits.maxWith(compareBy<ModelInfo>({ ModelRanking.speedOf(it, phone) ?: 0.0 }, { -it.downloadMb }))
         }.id
@@ -103,7 +104,7 @@ object ModelRanking {
     /**
      * Order for the Models page. Models that speak [language] come first. Speed, Accuracy and Memory sort by that one criterion (unknown last);
      * Recommended averages a model's positions over the criteria it has, needing at least two of the three, the others go last in catalogue order.
-     * For Bangla, Recommended is the editorial Bangla order. Size is smallest first, Languages most first; ties by name.
+     * For Bangla, Recommended is the lowest measured Bangla character-error rate. Size is smallest first, Languages most first; ties by name.
      */
     fun order(
         models: List<ModelInfo>, by: RankBy, available: (ModelInfo) -> Boolean = ModelCatalog::isSupported,
@@ -113,7 +114,7 @@ object ModelRanking {
         val acc = positions(models, { it.wer }, false)
         val mem = positions(models, { memoryOf(it, phone)?.toDouble() }, false)
         val rest: Comparator<ModelInfo> = when (by) {
-            RankBy.Recommended -> if (language == "bn") compareBy({ it.banglaRank ?: 99 }) else compareBy {
+            RankBy.Recommended -> if (language == "bn") compareBy({ it.bnCer ?: 999.0 }) else compareBy {
                 val p = listOfNotNull(speed[it.id], acc[it.id], mem[it.id])
                 if (p.size >= 2) p.average() else 1000.0
             }

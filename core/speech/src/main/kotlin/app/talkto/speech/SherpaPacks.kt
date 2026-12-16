@@ -1,8 +1,8 @@
 package app.talkto.speech
 
 /**
- * The speech models that run on sherpa-onnx (ONNX Runtime): Whisper, Parakeet, SenseVoice, Dolphin, Omnilingual, Qwen3-ASR, Cohere, IndicConformer
- * and the Bengali Vosk zipformer. Each file is pinned to a Hugging Face revision and a SHA-256 (the hashes come from the repository's own file
+ * The speech models that run on sherpa-onnx (ONNX Runtime): Whisper, Parakeet, SenseVoice, Dolphin, Omnilingual, Qwen3-ASR, Cohere, IndicConformer,
+ * the Bengali Vosk zipformer and a Bengali FastConformer. Each file is pinned to a Hugging Face revision and a SHA-256 (the hashes come from the repository's own file
  * list, or were computed from the pinned small file), so a model that changes upstream cannot change what runs here. Files download one by
  * one into `models/sherpa/<id>/`, like the Kitten packs; nothing is a tar archive, so nothing has to be unpacked on the phone.
  */
@@ -62,6 +62,10 @@ object SherpaPacks {
             "tokens.txt" to "6f3a4d64d7da07e7dd7f3fd679e07607be3ec149d1b807726dbb8bbcc80a9fe1"),
         sherpa("indic-bn", "NiranjanYadavIN/indicconformer-sherpa-onnx", "dc0fe4b4f11c4970a76b2935a4191d7da3d128cc",
             "bn/model.int8.onnx" to "e9120a534f69df065314be468bf15579f1b92a4cd8c07ad119b80b69244718a8",
-            "tokens.txt" to "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2")
+            "tokens.txt" to "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2"),
+        // 0.7 P10: a NeMo FastConformer CTC for Bangla (SayedShaun/stt_bn_fastconformer_ctc_large, CC-BY-4.0) converted to ONNX int8 by a third party; the commit and both hashes are pinned.
+        sherpa("fastconformer-bn", "Sporer/sherpa-onnx-nemo-fastconformer-ctc-bn-int8", "336395654289ad90945ea2273327802aa1c3e0e9",
+            "model.int8.onnx" to "f2edfde36279e8bc7a37e11440a88272d09cc7912ed211b93784a75cf05db4cc",
+            "tokens.txt" to "b0acf5fa08b62a2874aed9420d2d404190bb52e0568f616deeae12aa736c5ba6"),
     )
 }

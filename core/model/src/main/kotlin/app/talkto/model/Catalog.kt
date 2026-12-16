@@ -31,8 +31,10 @@ data class ModelInfo(
     val english: Boolean = true,
     /** Run on the real phone (the Vivo X200). Every sherpa-onnx model so far was only run on the emulator. */
     val phoneTested: Boolean = false,
-    /** My order of the Bangla models (1 is best). A check of two synthetic Bangla sentences (23 words) gave word errors of Vosk 0 %, Dolphin 4 %, Omnilingual 1B 9 %, Omnilingual 300M 13 %, IndicConformer 13 %. That is too small to prove much, so Dolphin, a far bigger model trained on much more speech, is ranked first by judgment, not measurement; real voices may order them differently. */
-    val banglaRank: Int? = null,
+    /** Bangla accuracy measured on the PC by `scripts/eval-bangla.ps1` (FLEURS bn_in test, 150 clips, sherpa-onnx 2.0.4, CPU, 4 threads): character and word error in percent, and times faster than real time. Null until measured; `docs/results/bangla-eval.md` has the run. */
+    val bnCer: Double? = null,
+    val bnWer: Double? = null,
+    val bnRtfx: Double? = null,
 ) {
     /** Whether the model can be used for [language] at all: English and Bangla are enforced (Kitten cannot hear Bangla); for any other setting every model may try. */
     fun hears(language: String): Boolean = language !in setOf("en", "bn") || speaks(language)
@@ -100,20 +102,23 @@ object ModelCatalog {
             "Alibaba's SenseVoice: very fast, also names the mood (happy, sad, angry...) of what you said. Chinese, English, Japanese, Korean, Cantonese.",
             "5 languages.", "Model licence of FunAudioLLM", tones = true, languageCount = 5),
         ModelInfo("indic-bn", "IndicConformer Bangla", "sherpa", "int8", 189, "0.5 GB",
-            "AI4Bharat's IndicConformer for Bangla (Bengali): made for Indian languages. Dropped the first word of short clips in the check made here. No punctuation.",
-            "Bangla only.", "MIT (AI4Bharat)", tones = false, languageCount = 1, bangla = true, english = false, banglaRank = 5),
+            "AI4Bharat's IndicConformer for Bangla, made for Indian languages: the most accurate Bangla model measured here. No punctuation, no English.",
+            "Bangla only.", "MIT (AI4Bharat)", tones = false, languageCount = 1, bangla = true, english = false, bnCer = 4.05, bnWer = 15.77, bnRtfx = 29.7),
+        ModelInfo("fastconformer-bn", "FastConformer Bangla", "sherpa", "int8", 132, "",
+            "A NeMo FastConformer trained for Bangla and converted to int8: the second most accurate Bangla model measured here, the fastest of them, and smaller than IndicConformer. No punctuation, no English.",
+            "Bangla only.", "CC-BY-4.0 (SayedShaun; converted by Sporer)", tones = false, languageCount = 1, bangla = true, english = false, bnCer = 4.82, bnWer = 18.77, bnRtfx = 55.8),
         ModelInfo("omnilingual-300m", "Omnilingual 300M", "sherpa", "int8", 349, "0.8 GB",
-            "Meta's Omnilingual ASR: over 1,600 languages, Bangla included, in a small download. No punctuation. Some spelling slips in Bangla.",
-            "1,600+ languages.", "Apache-2.0", tones = false, languageCount = 1600, bangla = true, banglaRank = 4),
+            "Meta's Omnilingual ASR: over 1,600 languages, Bangla included, in a small download. Middle of the field for Bangla in the check made here. No punctuation.",
+            "1,600+ languages.", "Apache-2.0", tones = false, languageCount = 1600, bangla = true, bnCer = 9.05, bnWer = 34.97, bnRtfx = 9.0),
         ModelInfo("omnilingual-1b", "Omnilingual 1B", "sherpa", "int8", 985, "1.4 GB",
-            "The bigger Omnilingual: better with Bangla and rarer languages, 3x the size. No punctuation.",
-            "1,600+ languages.", "Apache-2.0", tones = false, languageCount = 1600, bangla = true, banglaRank = 3),
+            "The bigger Omnilingual: clearly better with Bangla than the 300M one, 3x the size, and still behind the Bangla-only models. No punctuation.",
+            "1,600+ languages.", "Apache-2.0", tones = false, languageCount = 1600, bangla = true, bnCer = 6.33, bnWer = 26.24, bnRtfx = 3.7),
         ModelInfo("dolphin-small", "Dolphin Small", "sherpa", "int8", 239, "0.7 GB",
-            "DataoceanAI's Dolphin: 40 Asian languages including Bangla, and Chinese dialects. The most accurate Bangla model in the check made here; not for English.",
-            "40 Asian languages.", "Apache-2.0", tones = false, languageCount = 40, bangla = true, banglaRank = 1),
+            "DataoceanAI's Dolphin: 40 Asian languages including Bangla, and Chinese dialects. The least accurate for Bangla in the check made here, so choose it for its other languages; not for English.",
+            "40 Asian languages.", "Apache-2.0", tones = false, languageCount = 40, bangla = true, bnCer = 12.78, bnWer = 35.11, bnRtfx = 26.8),
         ModelInfo("bangla-vosk", "Bangla Vosk (live)", "sherpa", "int8", 90, "0.4 GB",
-            "A small streaming Bangla model from Alpha Cephei: quick and exact on the check made here, but a small model, so noisy rooms may trip it. No punctuation, no English.",
-            "Bangla only.", "Apache-2.0", tones = false, languageCount = 1, bangla = true, english = false, banglaRank = 2),
+            "A small streaming Bangla model from Alpha Cephei: the smallest download of the Bangla models and accurate for its size, but a small model, so noisy rooms may trip it. No punctuation, no English.",
+            "Bangla only.", "Apache-2.0", tones = false, languageCount = 1, bangla = true, english = false, bnCer = 7.29, bnWer = 21.94, bnRtfx = 41.0),
     )
 
     fun find(id: String?): ModelInfo? = all.firstOrNull { it.id == id }
