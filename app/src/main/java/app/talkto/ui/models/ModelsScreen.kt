@@ -94,10 +94,15 @@ class ModelDownloads @Inject constructor(private val store: ModelStore) {
 
 data class CleanupRow(val model: CleanupModel, val installed: Boolean, val progress: Float?, val error: String?, val chosen: Boolean, val auto: Boolean)
 
-data class ModelRow(val info: ModelInfo, val installed: Boolean, val progress: Float?, val selected: Boolean, val error: String?, val supported: Boolean, val partial: Boolean)
+/** One card on the Models page: the model, where it stands, and the numbers behind its rank (each says whether it was measured on this phone or on the PC). */
+data class ModelRow(
+    val info: ModelInfo, val installed: Boolean, val progress: Float?, val selected: Boolean, val error: String?, val supported: Boolean, val partial: Boolean,
+    val position: Int = 0, val total: Int = 0, val crowns: List<String> = emptyList(),
+    val rtfx: Double? = null, val rtfxOnPhone: Boolean = false, val memoryMb: Int? = null, val memoryOnPhone: Boolean = false,
+)
 
 @HiltViewModel
-class ModelsViewModel @Inject constructor(private val store: ModelStore, private val downloads: ModelDownloads, private val settings: app.talkto.ui.settings.SettingsRepository) : ViewModel() {
+class ModelsViewModel @Inject constructor(private val store: ModelStore, private val downloads: ModelDownloads, private val settings: app.talkto.ui.settings.SettingsRepository, private val measuring: app.talkto.speech.ModelMeasuring) : ViewModel() {
     /** The speech model Auto would pick for this phone. */
     val recommendedId: String = app.talkto.model.AutoPick.speech(app.talkto.model.HardwareProfile(CleanupHardware.totalMb, 0), true, settings.language)
     /** 0 = speech models, 1 = cleanup models. */
@@ -115,12 +120,35 @@ class ModelsViewModel @Inject constructor(private val store: ModelStore, private
     private val selection = MutableStateFlow(store.selected)
     val rank = MutableStateFlow(RankBy.Recommended)
     val filter = MutableStateFlow(ModelFilter.All)
-    val rows: StateFlow<List<ModelRow>> = combine(downloads.progress, downloads.errors, downloads.changes, selection, combine(rank, filter) { r, f -> r to f }) { prog, err, _, sel, (by, flt) ->
+    private val phone = MutableStateFlow(store.measures())
+    /** The model being measured on this phone right now, if any. */
+    val measuringId = MutableStateFlow<String?>(null)
+    val rows: StateFlow<List<ModelRow>> = combine(downloads.progress, downloads.errors, downloads.changes, selection, combine(rank, filter, phone) { r, f, p -> Triple(r, f, p) }) { prog, err, _, sel, (by, flt, ph) ->
         val installed = ModelCatalog.all.filter { store.isInstalled(it.id) }.map { it.id }.toSet()
-        ModelRanking.order(ModelCatalog.all, by).filter { ModelRanking.matches(it, flt, installed) }.map { m ->
-            ModelRow(m, m.id in installed, prog[m.id], sel == m.id, err[m.id], ModelCatalog.isSupported(m), store.packDir(m.id)?.let { d -> d.exists() && m.id !in installed } ?: false)
+        val language = settings.language
+        val ordered = ModelRanking.order(ModelCatalog.all, by, language = language, phone = ph)
+        ordered.filter { ModelRanking.matches(it, flt, installed) }.map { m ->
+            ModelRow(
+                m, m.id in installed, prog[m.id], sel == m.id, err[m.id], ModelCatalog.isSupported(m), store.packDir(m.id)?.let { d -> d.exists() && m.id !in installed } ?: false,
+                position = ordered.indexOf(m) + 1, total = ordered.size, crowns = ModelRanking.crowns(m, ModelCatalog.all, ph),
+                rtfx = ModelRanking.speedOf(m, ph), rtfxOnPhone = m.id in ph, memoryMb = ModelRanking.memoryOf(m, ph), memoryOnPhone = m.id in ph,
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Runs the test clip through every downloaded model that can run for real here, one after another, and keeps the numbers. */
+    fun measureAll() {
+        if (measuringId.value != null) return
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                for (m in ModelCatalog.all.filter { store.isInstalled(it.id) }) {
+                    measuringId.value = m.id
+                    runCatching { measuring.measure(m.id) }.getOrNull()?.let { phone.value = store.measures() }
+                }
+            } finally { measuringId.value = null }
+        }
+    }
+    fun hasInstalled(): Boolean = ModelCatalog.all.any { store.isInstalled(it.id) }
 
     fun download(id: String) = downloads.start(id)
     fun cancel(id: String) = downloads.cancel(id)
@@ -141,6 +169,7 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
             if (tab == 0) {
                 item { Text(stringResource(R.string.models_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 item { SortAndFilter(vm) }
+                item { MeasureRow(vm) }
                 if (rows.isEmpty()) item { Text(stringResource(R.string.models_no_match), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(rows, key = { it.info.id }) { r -> Box(Modifier.animateItem()) { ModelCard(r, vm, onRemove = { removing = r.info }) } }
             } else {
@@ -166,12 +195,12 @@ private fun SortAndFilter(vm: ModelsViewModel) {
     val flt by vm.filter.collectAsStateWithLifecycle()
     androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RankBy.entries.forEach { r -> FilterChip(by == r, { vm.rank.value = r }, { Text(stringResource(when (r) { RankBy.Recommended -> R.string.sort_recommended; RankBy.Size -> R.string.sort_size; RankBy.Languages -> R.string.sort_languages })) }, Modifier.testTag("sort-${r.name}")) }
+            RankBy.entries.forEach { r -> FilterChip(by == r, { vm.rank.value = r }, { Text(stringResource(when (r) { RankBy.Recommended -> R.string.sort_recommended; RankBy.Speed -> R.string.sort_speed; RankBy.Accuracy -> R.string.sort_accuracy; RankBy.Memory -> R.string.sort_memory; RankBy.Size -> R.string.sort_size; RankBy.Languages -> R.string.sort_languages })) }, Modifier.testTag("sort-${r.name}")) }
         }
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { item {
             ModelFilter.entries.filter { it != ModelFilter.All }.forEach { f ->
                 FilterChip(flt == f, { vm.filter.value = if (flt == f) ModelFilter.All else f }, {
-                    Text(stringResource(when (f) { ModelFilter.Downloaded -> R.string.filter_downloaded; ModelFilter.EnglishOnly -> R.string.filter_english; ModelFilter.ManyLanguages -> R.string.filter_many; ModelFilter.SensesTone -> R.string.filter_senses_tone; ModelFilter.Under500Mb -> R.string.filter_under_500; ModelFilter.All -> R.string.filter_all }))
+                    Text(stringResource(when (f) { ModelFilter.Downloaded -> R.string.filter_downloaded; ModelFilter.EnglishOnly -> R.string.filter_english; ModelFilter.ManyLanguages -> R.string.filter_many; ModelFilter.SensesTone -> R.string.filter_senses_tone; ModelFilter.Under500Mb -> R.string.filter_under_500; ModelFilter.Bangla -> R.string.filter_bangla; ModelFilter.All -> R.string.filter_all }))
                 }, Modifier.testTag("filter-${f.name}"))
             }
         } }
@@ -227,7 +256,11 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onRemove: () -> Unit) {
                 Text(stringResource(if (r.info.tones) R.string.models_tone_yes else R.string.models_tone_no), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(r.info.blurb, style = MaterialTheme.typography.bodyMedium)
-            Text(r.info.license, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (r.crowns.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                r.crowns.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 2.dp)) }
+            }
+            Text(facts(r), Modifier.testTag("facts-${r.info.id}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!r.info.phoneTested) Text(stringResource(R.string.models_phone_untested), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 !r.supported -> Text(stringResource(R.string.models_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 r.progress != null -> {
@@ -250,6 +283,30 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onRemove: () -> Unit) {
             }
         }
         HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
+    }
+}
+
+/** "#2 of 17 · 3.5 % word errors (PC, English) · 4.1× real time (this phone) · 1.1 GB (this phone) · CC-BY-4.0" */
+@Composable
+private fun facts(r: ModelRow): String {
+    val parts = ArrayList<String>()
+    if (r.total > 0) parts += stringResource(R.string.models_rank, r.position, r.total)
+    r.info.wer?.let { parts += stringResource(R.string.models_wer, "%.1f".format(it)) }
+    r.rtfx?.let { parts += stringResource(if (r.rtfxOnPhone) R.string.models_speed_phone else R.string.models_speed_pc, "%.1f".format(it)) }
+    r.memoryMb?.let { parts += stringResource(if (r.memoryOnPhone) R.string.models_memory_phone else R.string.models_memory_pc, "%.1f GB".format(it / 1024.0)) }
+    parts += r.info.license
+    return parts.joinToString(" · ")
+}
+
+@Composable
+private fun MeasureRow(vm: ModelsViewModel) {
+    val measuringId by vm.measuringId.collectAsStateWithLifecycle()
+    if (!vm.hasInstalled()) return
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton({ vm.measureAll() }, enabled = measuringId == null, modifier = Modifier.testTag("models-measure")) {
+            Text(if (measuringId == null) stringResource(R.string.models_measure) else stringResource(R.string.models_measuring, androidx.compose.runtime.remember(measuringId) { ModelCatalog.find(measuringId)?.name ?: "" }))
+        }
+        Text(stringResource(R.string.models_measure_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

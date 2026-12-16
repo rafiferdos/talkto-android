@@ -25,15 +25,16 @@ object WordList {
         // entry can see an earlier one's replacement.
         for (e in entries.filter { it.find.isNotBlank() }.sortedByDescending { it.find.length }) {
             // Word boundaries only where the find text itself starts/ends with a word character.
-            val left = if (isWordChar(e.find.first())) """(?<![\p{L}\p{N}_])""" else ""
-            val right = if (isWordChar(e.find.last())) """(?![\p{L}\p{N}_])""" else ""
+            val left = if (isWordChar(e.find.first())) """(?<![\p{L}\p{M}\p{N}_])""" else ""
+            val right = if (isWordChar(e.find.last())) """(?![\p{L}\p{M}\p{N}_])""" else ""
             val replacement = e.replace
             result = Regex(left + Regex.escape(e.find) + right, RegexOption.IGNORE_CASE).replace(result) { replacement }
         }
         return result
     }
 
-    private fun isWordChar(c: Char) = c.isLetterOrDigit() || c == '_'
+    /** Letters, digits and underscore, and the vowel signs that Bangla and other Indic scripts attach to letters (marks). */
+    private fun isWordChar(c: Char) = c.isLetterOrDigit() || c == '_' || Character.getType(c).let { it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt() }
 }
 
 /** The first words of what was just inserted, as the keyboard and capsule show them (“Please remind me to send the…”). */

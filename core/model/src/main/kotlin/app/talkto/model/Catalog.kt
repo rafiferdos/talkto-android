@@ -21,7 +21,26 @@ data class ModelInfo(
     val languageCount: Int? = null,
     val engine: String = id,
     val plainJson: Boolean = false,
-)
+    /** Word errors in percent on 40 LibriSpeech clips, measured on the desktop PC (English, CPU). The same model family, not always the same file. */
+    val wer: Double? = null,
+    /** Speed on that PC, times faster than real time. Only a reference: this phone's own number (see ModelMeasure) wins when it exists. */
+    val pcRtfx: Double? = null,
+    /** Hears Bengali (Bangla). */
+    val bangla: Boolean = false,
+    /** False for a model that cannot do English at all (the Bengali-only ones). */
+    val english: Boolean = true,
+    /** Run on the real phone (the Vivo X200). Every sherpa-onnx model so far was only run on the emulator. */
+    val phoneTested: Boolean = false,
+    /** My order of the Bangla models (1 is best). A check of two synthetic Bangla sentences (23 words) gave word errors of Vosk 0 %, Dolphin 4 %, Omnilingual 1B 9 %, Omnilingual 300M 13 %, IndicConformer 13 %. That is too small to prove much, so Dolphin, a far bigger model trained on much more speech, is ranked first by judgment, not measurement; real voices may order them differently. */
+    val banglaRank: Int? = null,
+) {
+    /** Whether the model is worth offering for a language setting: "en", "bn" or "auto" (any model that lists more than one language). */
+    fun speaks(language: String): Boolean = when (language) {
+        "en" -> english
+        "bn" -> bangla
+        else -> (languageCount ?: 1) > 1
+    }
+}
 
 object EngineModels {
     const val TINY = "kitten-asr-tiny"
@@ -40,63 +59,58 @@ object EngineModels {
 }
 
 object ModelCatalog {
-    /**
-     * Runners compiled into this build. A model whose runner is not here is listed but cannot be downloaded.
-     * Parakeet, Qwen3 and Whisper join after each one really transcribes on the phone (plan M7b).
-     */
-    val supportedRunners: Set<String> = setOf("kitten-asr")
+    /** Runners compiled into this build. A model whose runner is not here is listed but cannot be downloaded. */
+    val supportedRunners: Set<String> = setOf("kitten-asr", "sherpa")
 
     val all: List<ModelInfo> = listOf(
         ModelInfo("kitten-asr-tiny", "Kitten Tiny", "kitten-asr", "int4", 339, "1.0 GB",
             "The smallest and fastest. Plain text only: no tone, emotion or sound tags.",
             "English first; the model card also lists French, German, Spanish, Italian, Dutch, Polish, Portuguese, Russian.",
-            "No licence stated by the authors", tones = false, languageCount = 9),
+            "No licence stated by the authors", tones = false, languageCount = 9, wer = 8.11, pcRtfx = 13.01, phoneTested = true),
         ModelInfo("kitten-asr-small-enhanced", "Kitten Small", "kitten-asr", "int4", 583, "1.6 GB",
-            "Recommended. Senses how you said it: emotion, delivery, emphasis, pauses and sounds like sighs.",
+            "Recommended for English with tone. Senses how you said it: emotion, delivery, emphasis, pauses and sounds like sighs.",
             "English first; the model card also lists Spanish, German, Italian, French, Russian.",
-            "No licence stated by the authors", tones = true, languageCount = 6),
+            "No licence stated by the authors", tones = true, languageCount = 6, wer = 6.64, pcRtfx = 6.02, phoneTested = true),
         ModelInfo("kitten-asr-medium-enhanced", "Kitten Medium", "kitten-asr", "int4", 1395, "3.1 GB",
             "A little more accurate than Small, about twice as slow. Same tone sensing.",
             "English first; see the model card for others.",
-            "No licence stated by the authors", tones = true),
-        ModelInfo("parakeet", "Parakeet v3", "gguf-asr", "q4_k", 364, "",
-            "NVIDIA's Parakeet TDT 0.6B v3 (4-bit): fast, adds punctuation and capitals itself, 25 European languages. Plain text, no tone.",
-            "25 European languages.", "CC-BY-4.0", tones = false, languageCount = 25),
-        ModelInfo("parakeet-q8", "Parakeet v3 (high quality)", "gguf-asr", "q8_0", 637, "",
-            "Parakeet v3 with less compression. Same speed class.",
-            "25 European languages.", "CC-BY-4.0", tones = false, languageCount = 25, engine = "parakeet"),
-        ModelInfo("qwen3-asr", "Qwen3 ASR", "gguf-asr", "q4_k", 511, "",
-            "Alibaba's Qwen3-ASR 0.6B (4-bit): 30 languages, finds the language itself. Plain text, no tone.",
-            "30 languages.", "Apache-2.0", tones = false, languageCount = 30, plainJson = true),
-        ModelInfo("qwen3-asr-q8", "Qwen3 ASR (high quality)", "gguf-asr", "q8_0", 803, "",
-            "Qwen3 ASR with less compression. Same 30 languages.",
-            "30 languages.", "Apache-2.0", tones = false, languageCount = 30, plainJson = true, engine = "qwen3-asr"),
-        ModelInfo("whisper-turbo", "Whisper Turbo", "whisper", "q4_k", 475, "",
-            "OpenAI's Whisper large-v3-turbo (4-bit): the widest language coverage and very accurate, but slow on a phone CPU. Plain text.",
-            "About 99 languages.", "MIT", tones = false, languageCount = 99),
-        ModelInfo("whisper-turbo-q8", "Whisper Turbo (high quality)", "whisper", "q8_0", 834, "",
-            "Whisper Turbo with less compression. Same languages, slower.",
-            "About 99 languages.", "MIT", tones = false, languageCount = 99, engine = "whisper-turbo"),
-        ModelInfo("whisper-tiny-en", "Whisper Tiny (English)", "whisper", "q5_1", 30, "",
-            "Tiny English dictation for old phones. Smallest download here; least accurate.", "English only.", "MIT", tones = false, languageCount = 1),
-        ModelInfo("whisper-base-en", "Whisper Base (English)", "whisper", "q5_1", 56, "",
-            "Small English dictation, quick; fine for short notes.", "English only.", "MIT", tones = false, languageCount = 1),
-        ModelInfo("whisper-small-en", "Whisper Small (English)", "whisper", "q5_1", 181, "",
-            "Balanced English dictation; more accurate than the multilingual Small of the same size.", "English only.", "MIT", tones = false, languageCount = 1),
-        ModelInfo("whisper-small", "Whisper Small", "whisper", "q5_1", 181, "",
-            "Whisper Small in about 99 languages, in a small download.", "About 99 languages.", "MIT", tones = false, languageCount = 99),
-        ModelInfo("whisper-medium", "Whisper Medium", "whisper", "q5_0", 514, "",
-            "Accurate Whisper in about 99 languages; between Small and Large v3 in size.", "About 99 languages.", "MIT", tones = false, languageCount = 99),
-        ModelInfo("whisper-large-v3", "Whisper Large v3", "whisper", "q5_0", 1031, "",
-            "OpenAI's biggest Whisper, 99 languages. Most accurate Whisper, very slow on a phone.", "About 99 languages.", "MIT", tones = false, languageCount = 99),
-        ModelInfo("distil-whisper-large-v35", "Distil-Whisper Large v3.5", "whisper", "f16", 1449, "",
-            "Distilled Whisper Large v3, English only. The file is uncompressed (f16).", "English only.", "MIT", tones = false, languageCount = 1),
-        ModelInfo("indic-conformer", "IndicConformer", "indic", "q8_0", 0, "",
-            "AI4Bharat's multilingual model for Indian languages. Plain text.",
-            "Indian languages.", "MIT", tones = false),
-        ModelInfo("indic-conformer-nemo-hi", "IndicConformer Hindi", "indic", "f32", 0, "2.8 GB",
-            "AI4Bharat's Hindi-only model. Plain text.",
-            "Hindi.", "MIT", tones = false, languageCount = 1),
+            "No licence stated by the authors", tones = true, wer = 5.90, pcRtfx = 2.61, phoneTested = true),
+        ModelInfo("parakeet-v3", "Parakeet v3", "sherpa", "int8", 640, "1.1 GB",
+            "NVIDIA's Parakeet TDT 0.6B v3: very fast and accurate, writes punctuation and capitals itself, 25 European languages. Plain text.",
+            "25 European languages.", "CC-BY-4.0", tones = false, languageCount = 25, wer = 3.54, pcRtfx = 20.58),
+        ModelInfo("whisper-large-v3", "Whisper Large v3", "sherpa", "int8", 1693, "",
+            "OpenAI's biggest Whisper: the most accurate Whisper and about 99 languages, but a heavy download, slow on a phone, and it needs several GB of free memory (not measured here). Plain text.",
+            "About 99 languages.", "MIT", tones = false, languageCount = 99, wer = 3.69, pcRtfx = 0.40),
+        ModelInfo("whisper-turbo", "Whisper Turbo", "sherpa", "int8", 989, "1.8 GB",
+            "Whisper large-v3-turbo: close to Large v3 in accuracy, much faster, about 99 languages. Plain text.",
+            "About 99 languages.", "MIT", tones = false, languageCount = 99, wer = 4.57, pcRtfx = 0.64),
+        ModelInfo("qwen3-asr", "Qwen3 ASR", "sherpa", "int8", 941, "1.8 GB",
+            "Alibaba's Qwen3-ASR 0.6B: accurate, 30 languages, finds the language itself. Plain text.",
+            "30 languages (no Bengali).", "Apache-2.0", tones = false, languageCount = 30, plainJson = true, wer = 3.83, pcRtfx = 7.59),
+        ModelInfo("whisper-medium", "Whisper Medium", "sherpa", "int8", 902, "2.3 GB",
+            "Accurate Whisper in about 99 languages; between Small and Large in size.", "About 99 languages.", "MIT", tones = false, languageCount = 99, wer = 6.34, pcRtfx = 0.66),
+        ModelInfo("whisper-small", "Whisper Small", "sherpa", "int8", 358, "1.2 GB",
+            "Whisper Small in about 99 languages, in a small download.", "About 99 languages.", "MIT", tones = false, languageCount = 99, wer = 7.37, pcRtfx = 2.10),
+        ModelInfo("whisper-tiny", "Whisper Tiny", "sherpa", "int8", 99, "0.5 GB",
+            "The smallest Whisper, about 99 languages, for old phones. Least accurate.", "About 99 languages.", "MIT", tones = false, languageCount = 99),
+        ModelInfo("sense-voice", "SenseVoice", "sherpa", "int8", 228, "0.5 GB",
+            "Alibaba's SenseVoice: very fast, also names the mood (happy, sad, angry...) of what you said. Chinese, English, Japanese, Korean, Cantonese.",
+            "5 languages.", "Model licence of FunAudioLLM", tones = true, languageCount = 5),
+        ModelInfo("indic-bn", "IndicConformer Bangla", "sherpa", "int8", 189, "0.5 GB",
+            "AI4Bharat's IndicConformer for Bangla (Bengali): made for Indian languages. Dropped the first word of short clips in the check made here. No punctuation.",
+            "Bangla only.", "MIT (AI4Bharat)", tones = false, languageCount = 1, bangla = true, english = false, banglaRank = 5),
+        ModelInfo("omnilingual-300m", "Omnilingual 300M", "sherpa", "int8", 349, "0.8 GB",
+            "Meta's Omnilingual ASR: over 1,600 languages, Bangla included, in a small download. No punctuation. Some spelling slips in Bangla.",
+            "1,600+ languages.", "Apache-2.0", tones = false, languageCount = 1600, bangla = true, banglaRank = 4),
+        ModelInfo("omnilingual-1b", "Omnilingual 1B", "sherpa", "int8", 985, "1.4 GB",
+            "The bigger Omnilingual: better with Bangla and rarer languages, 3x the size. No punctuation.",
+            "1,600+ languages.", "Apache-2.0", tones = false, languageCount = 1600, bangla = true, banglaRank = 3),
+        ModelInfo("dolphin-small", "Dolphin Small", "sherpa", "int8", 239, "0.7 GB",
+            "DataoceanAI's Dolphin: 40 Asian languages including Bangla, and Chinese dialects. The most accurate Bangla model in the check made here; not for English.",
+            "40 Asian languages.", "Apache-2.0", tones = false, languageCount = 40, bangla = true, banglaRank = 1),
+        ModelInfo("bangla-vosk", "Bangla Vosk (live)", "sherpa", "int8", 90, "0.4 GB",
+            "A small streaming Bangla model from Alpha Cephei: quick and exact on the check made here, but a small model, so noisy rooms may trip it. No punctuation, no English.",
+            "Bangla only.", "Apache-2.0", tones = false, languageCount = 1, bangla = true, english = false, banglaRank = 2),
     )
 
     fun find(id: String?): ModelInfo? = all.firstOrNull { it.id == id }
@@ -110,12 +124,5 @@ object ModelCatalog {
     fun isSupported(m: ModelInfo): Boolean = m.runner in supportedRunners
 
     /** Plain-words reason a model cannot be downloaded in this build, or null if it can. */
-    fun unavailableReason(m: ModelInfo): String? {
-        if (isSupported(m)) return null
-        return if (m.runner == "indic") {
-            "Not available in this version. It needs a runner that is not built for Android yet, and the Hugging Face pack can be gated."
-        } else {
-            "Not available in this version yet. Its engine runner is not built into this release."
-        }
-    }
+    fun unavailableReason(m: ModelInfo): String? = if (isSupported(m)) null else "Not available in this version yet. Its engine runner is not built into this release."
 }

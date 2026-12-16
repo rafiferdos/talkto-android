@@ -31,6 +31,7 @@ data class NoteRow(
     val uid: String,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     val rev: Long = 0,
+    @ColumnInfo(name = "body_html") val bodyHtml: String? = null,
 )
 
 @Entity(

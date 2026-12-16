@@ -27,8 +27,8 @@ android {
         applicationId = "app.talkto"
         minSdk = 29
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.5.1"
+        versionCode = 9
+        versionName = "0.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The speech engine is arm64-only (plan section 1); the x86_64 emulator image runs the app with a fake engine,
         // so debug keeps x86_64 and release is arm64-only.
@@ -45,11 +45,17 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // -PminifyDebug runs R8 on the debug build, so the keep rules for the native libraries can be tried with the bench screen on the emulator.
+            if (project.hasProperty("minifyDebug")) {
+                isMinifyEnabled = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            }
         }
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // The speech engine only exists for arm64; every phone this app targets is arm64.
-            ndk { abiFilters += "arm64-v8a" }
+            // -PemulatorAbis keeps x86_64 so a minified build can be run on the emulator (never for a published APK).
+            if (!project.hasProperty("emulatorAbis")) ndk { abiFilters += "arm64-v8a" }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -77,6 +83,15 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))
     implementation(project(":core:speech"))
+    // LiteRT-LM drags in Play Asset Delivery and, through it, WorkManager, Room 2.5 and Play services: nothing here uses them, and WorkManager's database
+    // crashed the minified release build at start-up. Models are downloaded by ModelStore, not by Play.
+    implementation(libs.litertlm.android) {
+        exclude(group = "com.google.android.play")
+        exclude(group = "androidx.work")
+        exclude(group = "androidx.room")
+        exclude(group = "com.google.android.gms")
+    }
+    implementation(libs.rich.editor)
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

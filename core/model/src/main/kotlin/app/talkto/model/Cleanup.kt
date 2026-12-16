@@ -31,14 +31,34 @@ object CleanupStyles {
         CleanupStyleInfo(CleanupStyle.Custom, "Custom", "Your own instruction.", "", ""),
     )
 
-    /** The instruction for a style. [custom] is the user's own text, used for Custom. Smart must be resolved first (see [resolve]). */
-    fun prompt(style: CleanupStyle, custom: String = ""): String = when (style) {
-        CleanupStyle.Custom -> custom.ifBlank { prompt(CleanupStyle.Polish) }
-        CleanupStyle.Concise -> withExample(CleanupStyle.Concise, "You clean up dictated speech. Rewrite the user's text with correct punctuation and capitalization. Delete filler words (um, uh, like, you know), false starts and accidentally repeated words. Keep the meaning, every fact, name and number; add nothing.")
-        CleanupStyle.Organize -> withExample(CleanupStyle.Organize, "You organize dictated speech. Rewrite the user's text with correct punctuation and capitalization, delete filler words and repeated words, split it into short paragraphs, and turn spoken lists into a bulleted list (one '- ' item per line). Keep every fact, name and number; add nothing.")
-        CleanupStyle.Message -> withExample(CleanupStyle.Message, "You turn dictated speech into a short, clear, polite email or chat message. Fix punctuation and capitalization and delete filler words. Keep every fact, name and number; add nothing the user did not say.")
-        else -> withExample(CleanupStyle.Polish, "You clean up dictated speech. Fix punctuation, capitalization and obvious speech-recognition mistakes, and delete filler words such as um and uh. Keep the user's own wording, every fact, name and number; add nothing.")
+    /**
+     * What the model is told about the speaker and the text, so it can fix a word that was misheard from what is being said and not only punctuation:
+     * the names and terms this speaker uses (their word list), the language, and the sentence before (for context, never to be repeated).
+     */
+    data class Context(val terms: List<String> = emptyList(), val language: String = "en", val before: String? = null)
+
+    /** The sentences that carry a [Context] into a prompt; empty when there is nothing to say. */
+    fun contextBlock(c: Context): String = buildString {
+        append(" If a word looks like a speech-recognition mistake, fix it from the meaning of the surrounding words, but never change what the speaker meant.")
+        val terms = c.terms.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(40)
+        if (terms.isNotEmpty()) append(" The speaker uses these names and terms; spell them exactly like this when the text sounds like them: ${terms.joinToString(", ")}.")
+        when (c.language) {
+            "bn" -> append(" The speech is Bangla (Bengali). Keep it in Bangla script: never translate it and never write it in Latin letters. Use the Bangla full stop ।.")
+            "auto" -> append(" Keep the text in the language it was spoken in; never translate it.")
+        }
+        c.before?.trim()?.takeIf { it.isNotEmpty() }?.let { append(" For context only (never repeat it), the sentence before this one was: \"${it.take(300)}\".") }
     }
+
+    /** The instruction for a style. [custom] is the user's own text, used for Custom. [context] adds what the model should know. Smart must be resolved first (see [resolve]). */
+    fun prompt(style: CleanupStyle, custom: String = "", context: Context? = null): String = when (style) {
+        CleanupStyle.Custom -> custom.ifBlank { prompt(CleanupStyle.Polish, "", context) }
+        CleanupStyle.Concise -> withExample(CleanupStyle.Concise, "You clean up dictated speech. Rewrite the user's text with correct punctuation and capitalization. Delete filler words (um, uh, like, you know), false starts and accidentally repeated words. Keep the meaning, every fact, name and number; add nothing." + ctx(context))
+        CleanupStyle.Organize -> withExample(CleanupStyle.Organize, "You organize dictated speech. Rewrite the user's text with correct punctuation and capitalization, delete filler words and repeated words, split it into short paragraphs, and turn spoken lists into a bulleted list (one '- ' item per line). Keep every fact, name and number; add nothing." + ctx(context))
+        CleanupStyle.Message -> withExample(CleanupStyle.Message, "You turn dictated speech into a short, clear, polite email or chat message. Fix punctuation and capitalization and delete filler words. Keep every fact, name and number; add nothing the user did not say." + ctx(context))
+        else -> withExample(CleanupStyle.Polish, "You clean up dictated speech. Fix punctuation, capitalization and obvious speech-recognition mistakes, and delete filler words such as um and uh. Keep the user's own wording, every fact, name and number; add nothing." + ctx(context))
+    }
+
+    private fun ctx(c: Context?) = if (c == null) "" else contextBlock(c)
 
     private fun withExample(style: CleanupStyle, rule: String): String {
         val info = all.first { it.style == style }
@@ -90,16 +110,21 @@ object CleanupStyles {
  * A cleaned text is only accepted when it still holds most of the words that were said and is not much longer.
  */
 object CleanupGuard {
-    private val word = Regex("""[\p{L}\p{N}']+""")
+    private val word = Regex("""[\p{L}\p{M}\p{N}']+""")   // \p{M}: the vowel signs of Bangla and other Indic scripts are marks, not letters
     private fun words(s: String) = word.findAll(s.lowercase()).map { it.value }.toList()
 
+    private val fillers = setOf("um", "uh", "uhm", "umm", "er", "erm", "ah", "hmm", "mm")
+
+    /** The words that carry meaning: fillers and an immediate repeat ("the the") may be deleted by a cleanup without losing anything. */
+    private fun meaningful(w: List<String>): List<String> = w.filter { it !in fillers }.let { l -> l.filterIndexed { i, x -> i == 0 || l[i - 1] != x } }
+
     fun accept(original: String, cleaned: String): Boolean {
-        val o = words(original); val c = words(cleaned)
+        val o = meaningful(words(original)); val c = words(cleaned)
         if (o.isEmpty()) return true
         if (c.isEmpty() || c.size > o.size * 1.6 + 4) return false
         if (o.size <= 3) return true
         val have = c.toHashSet()
-        return o.count { it in have } >= o.size * 0.6
+        return o.count { it in have } >= o.size * (if (o.size >= 8) 0.75 else 0.6)   // a small model once dropped "tell Sara that" from a 15-word sentence and kept 67 %
     }
 
     private val think = Regex("""<think>.*?</think>""", RegexOption.DOT_MATCHES_ALL)
@@ -110,13 +135,12 @@ object CleanupGuard {
 }
 
 /**
- * An open-weight language model that tidies dictated text on the phone (llama.cpp). Each one is a single Q4_K_M GGUF from an ungated mirror,
- * pinned to a revision and a SHA-256; the sizes are the real file sizes.
- * [desktopQuality] is how close the result was to a hand-written reference when the desktop ran it in Ollama (0..100): only used to pick a default, never shown as a phone figure.
+ * An open-weight language model that tidies dictated text on the phone with LiteRT-LM (CPU, or the GPU when the phone allows it). Each one is a single
+ * `.litertlm` file from Google's ungated `litert-community` repositories, pinned to a revision and a SHA-256; the sizes are the real file sizes.
  */
 data class CleanupModel(
     val id: String, val name: String, val does: String, val bestAt: String, val license: String, val languageCount: Int,
-    val repo: String, val revision: String, val file: String, val bytes: Long, val sha256: String, val desktopQuality: Float?,
+    val repo: String, val revision: String, val file: String, val bytes: Long, val sha256: String, val quality: Float?,
 ) {
     val url get() = "https://huggingface.co/$repo/resolve/$revision/$file"
     val downloadMb get() = (bytes / 1_048_576L).toInt()
@@ -127,19 +151,11 @@ data class CleanupModel(
 
 object CleanupModels {
     val all: List<CleanupModel> = listOf(
-        CleanupModel("gemma3:270m", "Gemma 3 270M", "Tiniest tidy-up: punctuation and capitals.", "Loads in a blink; keep it for light fixes.", "Gemma Terms of Use", 140, "unsloth/gemma-3-270m-it-GGUF", "c90975dbd40c0c7b275fefaae758c3415c906238", "gemma-3-270m-it-Q4_K_M.gguf", 253115424L, "b1baabd6b729e4041822220d3e648e00d99cac5df86b10dffb77bcccf0688e39", 62.3f),
-        CleanupModel("qwen2.5:0.5b", "Qwen2.5 0.5B", "Punctuation and filler words on almost any phone.", "Smallest with decent instruction following.", "Apache-2.0", 29, "Qwen/Qwen2.5-0.5B-Instruct-GGUF", "9217f5db79a29953eb74d5343926648285ec7e67", "qwen2.5-0.5b-instruct-q4_k_m.gguf", 491400032L, "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db", 83.0f),
-        CleanupModel("qwen3:0.6b", "Qwen3 0.6B", "Tiny, newer, and multilingual.", "Best tiny model for non-English dictation.", "Apache-2.0", 119, "unsloth/Qwen3-0.6B-GGUF", "50968a4468ef4233ed78cd7c3de230dd1d61a56b", "Qwen3-0.6B-Q4_K_M.gguf", 396705472L, "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a", 51.6f),
-        CleanupModel("smollm2:360m", "SmolLM2 360M", "Small English tidy-up.", "Built to run on modest hardware.", "Apache-2.0", 1, "bartowski/SmolLM2-360M-Instruct-GGUF", "7be6f65f1db715fe5dc5a4634c0d459b4eed42ec", "SmolLM2-360M-Instruct-Q4_K_M.gguf", 270590880L, "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2", 79.1f),
-        CleanupModel("gemma3:1b", "Gemma 3 1B", "Light tidy-up that keeps many languages intact.", "Multilingual at under 1 GB.", "Gemma Terms of Use", 35, "unsloth/gemma-3-1b-it-GGUF", "f0b45be0aac41bd6a100a4b5734cad5f67255bfb", "gemma-3-1b-it-Q4_K_M.gguf", 806058272L, "8270790f3ab69fdfe860b7b64008d9a19986d8df7e407bb018184caa08798ebd", 66.6f),
-        CleanupModel("llama3.2:1b", "Llama 3.2 1B", "Balanced tidy-up for English.", "Follows short instructions well for its size.", "Llama 3.2 Community Licence", 8, "bartowski/Llama-3.2-1B-Instruct-GGUF", "067b946cf014b7c697f3654f621d577a3e3afd1c", "Llama-3.2-1B-Instruct-Q4_K_M.gguf", 807694464L, "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83", 54.8f),
-        CleanupModel("qwen3:1.7b", "Qwen3 1.7B", "A step up in care, still light.", "Multilingual and tidy with lists.", "Apache-2.0", 119, "unsloth/Qwen3-1.7B-GGUF", "d7f544eead698dbd1f15126ef60b45a1e1933222", "Qwen3-1.7B-Q4_K_M.gguf", 1107409472L, "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897", 77.2f),
-        CleanupModel("qwen2.5:1.5b", "Qwen2.5 1.5B", "Fixes punctuation and filler words.", "Solid for light tidying.", "Apache-2.0", 29, "Qwen/Qwen2.5-1.5B-Instruct-GGUF", "91cad51170dc346986eccefdc2dd33a9da36ead9", "qwen2.5-1.5b-instruct-q4_k_m.gguf", 1117320736L, "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", null),
-        CleanupModel("smollm2:1.7b", "SmolLM2 1.7B", "Small and quick on a CPU.", "Built to run on modest hardware.", "Apache-2.0", 1, "bartowski/SmolLM2-1.7B-Instruct-GGUF", "1f03464768bfcc0319fc50da8ff5fb20b6417ba2", "SmolLM2-1.7B-Instruct-Q4_K_M.gguf", 1055609824L, "77665ea4815999596525c636fbeb56ba8b080b46ae85efef4f0d986a139834d7", null),
-        CleanupModel("llama3.2:3b", "Llama 3.2 3B", "Balanced tidy-up and rewording.", "Follows short instructions well for its size.", "Llama 3.2 Community Licence", 8, "bartowski/Llama-3.2-3B-Instruct-GGUF", "5ab33fa94d1d04e903623ae72c95d1696f09f9e8", "Llama-3.2-3B-Instruct-Q4_K_M.gguf", 2019377696L, "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff", null),
-        CleanupModel("phi4-mini:3.8b", "Phi-4 mini", "Careful editing of longer dictation.", "Strong at following instructions; MIT licence.", "MIT", 23, "unsloth/Phi-4-mini-instruct-GGUF", "78eb92a46fc37e6b524df991ed9aca9bc6aa7b80", "Phi-4-mini-instruct-Q4_K_M.gguf", 2491874272L, "88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a", null),
-        CleanupModel("gemma3:4b", "Gemma 3 4B", "Tidy-up that keeps many languages intact.", "Multilingual; Google's Gemma terms apply.", "Gemma Terms of Use", 140, "unsloth/gemma-3-4b-it-GGUF", "5a3566e716d80f709ed7b79817eaf7733d2a1fce", "gemma-3-4b-it-Q4_K_M.gguf", 2489894016L, "04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19", null),
-        CleanupModel("qwen2.5:7b", "Qwen2.5 7B", "The most careful tidy-up here; needs about 8 GB of free memory.", "Most capable of the list.", "Apache-2.0", 29, "bartowski/Qwen2.5-7B-Instruct-GGUF", "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031", "Qwen2.5-7B-Instruct-Q4_K_M.gguf", 4683074240L, "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423", null),
+        CleanupModel("qwen3:0.6b", "Qwen3 0.6B", "Quick tidy-up of punctuation, capitals and filler words. In a test it also left words out, missed a name and was weak in Bangla; the app then keeps your original.", "The smallest download. For better results use Gemma 4 E2B.", "Apache-2.0", 119, "litert-community/Qwen3-0.6B", "8d42ab5f1db14cad987fac57aeb17d070f9e180d", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", 343490560L, "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0", null),
+        CleanupModel("qwen2.5:1.5b", "Qwen2.5 1.5B", "Careful tidy-up and light rewording.", "A step up in care; about 1.5 GB.", "Apache-2.0", 29, "litert-community/Qwen2.5-1.5B-Instruct", "60257f9f1d00ca1f24cc5ce3b829b4139be1ca2b", "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm", 1597922856L, "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e", null),
+        CleanupModel("gemma4:e2b", "Gemma 4 E2B", "Understands context: fixes misheard words from what you were saying, keeps your meaning. Many languages, Bangla included.", "The best everyday choice on a recent phone.", "Apache-2.0", 140, "litert-community/gemma-4-E2B-it-litert-lm", "ee5aff3ceb300961612fa38b314dd4ff8dfabea0", "gemma-4-E2B-it.litertlm", 2481831936L, "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415", null),
+        CleanupModel("gemma4:e4b", "Gemma 4 E4B", "The most careful tidy-up here: long dictation, names and terms, Bangla. Needs about 5 GB of free memory.", "Most capable; a 3.3 GB download.", "Apache-2.0", 140, "litert-community/gemma-4-E4B-it-litert-lm", "80a37bb066c198b9464c839124b8541c33d5463f", "gemma-4-E4B-it.litertlm", 3486040064L, "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d", null),
+        CleanupModel("phi4-mini:3.8b", "Phi-4 mini", "Careful editing of English dictation; MIT licence. A 3.7 GB download.", "Strong at following instructions.", "MIT", 23, "litert-community/Phi-4-mini-instruct", "56afc01737f19f1b3fc9713be1f9cc859e4684b6", "Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm", 3910090752L, "7764d4deb53800578307be33039476b38a6c370fff71bedb3c0552563e23ab02", null),
     )
 
     fun find(id: String?): CleanupModel? = all.firstOrNull { it.id == id }
@@ -147,15 +163,20 @@ object CleanupModels {
     /** Memory a cleanup model may use: about a quarter of the phone's RAM (the rest is for Android, other apps and the speech model). */
     fun budgetMb(totalMb: Int) = (totalMb * 0.25).toInt()
 
-    /** The default for this phone: among the models that fit, the best desktop-measured tidy-up; before anything was measured, the largest under about 1.1 GB (bigger ones are slow on a phone CPU). */
-    fun pick(totalMb: Int, language: String): CleanupModel {
-        var fits = all.filter { it.needMb <= budgetMb(totalMb) }
-        if (fits.isEmpty()) return all.minBy { it.bytes }
+    /**
+     * The default for this phone: the largest model that fits the memory budget (bigger understands context better). Another language than
+     * English keeps the multilingual models. When nothing fits, the smallest.
+     */
+    fun pick(totalMb: Int, language: String): CleanupModel = pickFrom(all, totalMb, language) ?: all.minBy { it.bytes }
+
+    /** The same rule over the models that are downloaded ([installed] are model ids); null when none of them fits. */
+    fun pickInstalled(totalMb: Int, language: String, installed: Set<String>): CleanupModel? = pickFrom(all.filter { it.id in installed }, totalMb, language)
+
+    private fun pickFrom(pool: List<CleanupModel>, totalMb: Int, language: String): CleanupModel? {
+        var fits = pool.filter { it.needMb <= budgetMb(totalMb) }
+        if (fits.isEmpty()) return null
         if (language != "en" && fits.any { it.multilingual }) fits = fits.filter { it.multilingual }
-        val measured = fits.filter { it.desktopQuality != null }
-        if (measured.isNotEmpty()) return measured.maxBy { it.desktopQuality!! }
-        val quick = fits.filter { it.downloadMb <= 1100 }
-        return (quick.ifEmpty { fits }).maxBy { it.bytes }
+        return fits.maxBy { it.bytes }
     }
 }
 

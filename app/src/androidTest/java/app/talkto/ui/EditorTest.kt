@@ -86,6 +86,39 @@ class EditorTest {
         assertEquals("one\ntwo", v.state.value.body)
     }
 
+    @Test fun formatting_is_kept_as_html_while_the_plain_body_stays_plain() {
+        val v = vm(); show(v)
+        compose.onNodeWithTag("editor-body").performTextInput("hello ")
+        compose.onNodeWithTag("editor-format").performClick()
+        compose.onNodeWithTag("fmt-bold").performClick()
+        compose.onNodeWithTag("editor-body").performTextInput("world")
+        compose.waitUntil(15_000) { all().isNotEmpty() && all().single().bodyHtml?.contains("world") == true }
+        val n = all().single()
+        assertEquals("hello world", n.body)
+        assertTrue(n.bodyHtml!!, n.bodyHtml!!.contains("<b>") || n.bodyHtml!!.contains("font-weight"))
+    }
+
+    @Test fun a_note_opens_with_its_formatting_and_opening_it_does_not_change_it() {
+        val n = fx.note("F", "plain words") { copy(bodyHtml = "<p>plain <b>words</b></p>") }
+        val before = n.updatedAt
+        val v = vm(n.id); show(v)
+        compose.waitUntil(3_000) { v.state.value.loaded }
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        assertEquals(before, runBlocking(Dispatchers.IO) { fx.repo.get(n.id) }!!.updatedAt)
+        compose.onNodeWithTag("editor-body").assertExists()
+    }
+
+    @Test fun a_voice_note_with_tones_has_one_text_and_a_switch() {
+        val n = fx.note("V", "I am so angry about this thing now") { copy(audioPath = "audio/x.wav", enrichText = "[Angry]I am so angry about this thing now[/Angry]", tone = "Angry") }
+        val v = vm(n.id); show(v)
+        compose.waitUntil(3_000) { v.state.value.loaded }
+        compose.onNodeWithTag("tone-runs").assertExists()
+        compose.onNodeWithTag("editor-view-plain").performClick()
+        compose.onNodeWithTag("editor-body").assertExists()
+        compose.onNodeWithTag("editor-copy").assertExists()
+    }
+
     @Test fun a_note_started_in_a_label_view_carries_the_label() {
         val v = vm(label = "work"); show(v)
         compose.onNodeWithTag("editor-title").performTextInput("x")

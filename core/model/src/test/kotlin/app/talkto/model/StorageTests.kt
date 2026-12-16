@@ -88,7 +88,7 @@ class InterchangeTest {
                 uid = "uid-1", sourceDictationId = 7, audioPath = "audio/notes/x.wav", enrichText = "[Calm]hi[/Calm]", tone = "Calm",
                 trashedAt = at.plusSeconds(60), archived = false,
             ),
-            Note.blank(NoteKind.Text, at).copy(uid = "uid-2", body = "plain \"quoted\" ✓ বাংলা", title = ""),
+            Note.blank(NoteKind.Text, at).copy(uid = "uid-2", body = "plain \"quoted\" ✓ বাংলা", title = "", bodyHtml = "<p><b>plain</b></p>"),
         ),
         dictations = listOf(DictationRecord(7, at, 12_500, "raw", "text", listOf("Calm", "emphasis:hi"), "kitten-asr-small-enhanced", "audio/a.wav", 1300, "ok", null)),
         words = listOf(WordEntry("kitten asr", "Kitten-ASR")),

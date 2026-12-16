@@ -103,9 +103,9 @@ class VoiceController @Inject constructor(
     /** Sentences closed but not yet transcribed: while any wait, the live preview is skipped so the final text is never delayed by it. */
     private val finalsPending = java.util.concurrent.atomic.AtomicInteger(0)
     /** The demo engine needs no model; the real one needs the selected pack. */
-    private val needsModel get() = engine !is FakeSpeechEngine
+    private fun needsModel(model: String) = !engine.isDemo(model)
     /** The microphone; with the demo engine (no speech model, no microphone to rely on) a pretend voice, so the live page can be seen. Tests replace it. */
-    internal var sourceFactory: () -> PcmSource = { if (engine is FakeSpeechEngine) DemoSource() else MicSource(settings?.let { app.talkto.speech.MicDevices.find(context, it.micDeviceId) }, settings?.micBoost ?: true) }
+    internal var sourceFactory: () -> PcmSource = { if (engine.isDemo(store.active(settings?.language ?: "en"))) DemoSource() else MicSource(settings?.let { app.talkto.speech.MicDevices.find(context, it.micDeviceId) }, settings?.micBoost ?: true) }
 
     /** The speech model this recording uses, fixed when it starts so the live previews and the final text come from one model (Auto may change its mind between recordings). */
     @Volatile private var model = ""
@@ -120,7 +120,7 @@ class VoiceController @Inject constructor(
     /** Called from the UI (the activity is visible, so the service may start). False if it cannot, with the reason in [state]. */
     fun requestStart(appendTo: Long? = null, origin: Origin = Origin.App): Boolean {
         if (_state.value is VoiceState.Recording || _state.value is VoiceState.Transcribing) return false
-        if (needsModel && !store.isInstalled(store.active(settings?.language ?: "en"))) { _state.value = VoiceState.NoModel; return false }
+        store.active(settings?.language ?: "en").let { m -> if (needsModel(m) && !store.isInstalled(m)) { _state.value = VoiceState.NoModel; return false } }
         this.appendTo = appendTo; this.origin = origin
         ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
         return true
@@ -132,7 +132,7 @@ class VoiceController @Inject constructor(
      */
     fun startHere(appendTo: Long? = null, origin: Origin = Origin.Bubble): Boolean {
         if (_state.value is VoiceState.Recording || _state.value is VoiceState.Transcribing) return false
-        if (needsModel && !store.isInstalled(store.active(settings?.language ?: "en"))) { _state.value = VoiceState.NoModel; return false }
+        store.active(settings?.language ?: "en").let { m -> if (needsModel(m) && !store.isInstalled(m)) { _state.value = VoiceState.NoModel; return false } }
         this.appendTo = appendTo; this.origin = origin
         beginRecording()
         return _state.value is VoiceState.Recording
@@ -278,7 +278,8 @@ class VoiceController @Inject constructor(
     private suspend fun persist(pcm: ByteArray, rawText: String, spoken: String, enrich: String, tags: List<String>, started: Long): VoiceState {
         val ms = Wav.durationMs(pcm.size)
         // Optional AI cleanup: any failure keeps the words as they were said, and says so.
-        val cleaned = cleanup?.takeIf { it.enabled }?.clean(spoken, app.talkto.model.AppKind.Document, voiceNote = true)
+        val vocabulary = dictations.words().map { it.replace }.filter { it.isNotBlank() }
+        val cleaned = cleanup?.takeIf { it.enabled }?.clean(spoken, app.talkto.model.AppKind.Document, voiceNote = true, vocabulary = vocabulary)
         val text = cleaned?.takeIf { it.error == null }?.text ?: spoken
         val cleanupNote = cleaned?.error
         lastText = text

@@ -49,5 +49,13 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - `ModelStore.active()` is the model for a recording (Auto quality/speed or the user's choice); do not read `selected` directly when transcribing.
 - `KeyboardWatchService` (accessibility) only reads window types and the focused field to type a result; never password fields.
 
+## 0.6 rules worth keeping
+- Speech models other than Kitten run on sherpa-onnx (`SherpaSpeechEngine`, packs in `SherpaPacks`, routed by `RoutingSpeechEngine`); every file is pinned to a Hugging Face revision and SHA-256. Check any new model by running it for real (the debug `EngineBenchActivity` downloads and times a model: `-e model <id> -e clip <fixture> -e lang bn`) before adding it to `ModelCatalog`. A model is not `phoneTested` until it has run on the X200 together with Kitten and the cleanup engine in one process.
+- `pwsh scriptsetch-sherpa.ps1` downloads the sherpa `.so` files (the jniLibs folders are not committed). The sherpa Kotlin API files in `com/k2fsa/sherpa/onnx` are copied from the v2.0.4 tag, not written by hand; update them together with the `.so` files. R8 must keep `com.k2fsa.sherpa.onnx.**` and `com.google.ai.edge.litertlm.**`.
+- Cleanup on the phone is LiteRT-LM (`LiteRtCleanup`): GPU first, a crash marker falls back to the CPU. Tone tags are never sent to a cleanup model.
+- Tones: `ToneRules` decides which of a model's tags are believed (stretch length, share of the words, Settings > Emotion). Parse with `AnnotatedTranscript.parse`, never read tags raw. A model with `tones = false` shows no tone UI.
+- Notes keep `body` (plain, what search/export/cleanup read) and `body_html` (formatting). Never write one without the other.
+- Editing a Kotlin file from a script: the tool call turns a doubled backslash into one, so write backslash-n as `chr(92)+'n'` in Python.
+
 ## Status
 M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, Strands bubble, waves, tone colours); see REPORT.md for results and the not-tested list, docs/deviations.md for departures from the plan. The Vivo X200 was never connected, so real speech timing is unmeasured.

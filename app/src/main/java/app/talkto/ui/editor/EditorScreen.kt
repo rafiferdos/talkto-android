@@ -57,7 +57,10 @@ import com.composables.icons.lucide.Palette
 import com.composables.icons.lucide.Pin
 import com.composables.icons.lucide.Sparkles
 import com.composables.icons.lucide.PinOff
+import androidx.compose.material3.SegmentedButton
 import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Type
 import com.composables.icons.lucide.Tag
 import com.composables.icons.lucide.X
 import androidx.compose.material3.DropdownMenu
@@ -120,6 +123,23 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
     val leave: () -> Unit = { scope.launch { vm.flush(); onBack() } }
     BackHandler(onBack = leave)
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { scope.launch { vm.flush() } }
+    val body = rememberBodyState(s.loaded, s.bodyHtml, s.body, s.bodyRev, vm::setRichBody)
+    val toneTheme = app.talkto.design.LocalToneTheme.current
+    val runs = remember(s.enrichText) { s.enrichText?.let { app.talkto.model.ToneRuns.of(it) }.orEmpty() }
+    val hasTones = runs.any { it.tone != null }
+    var tonesChosen by remember { mutableStateOf<Boolean?>(null) }
+    val showTones = hasTones && s.kind == NoteKind.Text && (tonesChosen ?: true)
+    var format by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val copyNote = {
+        val (plain, html) = when {
+            showTones -> CopyText.tonesPlain(runs, toneTheme) to CopyText.tonesHtml(runs, toneTheme)
+            s.kind == NoteKind.Text -> body.annotatedString.text to body.toHtml()
+            else -> s.items.filter { it.text.isNotBlank() }.joinToString("\n") { (if (it.checked) "[x] " else "[ ] ") + it.text }.let { t -> t to htmlOfPlain(t) }
+        }
+        CopyText.put(context, plain, html)
+        android.widget.Toast.makeText(context, R.string.editor_copied, android.widget.Toast.LENGTH_SHORT).show()
+    }
     var refine by remember { mutableStateOf(false) }
     if (refine) app.talkto.refine.RefineSheet(
         text = if (s.kind == NoteKind.Text) s.body else s.items.joinToString("\n") { it.text },
@@ -157,13 +177,17 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
                 }
             }
             if (s.audioPath != null || s.enrichText != null) item(key = "voice") { Box(Modifier.padding(top = 12.dp)) { VoiceNotePanel(s.audioPath, s.enrichText) } }
+            if (hasTones && s.kind == NoteKind.Text) item(key = "view-switch") { ViewSwitch(showTones) { tonesChosen = it } }
             if (s.labels.isNotEmpty()) item(key = "labels") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                     s.labels.forEach { l -> Text("#$l", Modifier.clickable { vm.toggleLabel(l) }.padding(vertical = 4.dp), fontFamily = TalktoMono, fontSize = 13.sp, color = secondary) }
                 }
             }
             if (s.kind == NoteKind.Text) item(key = "body") {
-                Field(s.body, vm::setBody, stringResource(R.string.editor_body_hint), MaterialTheme.typography.bodyLarge, text, secondary, Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp), tag = "editor-body", singleLine = false)
+                if (showTones) androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp).clickable { tonesChosen = false }.testTag("tone-runs")) {
+                    app.talkto.design.ToneRunList(runs, 18.sp, text)
+                }
+                else RichBody(body, stringResource(R.string.editor_body_hint), text, secondary, Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp))
             } else {
                 items(s.items.filter { !it.checked }, key = { it.key }) { item -> Row(item, vm, s.focusKey, text, secondary) }
                 item(key = "add") {
@@ -180,10 +204,11 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
             }
         }
         // top bar
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.94f).onSizeChanged { topPx = it.height }) {
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { topPx = it.height }) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(leave) { Icon(Lucide.ArrowLeft, stringResource(R.string.navigate_back), tint = text) }
                 Spacer(Modifier.weight(1f))
+                IconButton(copyNote, Modifier.testTag("editor-copy")) { Icon(Lucide.Copy, stringResource(R.string.editor_copy), tint = text) }
                 IconButton(vm::togglePin) { Icon(if (s.pinned) Lucide.PinOff else Lucide.Pin, stringResource(if (s.pinned) R.string.action_unpin else R.string.action_pin), tint = if (s.pinned) scheme.primary else text) }
                 IconButton(vm::toggleArchive) { Icon(if (s.archived) Lucide.ArchiveRestore else Lucide.Archive, stringResource(if (s.archived) R.string.action_unarchive else R.string.action_archive), tint = text) }
                 Box {
@@ -200,13 +225,15 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
         }
         app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, topPx) })
         // bottom bar
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(glass, strength = 0.94f).onSizeChanged { bottomPx = it.height }) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { bottomPx = it.height }) {
             HorizontalDivider(color = ruleColor())
+            if (format && s.kind == NoteKind.Text && !showTones) FormatBar(body, Modifier.testTag("format-bar"))
             Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     IconButton({ colours = true }) { Icon(Lucide.Palette, stringResource(R.string.action_colour), tint = text) }
                     DropdownMenu(colours, { colours = false }) { ColourPicker(selected = s.color, onPick = { colours = false; vm.setColor(it) }) }
                 }
+                if (s.kind == NoteKind.Text && !showTones) IconButton({ format = !format }, Modifier.testTag("editor-format")) { Icon(Lucide.Type, stringResource(R.string.fmt_open), tint = if (format) scheme.primary else text) }
                 IconButton({ refine = true }, Modifier.testTag("editor-refine")) { Icon(Lucide.Sparkles, stringResource(R.string.refine_open), tint = text) }
                 if (onVoice != null && s.id != 0L) IconButton({ scope.launch { vm.flush(); onVoice(s.id) } }, Modifier.testTag("editor-voice")) { Icon(Lucide.Mic, stringResource(R.string.editor_continue_voice), tint = text) }
                 IconButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Icon(Lucide.Image, stringResource(R.string.editor_add_image), tint = text) }
@@ -251,5 +278,15 @@ private fun Row(item: EditItem, vm: EditorViewModel, focusKey: Long?, text: andr
             keyboardActions = KeyboardActions(onNext = { vm.addItemAfter(item.key) }),
         )
         IconButton({ vm.removeItem(item.key) }) { Icon(Lucide.X, stringResource(R.string.editor_remove_item), Modifier.size(18.dp), tint = secondary) }
+    }
+}
+
+/** The one switch between how a voice note sounded (read-only, tone colours) and its words as plain text you can edit and format. */
+@Composable
+private fun ViewSwitch(tones: Boolean, onChange: (Boolean) -> Unit) {
+    androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        listOf(true to R.string.editor_view_tones, false to R.string.editor_view_plain).forEachIndexed { i, (value, label) ->
+            SegmentedButton(tones == value, { onChange(value) }, androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.testTag("editor-view-${if (value) "tones" else "plain"}")) { Text(stringResource(label)) }
+        }
     }
 }

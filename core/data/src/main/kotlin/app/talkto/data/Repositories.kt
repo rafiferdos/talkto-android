@@ -53,7 +53,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
                         old.copy(
                             title = n.title, body = n.body, kind = kindText(n.kind), color = color, pinned = n.pinned, archived = n.archived,
                             trashedUtc = n.trashedAt?.let(Iso::format), updatedUtc = now, sourceDictationId = n.sourceDictationId,
-                            audioPath = n.audioPath, enrichText = n.enrichText, tone = n.tone, rev = old.rev + 1,
+                            audioPath = n.audioPath, enrichText = n.enrichText, tone = n.tone, rev = old.rev + 1, bodyHtml = n.bodyHtml,
                         ),
                     )
                 }
@@ -64,7 +64,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
                         title = n.title, body = n.body, kind = kindText(n.kind), color = color, pinned = n.pinned, archived = n.archived,
                         trashedUtc = n.trashedAt?.let(Iso::format), createdUtc = if (n.id == 0L) now else Iso.format(n.createdAt), updatedUtc = now,
                         sourceDictationId = n.sourceDictationId, audioPath = n.audioPath, enrichText = n.enrichText, tone = n.tone,
-                        uid = n.uid, sortOrder = n.sortOrder, rev = n.rev + 1,
+                        uid = n.uid, sortOrder = n.sortOrder, rev = n.rev + 1, bodyHtml = n.bodyHtml,
                     ),
                 )
             }
@@ -130,7 +130,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
                 title = n.title, body = n.body, kind = kindText(n.kind), color = n.color, pinned = n.pinned, archived = n.archived,
                 trashedUtc = n.trashedAt?.let(Iso::format), createdUtc = Iso.format(n.createdAt), updatedUtc = Iso.format(n.updatedAt),
                 sourceDictationId = sourceDictationId, audioPath = n.audioPath, enrichText = n.enrichText, tone = n.tone,
-                uid = n.uid, sortOrder = n.sortOrder, rev = n.rev,
+                uid = n.uid, sortOrder = n.sortOrder, rev = n.rev, bodyHtml = n.bodyHtml,
             ),
         )
         replaceChildren(id, n)
@@ -225,7 +225,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
                 audioPath = r.audioPath, enrichText = r.enrichText, tone = r.tone,
                 items = items[r.id].orEmpty().map { NoteItem(it.id, it.text, it.checked) },
                 labels = labels[r.id].orEmpty(), images = images[r.id].orEmpty(),
-                uid = r.uid, sortOrder = r.sortOrder, rev = r.rev,
+                uid = r.uid, sortOrder = r.sortOrder, rev = r.rev, bodyHtml = r.bodyHtml,
             )
         }
     }

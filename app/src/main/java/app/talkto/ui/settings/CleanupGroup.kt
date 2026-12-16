@@ -83,6 +83,12 @@ fun CleanupGroup(settings: SettingsRepository, service: CleanupService, store: M
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 OutlinedButton(onModels, Modifier.testTag("cleanup-choose")) { Text(stringResource(R.string.cleanup_choose_model)) }
+                var gpu by remember { mutableStateOf(settings.cleanupGpu) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.cleanup_gpu), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Switch(gpu, { gpu = it; settings.cleanupGpu = it; if (it) service.retryGpu() }, Modifier.testTag("cleanup-gpu"))
+                }
+                Text(stringResource(if (service.gpuBlocked && !gpu) R.string.cleanup_gpu_blocked else R.string.cleanup_gpu_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 OutlinedTextField(url, { url = it; settings.cleanupUrl = it }, Modifier.fillMaxWidth().testTag("cleanup-url"), singleLine = true, label = { Text(stringResource(R.string.cleanup_server_url)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 OutlinedTextField(serverModel, { serverModel = it; settings.cleanupServerModel = it }, Modifier.fillMaxWidth().testTag("cleanup-server-model"), singleLine = true, label = { Text(stringResource(R.string.cleanup_server_model)) })

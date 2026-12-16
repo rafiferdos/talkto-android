@@ -8,20 +8,37 @@ class ModelChoiceTest {
     private val all = { _: ModelInfo -> true }
     private fun hw(mb: Int) = HardwareProfile(mb, mb / 2)
 
-    @Test fun `the catalogue has every desktop speech model once`() {
+    @Test fun `the catalogue has every model once and each has a pack of the same id`() {
         val ids = ModelCatalog.all.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        for (id in listOf("kitten-asr-tiny", "kitten-asr-small-enhanced", "kitten-asr-medium-enhanced", "parakeet", "parakeet-q8", "qwen3-asr", "qwen3-asr-q8", "whisper-turbo", "whisper-turbo-q8",
-            "whisper-tiny-en", "whisper-base-en", "whisper-small-en", "whisper-small", "whisper-medium", "whisper-large-v3", "distil-whisper-large-v35", "indic-conformer", "indic-conformer-nemo-hi")) assertTrue(id in ids, id)
-        assertEquals("json", ModelCatalog.responseFormatOf("qwen3-asr-q8")); assertEquals("verbose_json", ModelCatalog.responseFormatOf("parakeet"))
+        for (id in listOf("kitten-asr-tiny", "kitten-asr-small-enhanced", "kitten-asr-medium-enhanced", "parakeet-v3", "whisper-tiny", "whisper-small", "whisper-medium", "whisper-turbo", "whisper-large-v3",
+            "sense-voice", "qwen3-asr", "dolphin-small", "omnilingual-300m", "omnilingual-1b", "indic-bn", "bangla-vosk")) assertTrue(id in ids, id)
+        assertEquals("json", ModelCatalog.responseFormatOf("qwen3-asr")); assertEquals("verbose_json", ModelCatalog.responseFormatOf("parakeet-v3"))
+        assertTrue(ModelCatalog.all.all { ModelCatalog.isSupported(it) })
     }
 
-    @Test fun `Auto quality takes the biggest downloaded model that fits free memory, Auto speed the smallest that senses tone`() {
+    @Test fun `Bangla has models and English-only is not offered for it`() {
+        val bn = ModelCatalog.all.filter { it.speaks("bn") }.map { it.id }
+        assertTrue(bn.containsAll(listOf("indic-bn", "omnilingual-300m", "omnilingual-1b", "dolphin-small", "bangla-vosk")), bn.toString())
+        assertTrue(EngineModels.SMALL !in bn && "parakeet-v3" !in bn && "qwen3-asr" !in bn)
+        assertTrue(!ModelCatalog.find("indic-bn")!!.speaks("en") && !ModelCatalog.find("bangla-vosk")!!.speaks("en"))
+        assertTrue(ModelCatalog.all.filter { it.bangla }.all { it.banglaRank != null })
+    }
+
+    @Test fun `Auto quality takes the most accurate downloaded model that fits free memory, Auto speed the fastest`() {
         val have = setOf(EngineModels.TINY, EngineModels.SMALL, EngineModels.MEDIUM)
         assertEquals(EngineModels.MEDIUM, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "en", have))
         assertEquals(EngineModels.SMALL, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 3_000), "en", have), "medium needs 3.1 GB + 30% free")
-        assertEquals(EngineModels.SMALL, AutoProfiles.pick(AutoProfile.Speed, HardwareProfile(12_000, 8_000), "en", have), "tiny is smaller but does not sense tone")
+        assertEquals(EngineModels.TINY, AutoProfiles.pick(AutoProfile.Speed, HardwareProfile(12_000, 8_000), "en", have), "tiny is the fastest Kitten")
         assertEquals(EngineModels.TINY, AutoProfiles.pick(AutoProfile.Speed, HardwareProfile(12_000, 8_000), "en", setOf(EngineModels.TINY)))
+        val phone = mapOf(EngineModels.SMALL to ModelMeasure(30.0, 1500))
+        assertEquals(EngineModels.SMALL, AutoProfiles.pick(AutoProfile.Speed, HardwareProfile(12_000, 8_000), "en", have, all, phone), "a measurement on this phone beats the PC reference")
+    }
+
+    @Test fun `Auto for Bangla only picks Bangla models, in my order for quality`() {
+        val have = setOf("indic-bn", "omnilingual-300m", "whisper-small", EngineModels.SMALL)
+        assertEquals("omnilingual-300m", AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "bn", have), "of these, my order puts Omnilingual before IndicConformer")
+        assertEquals(null, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "bn", setOf(EngineModels.SMALL)))
     }
 
     @Test fun `Auto keeps to what is downloaded, falls back to the smallest when nothing fits, and Manual picks nothing`() {
@@ -31,19 +48,28 @@ class ModelChoiceTest {
         assertEquals(AutoProfile.Quality, AutoProfile.of("quality")); assertEquals(AutoProfile.Manual, AutoProfile.of("nonsense"))
     }
 
+    @Test fun `memory is the phone's measurement, else the catalogue, else an estimate from the download`() {
+        val parakeet = ModelCatalog.find("parakeet-v3")!!
+        assertEquals(1100, AutoProfiles.memoryMb(parakeet, mapOf("parakeet-v3" to ModelMeasure(5.0, 1100))))
+        assertEquals(1126, AutoProfiles.memoryMb(parakeet), "the figure measured while it transcribed")
+        assertEquals(640 * 2 + 300, AutoProfiles.memoryMb(parakeet.copy(memory = "")), "no figure: twice the download plus the runtime")
+        assertEquals(1638, AutoProfiles.memoryMb(ModelCatalog.find(EngineModels.SMALL)!!))
+    }
+
     @Test fun `with tone wanted and room for it the pick is Kitten Small`() {
         assertEquals(EngineModels.SMALL, AutoPick.speech(hw(12_000), true, "en", all))
     }
 
-    @Test fun `without tone a big phone gets Parakeet and a small one a small Whisper`() {
-        assertEquals("parakeet", AutoPick.speech(hw(12_000), false, "en", all))
-        assertEquals("whisper-base-en", AutoPick.speech(hw(3_000), false, "en", all))
-        assertEquals("whisper-tiny-en", AutoPick.speech(hw(1_500), false, "en", all))
+    @Test fun `without tone a big phone gets Parakeet and a small one a Kitten`() {
+        assertEquals("parakeet-v3", AutoPick.speech(hw(12_000), false, "en", all))
+        assertEquals(EngineModels.SMALL, AutoPick.speech(hw(3_000), false, "en", all))
+        assertEquals(EngineModels.TINY, AutoPick.speech(hw(1_500), false, "en", all))
     }
 
-    @Test fun `other languages get a multilingual model`() {
-        assertEquals("parakeet", AutoPick.speech(hw(8_000), false, "auto", all))
+    @Test fun `other languages get a multilingual model and Bangla a Bangla one`() {
+        assertEquals("parakeet-v3", AutoPick.speech(hw(8_000), false, "auto", all))
         assertEquals("whisper-small", AutoPick.speech(hw(3_000), false, "auto", all))
+        assertEquals("dolphin-small", AutoPick.speech(hw(8_000), false, "bn", all))
     }
 
     @Test fun `a model this build cannot run is never picked`() {
@@ -53,24 +79,43 @@ class ModelChoiceTest {
     }
 
     @Test fun `filters read the catalogue`() {
-        val inst = setOf("parakeet")
+        val inst = setOf("parakeet-v3")
         val got = { f: ModelFilter -> ModelCatalog.all.filter { ModelRanking.matches(it, f, inst) }.map { it.id } }
-        assertEquals(listOf("parakeet"), got(ModelFilter.Downloaded))
-        assertTrue("whisper-base-en" in got(ModelFilter.EnglishOnly) && "parakeet" !in got(ModelFilter.EnglishOnly))
+        assertEquals(listOf("parakeet-v3"), got(ModelFilter.Downloaded))
         assertTrue("whisper-large-v3" in got(ModelFilter.ManyLanguages) && "kitten-asr-small-enhanced" !in got(ModelFilter.ManyLanguages))
-        assertEquals(setOf("kitten-asr-small-enhanced", "kitten-asr-medium-enhanced"), got(ModelFilter.SensesTone).toSet())
-        assertTrue("whisper-tiny-en" in got(ModelFilter.Under500Mb) && "whisper-medium" !in got(ModelFilter.Under500Mb) && "indic-conformer" !in got(ModelFilter.Under500Mb))
+        assertEquals(setOf("kitten-asr-small-enhanced", "kitten-asr-medium-enhanced", "sense-voice"), got(ModelFilter.SensesTone).toSet())
+        assertTrue("whisper-tiny" in got(ModelFilter.Under500Mb) && "whisper-medium" !in got(ModelFilter.Under500Mb))
+        assertTrue("indic-bn" in got(ModelFilter.Bangla) && "parakeet-v3" !in got(ModelFilter.Bangla))
     }
 
-    @Test fun `ordering puts runnable models first, then by size or languages`() {
-        val onlyKitten = { m: ModelInfo -> m.runner == "kitten-asr" }
-        val rec = ModelRanking.order(ModelCatalog.all, RankBy.Recommended, onlyKitten).map { it.id }
-        assertEquals(listOf("kitten-asr-tiny", "kitten-asr-small-enhanced", "kitten-asr-medium-enhanced"), rec.take(3))
+    @Test fun `positions are shared by ties and skip models without a value`() {
+        val m = { id: String, wer: Double? -> ModelCatalog.all.first().copy(id = id, wer = wer) }
+        val p = ModelRanking.positions(listOf(m("a", 3.0), m("b", 3.0), m("c", 5.0), m("d", null)), { it.wer }, higherIsBetter = false)
+        assertEquals(mapOf("a" to 1, "b" to 1, "c" to 3), p)
+    }
+
+    @Test fun `ordering ranks by the desktop's criteria and puts Bangla models first for Bangla`() {
+        val byAccuracy = ModelRanking.order(ModelCatalog.all, RankBy.Accuracy).filter { it.wer != null }.map { it.wer!! }
+        assertEquals(byAccuracy.sorted(), byAccuracy)
+        assertEquals("parakeet-v3", ModelRanking.order(ModelCatalog.all, RankBy.Speed).first().id)
         val bySize = ModelRanking.order(ModelCatalog.all, RankBy.Size).map { it.downloadMb }.filter { it > 0 }
         assertEquals(bySize.sorted(), bySize)
-        assertEquals("whisper-tiny-en", ModelRanking.order(ModelCatalog.all, RankBy.Size).first().id)
-        assertEquals(99, ModelRanking.order(ModelCatalog.all, RankBy.Languages).first().languageCount)
-        assertEquals("Smallest download", ModelRanking.crown(RankBy.Size))
+        assertEquals("bangla-vosk", ModelRanking.order(ModelCatalog.all, RankBy.Size, language = "bn").first().id, "smallest of the Bangla models")
+        assertEquals(1600, ModelRanking.order(ModelCatalog.all, RankBy.Languages).first().languageCount)
+        assertEquals("dolphin-small", ModelRanking.order(ModelCatalog.all, RankBy.Recommended, language = "bn").first().id)
+        val rec = ModelRanking.order(ModelCatalog.all, RankBy.Recommended, language = "en")
+        assertTrue(rec.first().speaks("en"))
+        val onlyKitten = { m: ModelInfo -> m.runner == "kitten-asr" }
+        assertTrue(ModelRanking.order(ModelCatalog.all, RankBy.Recommended, onlyKitten).take(3).all { it.runner == "kitten-asr" })
+    }
+
+    @Test fun `crowns name the best model on each criterion`() {
+        val all = ModelCatalog.all
+        assertTrue("Fastest" in ModelRanking.crowns(ModelCatalog.find("parakeet-v3")!!, all))
+        assertTrue("Most accurate" in ModelRanking.crowns(ModelCatalog.find("parakeet-v3")!!, all))
+        assertTrue("Smallest download" in ModelRanking.crowns(ModelCatalog.find("bangla-vosk")!!, all))
+        assertTrue("Senses tone" in ModelRanking.crowns(ModelCatalog.find("sense-voice")!!, all))
+        assertTrue("Bangla" in ModelRanking.crowns(ModelCatalog.find("indic-bn")!!, all))
     }
 }
 

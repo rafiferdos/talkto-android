@@ -52,6 +52,7 @@ object Interchange {
         val sourceDictationId: Long? = null, val audioPath: String? = null, val enrichText: String? = null, val tone: String? = null,
         val sortOrder: Int = 0, val rev: Long = 0,
         val items: List<ItemDto> = emptyList(), val labels: List<String> = emptyList(), val images: List<String> = emptyList(),
+        val bodyHtml: String? = null,
     )
 
     @Serializable private class ItemDto(val text: String, val checked: Boolean)
@@ -65,7 +66,7 @@ object Interchange {
     private fun noteDto(n: Note) = NoteDto(
         n.uid, n.title, n.body, if (n.kind == NoteKind.List) "list" else "text", n.color, n.pinned, n.archived,
         n.trashedAt?.toString(), n.createdAt.toString(), n.updatedAt.toString(), n.sourceDictationId, n.audioPath, n.enrichText, n.tone,
-        n.sortOrder, n.rev, n.items.map { ItemDto(it.text, it.checked) }, n.labels, n.images,
+        n.sortOrder, n.rev, n.items.map { ItemDto(it.text, it.checked) }, n.labels, n.images, n.bodyHtml,
     )
 
     private fun note(d: NoteDto) = Note(
@@ -75,7 +76,7 @@ object Interchange {
         // A path from a file is untrusted: one that could leave the storage folder would crash every later open of the note.
         sourceDictationId = d.sourceDictationId, audioPath = d.audioPath?.takeIf(FileStore::isSafeRelative), enrichText = d.enrichText, tone = d.tone,
         items = d.items.map { NoteItem(0, it.text, it.checked) }, labels = d.labels, images = d.images.filter(FileStore::isSafeRelative),
-        uid = d.uid.ifBlank { UUID.randomUUID().toString() }, sortOrder = d.sortOrder, rev = d.rev,
+        uid = d.uid.ifBlank { UUID.randomUUID().toString() }, sortOrder = d.sortOrder, rev = d.rev, bodyHtml = d.bodyHtml,
     )
 
     private fun dictationDto(r: DictationRecord) = DictationDto(

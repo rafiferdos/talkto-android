@@ -25,6 +25,9 @@ interface SpeechEngine {
      */
     suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean = false): TranscriptionResult
     fun unload()
+
+    /** True when [modelId] is answered by a pretend engine (no model, no microphone needed): the emulator and tests. */
+    fun isDemo(modelId: String): Boolean = false
 }
 
 /**
@@ -121,6 +124,8 @@ class FakeSpeechEngine(
     }
 
     override fun unload() = Unit
+
+    override fun isDemo(modelId: String) = true
 
     companion object {
         /** What the demo engine "hears", one sentence per spoken phrase, with the tones Kitten would mark. */

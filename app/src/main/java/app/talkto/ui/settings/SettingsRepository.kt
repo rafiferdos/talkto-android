@@ -46,10 +46,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         prefs.edit().putString("mode", t.mode.name).putBoolean("dynamic", t.dynamicColor).putBoolean("amoled", t.amoled).putString("accent", t.accent.id).apply()
     }
 
-    /** "en" or "auto" (let the model detect the language). */
+    /** "en", "bn" (Bangla) or "auto" (let the model detect the language). */
     var language: String
-        get() = prefs.getString("language", "en")!!.takeIf { it == "auto" } ?: "en"
-        set(v) { prefs.edit().putString("language", if (v == "auto") "auto" else "en").apply() }
+        get() = prefs.getString("language", "en")!!.takeIf { it == "auto" || it == "bn" } ?: "en"
+        set(v) { prefs.edit().putString("language", if (v == "auto" || v == "bn") v else "en").apply() }
 
     /** Size of the words on the live page, 28..64 sp. */
     var liveTextSp: Float
@@ -102,6 +102,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     var cleanupModel: String
         get() = prefs.getString("cleanup_model", "auto") ?: "auto"
         set(v) { prefs.edit().putString("cleanup_model", v).apply() }
+    /** Run the cleanup model on the phone's GPU when it can (it falls back to the CPU on any problem). */
+    var cleanupGpu: Boolean
+        get() = prefs.getBoolean("cleanup_gpu", true)
+        set(v) { prefs.edit().putBoolean("cleanup_gpu", v).apply() }
     /** "device" (a model downloaded to this phone) or "server" (the user's own OpenAI-compatible server). */
     var cleanupSource: String
         get() = prefs.getString("cleanup_source", "device") ?: "device"

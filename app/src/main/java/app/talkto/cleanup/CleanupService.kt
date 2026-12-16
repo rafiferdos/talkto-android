@@ -39,28 +39,42 @@ object UnavailableLocalCleanup : LocalCleanup {
 class CleanupService @Inject constructor(private val settings: SettingsRepository, private val store: ModelStore, private val local: LocalCleanup) {
     val enabled get() = settings.cleanupOn
 
-    /** The model "Auto" resolves to on this phone, or the one the user chose. */
-    fun model(totalMb: Int): CleanupModel =
-        CleanupModels.find(settings.cleanupModel) ?: CleanupModels.pick(totalMb, settings.language)
+    /** Lets the next start try the GPU again after one crashed. */
+    fun retryGpu() { (local as? LiteRtCleanup)?.retryGpu() }
+    val gpuBlocked: Boolean get() = (local as? LiteRtCleanup)?.gpuBlocked == true
 
-    suspend fun clean(text: String, app: AppKind = AppKind.Other, voiceNote: Boolean = false, totalMb: Int = CleanupHardware.totalMb): CleanupResult {
+    /** The model the user chose, or what "Auto" resolves to: the best downloaded model that fits this phone; the best fit overall when none is downloaded. */
+    fun model(totalMb: Int): CleanupModel =
+        CleanupModels.find(settings.cleanupModel) ?: installedAuto(totalMb) ?: CleanupModels.pick(totalMb, settings.language)
+
+    private fun installedAuto(totalMb: Int): CleanupModel? =
+        CleanupModels.pickInstalled(totalMb, settings.language, CleanupModels.all.map { it.id }.filter { store.isInstalled(CleanupPacks.idOf(CleanupModels.find(it)!!)) }.toSet())
+
+    /**
+     * Cleans [text]. [vocabulary] are the speaker's own names and terms (the word list's replacements) and [before] the sentence before this one;
+     * the model is told both, so it can fix a word that was misheard from the meaning around it.
+     */
+    suspend fun clean(
+        text: String, app: AppKind = AppKind.Other, voiceNote: Boolean = false, totalMb: Int = CleanupHardware.totalMb,
+        vocabulary: List<String> = emptyList(), before: String? = null,
+    ): CleanupResult {
         if (!settings.cleanupOn || text.isBlank()) return CleanupResult(text, null)
         val style = CleanupStyles.resolve(CleanupStyles.parse(settings.cleanupStyle), app, voiceNote, text)
-        return run(CleanupStyles.prompt(style, settings.cleanupCustom), text, totalMb)
+        return run(CleanupStyles.prompt(style, settings.cleanupCustom, CleanupStyles.Context(vocabulary, settings.language, before)), text, totalMb)
     }
 
     private suspend fun run(prompt: String, text: String, totalMb: Int): CleanupResult =
         if (settings.cleanupSource == "server") server(prompt, text) else onPhone(prompt, text, totalMb)
 
     /** The Refine button: clean [text] in [style] with the chosen engine, even when automatic cleanup is switched off. */
-    suspend fun refine(text: String, style: app.talkto.model.CleanupStyle, totalMb: Int = CleanupHardware.totalMb): CleanupResult {
+    suspend fun refine(text: String, style: app.talkto.model.CleanupStyle, totalMb: Int = CleanupHardware.totalMb, vocabulary: List<String> = emptyList()): CleanupResult {
         if (text.isBlank()) return CleanupResult(text, null)
         val resolved = if (style == app.talkto.model.CleanupStyle.Smart) app.talkto.model.CleanupStyle.Polish else style
-        return run(CleanupStyles.prompt(resolved, settings.cleanupCustom), text, totalMb)
+        return run(CleanupStyles.prompt(resolved, settings.cleanupCustom, CleanupStyles.Context(vocabulary, settings.language)), text, totalMb)
     }
 
     /** Whether a model is set up to write titles and clean text: a server address, or a downloaded model on a build that can run it. */
-    val aiReady: Boolean get() = if (settings.cleanupSource == "server") settings.cleanupUrl.isNotBlank() else local.available
+    val aiReady: Boolean get() = if (settings.cleanupSource == "server") settings.cleanupUrl.isNotBlank() else local.available && store.isInstalled(CleanupPacks.idOf(model(CleanupHardware.totalMb)))
 
     /** A model-written title, or null when none is set up or the reply was not a title. Never throws. */
     suspend fun aiTitle(text: String, totalMb: Int = CleanupHardware.totalMb): String? {
@@ -82,9 +96,11 @@ class CleanupService @Inject constructor(private val settings: SettingsRepositor
         val dir = store.packDir(CleanupPacks.idOf(m)) ?: return CleanupResult(text, "This cleanup model is not downloaded.")
         val file = java.io.File(dir, m.file)
         if (!store.isInstalled(CleanupPacks.idOf(m)) || !file.isFile) return CleanupResult(text, "This cleanup model is not downloaded.")
-        val reply = withTimeoutOrNull(30_000) { withContext(Dispatchers.Default) { local.run(m, file, prompt, text) } }
+        // The first call also loads the model (a few seconds on the GPU, longer on the CPU), so it gets more time than a call on a warm model.
+        val reply = withTimeoutOrNull(90_000) { withContext(Dispatchers.Default) { runCatching { local.run(m, file, prompt, text) } } }
             ?: return CleanupResult(text, "AI cleanup timed out.")
-        return Cleanup.finish(reply, text, prompt)
+        val ok = reply.getOrElse { return CleanupResult(text, "AI cleanup failed: ${it.message ?: it::class.simpleName}") } ?: return CleanupResult(text, "AI cleanup did not answer.")
+        return Cleanup.finish(ok, text, prompt)
     }
 
     /** The desktop's own check sentence, so a setup can be seen to work. */

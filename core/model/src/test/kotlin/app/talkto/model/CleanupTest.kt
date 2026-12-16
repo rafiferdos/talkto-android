@@ -60,27 +60,41 @@ class CleanupGuardTest {
         assertTrue(CleanupGuard.accept("", "anything"))
     }
 
+    @Test fun `a cleanup that drops a quarter of what was said is refused, filler and repeats may go`() {
+        val said = "um tell sara ahmad that i will reach daka by tuesday and uh bring the the files"
+        assertFalse(CleanupGuard.accept(said, "I will reach Daka by Tuesday and bring the files."), "lost 'tell Sara Ahmad that'")
+        assertTrue(CleanupGuard.accept(said, "Tell Sara Ahmad that I will reach Dhaka by Tuesday and bring the files."))
+        assertTrue(CleanupGuard.accept("um uh so we need to we need to finish the the slides before friday you know uh", "We need to finish the slides before Friday, you know."))
+    }
+
     @Test fun `thinking blocks and echoed tags are removed`() {
         assertEquals("Hello there.", CleanupGuard.tidy("<think>let me think\nabout it</think>\n<dictation>Hello there.</dictation>"))
     }
 }
 
 class CleanupModelsTest {
-    @Test fun `all thirteen desktop models are there with real sources`() {
-        assertEquals(13, CleanupModels.all.size)
-        assertEquals(13, CleanupModels.all.map { it.id }.toSet().size)
+    @Test fun `every cleanup model is a pinned litertlm file from an ungated repository`() {
+        assertEquals(CleanupModels.all.size, CleanupModels.all.map { it.id }.toSet().size)
         for (m in CleanupModels.all) {
-            assertTrue(m.url.startsWith("https://huggingface.co/") && m.url.contains(m.revision) && m.file.endsWith(".gguf"), m.id)
+            assertTrue(m.url.startsWith("https://huggingface.co/litert-community/") && m.url.contains(m.revision) && m.file.endsWith(".litertlm"), m.id)
+            assertEquals(40, m.revision.length, m.id)
             assertEquals(64, m.sha256.length, m.id); assertTrue(m.bytes > 100_000_000, m.id)
-            assertFalse(m.repo.startsWith("google/") || m.repo.startsWith("meta-llama/"), "${m.id} must be an ungated mirror")
         }
     }
 
-    @Test fun `the default fits the phone and follows the desktop measurements`() {
-        assertEquals("qwen2.5:0.5b", CleanupModels.pick(12_000, "en").id)
-        assertTrue(CleanupModels.pick(12_000, "auto").multilingual)
-        assertTrue(CleanupModels.pick(1_000, "en").needMb > CleanupModels.budgetMb(1_000) || CleanupModels.pick(1_000, "en") == CleanupModels.all.minBy { it.bytes })
+    @Test fun `the default is the largest model that fits a quarter of the memory, multilingual for other languages`() {
+        assertEquals("gemma4:e2b", CleanupModels.pick(12_000, "en").id)
+        assertEquals("qwen2.5:1.5b", CleanupModels.pick(8_000, "en").id)
+        assertEquals("gemma4:e2b", CleanupModels.pick(12_000, "bn").id)
+        assertTrue(CleanupModels.pick(1_000, "en") == CleanupModels.all.minBy { it.bytes }, "nothing fits: the smallest")
         assertTrue(CleanupModels.pick(12_000, "en").needMb <= CleanupModels.budgetMb(12_000))
+    }
+
+    @Test fun `among the downloaded models only those are considered`() {
+        assertEquals("qwen3:0.6b", CleanupModels.pickInstalled(12_000, "en", setOf("qwen3:0.6b"))!!.id)
+        assertEquals("qwen2.5:1.5b", CleanupModels.pickInstalled(12_000, "en", setOf("qwen3:0.6b", "qwen2.5:1.5b"))!!.id)
+        assertEquals(null, CleanupModels.pickInstalled(12_000, "en", emptySet()))
+        assertEquals(null, CleanupModels.pickInstalled(2_000, "en", setOf("gemma4:e4b")), "too big for this phone")
     }
 }
 

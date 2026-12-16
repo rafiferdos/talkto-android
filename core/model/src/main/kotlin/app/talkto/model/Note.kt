@@ -35,6 +35,8 @@ data class Note(
     val uid: String = UUID.randomUUID().toString(),
     val sortOrder: Int = 0,
     val rev: Long = 0,
+    /** The body with its formatting (colour, highlight, bold...) as HTML; [body] is always the same words as plain text, so search, export and cleanup never read this. Null for a note never formatted. */
+    val bodyHtml: String? = null,
 ) {
     val isEmpty: Boolean
         get() = title.isBlank() && body.isBlank() && items.all { it.text.isBlank() } && images.isEmpty() && audioPath == null

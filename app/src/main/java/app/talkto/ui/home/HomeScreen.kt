@@ -229,7 +229,7 @@ fun HomeScreen(
                 state.isEmpty -> EmptyState(state, topPad)
                 else -> TakeFeed(state, vm, onOpenNote, Modifier.glassSource(glass), topPad, bottomPad = with(density) { dockPx.toDp() } + 40.dp)
             }
-            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.94f).onSizeChanged { headerPx = it.height }) {
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { headerPx = it.height }) {
                 if (state.selecting) Box(Modifier.statusBarsPadding()) { SelectionBar(state, vm, onDeleteForever = { confirmDelete = true }) }
                 else {
                     HomeSearchBar(state, vm, onMenu = { scope.launch { drawer.open() } })
@@ -532,9 +532,10 @@ private fun feedOf(state: HomeUiState, today: LocalDate, label: (LocalDate) -> S
 @Composable
 private fun TakeFeed(state: HomeUiState, vm: HomeViewModel, onOpenNote: (Long) -> Unit, modifier: Modifier, topPad: androidx.compose.ui.unit.Dp, bottomPad: androidx.compose.ui.unit.Dp) {
     val context = LocalContext.current
-    val today = remember { LocalDate.now() }
+    // Day labels ("Today", "Yesterday") must follow midnight while the screen stays open.
+    val today by androidx.compose.runtime.produceState(LocalDate.now()) { while (true) { kotlinx.coroutines.delay(60_000); value = LocalDate.now() } }
     val pinnedLabel = stringResource(R.string.section_pinned)
-    val items = remember(state.pinned, state.others, pinnedLabel) {
+    val items = remember(state.pinned, state.others, pinnedLabel, today) {
         feedOf(state, today, { d -> dayLabel(context, d, today) }, pinnedLabel)
     }
     LazyColumn(modifier.fillMaxSize().testTag("notes-grid"), contentPadding = PaddingValues(top = topPad, bottom = bottomPad)) {

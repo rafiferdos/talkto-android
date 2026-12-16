@@ -99,9 +99,14 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
             Group(stringResource(R.string.settings_mic)) { MicControls(vm.settings) }
             Group(stringResource(R.string.settings_language)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("en" to R.string.language_english, "auto" to R.string.language_auto).forEachIndexed { i, (v, label) ->
-                    SegmentedButton(language == v, { language = v; vm.settings.language = v }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(label)) }
+                listOf("en" to R.string.language_english, "bn" to R.string.language_bangla, "auto" to R.string.language_auto).forEachIndexed { i, (v, label) ->
+                    SegmentedButton(language == v, { language = v; vm.settings.language = v }, SegmentedButtonDefaults.itemShape(i, 3), modifier = Modifier.testTag("language-$v")) { Text(stringResource(label)) }
                 }
+            }
+            val speaksIt = vm.store.active(language).let { id -> app.talkto.model.ModelCatalog.find(id)?.speaks(language) != false }
+            if (!speaksIt) {
+                Text(stringResource(if (language == "bn") R.string.language_bn_note else R.string.language_other_note), Modifier.testTag("language-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onModels, Modifier.fillMaxWidth()) { Text(stringResource(R.string.language_choose_model)) }
             }
 
             } }
@@ -139,7 +144,8 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
             Group(stringResource(R.string.settings_keepalive)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.keepalive_body), style = MaterialTheme.typography.bodyMedium)
             val pm = context.getSystemService(PowerManager::class.java)
-            val exempt = pm.isIgnoringBatteryOptimizations(context.packageName)
+            var exempt by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName)) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { exempt = pm.isIgnoringBatteryOptimizations(context.packageName); onPauseOrDispose { } }
             Button({ context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, enabled = !exempt) {
                 Text(stringResource(if (exempt) R.string.keepalive_done else R.string.keepalive_allow))
             }

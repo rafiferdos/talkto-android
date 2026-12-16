@@ -173,10 +173,9 @@ class GainTest {
 
 class ModelCatalogTest {
     @Test
-    fun `the catalog has all the desktop's models and only the enhanced Kitten ones sense tone`() {
-        assertEquals(18, ModelCatalog.all.size)
+    fun `the catalog lists each model once and only the enhanced Kitten ones and SenseVoice sense tone`() {
         assertEquals(ModelCatalog.all.size, ModelCatalog.all.map { it.id }.toSet().size)
-        assertEquals(listOf("kitten-asr-small-enhanced", "kitten-asr-medium-enhanced"), ModelCatalog.all.filter { it.tones }.map { it.id })
+        assertEquals(setOf("kitten-asr-small-enhanced", "kitten-asr-medium-enhanced", "sense-voice"), ModelCatalog.all.filter { it.tones }.map { it.id }.toSet())
     }
 
     @Test
@@ -192,21 +191,22 @@ class ModelCatalogTest {
 
     @Test
     fun `precision and response format follow the model`() {
-        assertEquals("q4_k", ModelCatalog.precisionOf("parakeet"))
+        assertEquals("int8", ModelCatalog.precisionOf("parakeet-v3"))
         assertEquals("int4", ModelCatalog.precisionOf("nope"))
         assertEquals("json", ModelCatalog.responseFormatOf("qwen3-asr"))
         assertEquals("verbose_json", ModelCatalog.responseFormatOf(EngineModels.SMALL))
     }
 
     @Test
-    fun `only runners proven on the phone are offered and the rest say why not`() {
+    fun `a model whose runner is not built says why not, one whose runner is built does not`() {
         val small = ModelCatalog.find(EngineModels.SMALL)!!
         assertTrue(ModelCatalog.isSupported(small))
         assertNull(ModelCatalog.unavailableReason(small))
-        val parakeet = ModelCatalog.find("parakeet")!!
-        assertTrue(!ModelCatalog.isSupported(parakeet), "Parakeet joins after it transcribes on the X200 (M7b)")
-        assertNotNull(ModelCatalog.unavailableReason(parakeet))
-        assertTrue(ModelCatalog.unavailableReason(ModelCatalog.find("indic-conformer")!!)!!.contains("Android"))
+        val parakeet = ModelCatalog.find("parakeet-v3")!!
+        assertTrue(ModelCatalog.isSupported(parakeet))
+        assertNull(ModelCatalog.unavailableReason(parakeet))
+        assertNotNull(ModelCatalog.unavailableReason(parakeet.copy(runner = "gguf-asr")))
+        assertTrue(!parakeet.phoneTested && small.phoneTested, "only Kitten has run on the real phone so far")
     }
 }
 

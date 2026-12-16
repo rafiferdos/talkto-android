@@ -75,7 +75,8 @@ private fun OrbColours(settings: SettingsRepository) {
 fun MicControls(settings: SettingsRepository) {
     val context = LocalContext.current
     var chosen by remember { mutableStateOf(settings.micDeviceId) }
-    val devices = remember { MicDevices.list(context) }
+    var devices by remember { mutableStateOf(MicDevices.list(context)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { devices = MicDevices.list(context); onPauseOrDispose { } }   // a headset plugged in while Settings was away
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FilterChip(chosen == 0, { chosen = 0; settings.micDeviceId = 0 }, { Text(stringResource(R.string.mic_auto)) }, Modifier.testTag("mic-auto"))
         devices.forEach { d -> FilterChip(chosen == d.id, { chosen = d.id; settings.micDeviceId = d.id }, { Text(MicDevices.label(d)) }) }

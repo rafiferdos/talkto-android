@@ -44,20 +44,15 @@ import com.composables.icons.lucide.Play
 import kotlinx.coroutines.delay
 
 /**
- * A voice note's recording (play button, seek bar) and how it sounded: the words in tone blocks, with each tone's emoji, in the order they were spoken.
- * The same blocks as the live page and the overlay, so the mood language is learned once.
+ * A voice note's recording (play button, seek bar) and, when the model heard one, its accent. The words themselves, with their tones, are in the note
+ * body below, behind the Tones | Plain switch: there is one text, not a list of the same words repeated.
  */
 @Composable
 fun VoiceNotePanel(audioPath: String?, enrichText: String?, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (audioPath != null) Player(audioPath)
-        val t = remember(enrichText) { enrichText?.let { AnnotatedTranscript.parse(it) } }
-        if (t != null && t.hasAnnotations) {
-            val runs = remember(enrichText) { ToneRuns.of(enrichText) }
-            Text(stringResource(R.string.voice_how_it_sounded), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-            ToneRunList(runs, 18.sp, MaterialTheme.colorScheme.onSurface, Modifier.testTag("tone-runs"))
-            t.accent?.let { Text("accent · $it", fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else if (enrichText != null) Text(stringResource(R.string.voice_no_tone), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val accent = remember(enrichText) { enrichText?.let { AnnotatedTranscript.parse(it).accent } }
+        accent?.let { Text("accent · $it", fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -71,12 +66,15 @@ internal fun Player(path: String) {
     var position by remember { mutableFloatStateOf(0f) }
     var length by remember { mutableFloatStateOf(1f) }
     DisposableEffect(file) {
-        val p = MediaPlayer().apply {
-            setDataSource(file.absolutePath); prepare(); length = duration.toFloat().coerceAtLeast(1f)
-            setOnCompletionListener { playing = false; position = 0f; seekTo(0) }
-        }
+        // A damaged or missing recording must not crash the note: no player is shown for it.
+        val p = runCatching {
+            MediaPlayer().apply {
+                setDataSource(file.absolutePath); prepare(); length = duration.toFloat().coerceAtLeast(1f)
+                setOnCompletionListener { playing = false; position = 0f; seekTo(0) }
+            }
+        }.getOrNull()
         player = p
-        onDispose { p.release(); player = null }
+        onDispose { p?.release(); player = null }
     }
     LaunchedEffect(playing) { while (playing) { position = player?.currentPosition?.toFloat() ?: 0f; delay(250) } }
     fun clock(ms: Float) = "%d:%02d".format((ms / 1000).toInt() / 60, (ms / 1000).toInt() % 60)

@@ -32,6 +32,10 @@ data class EditorState(
     val kind: NoteKind = NoteKind.Text,
     val title: String = "",
     val body: String = "",
+    /** The body with its formatting as HTML (null until the note is first formatted or edited in the rich editor). */
+    val bodyHtml: String? = null,
+    /** Counts changes that did not come from typing (Refine, text/list switch), so the rich editor reloads its content. */
+    val bodyRev: Int = 0,
     val items: List<EditItem> = emptyList(),
     val color: String = "Default",
     val labels: List<String> = emptyList(),
@@ -80,7 +84,7 @@ class EditorViewModel @Inject constructor(
             original = existing
             val kind = existing?.kind ?: if (argKind == "List") NoteKind.List else NoteKind.Text
             _state.value = EditorState(
-                loaded = true, id = existing?.id ?: 0, kind = kind, title = existing?.title.orEmpty(), body = existing?.body.orEmpty(),
+                loaded = true, id = existing?.id ?: 0, kind = kind, title = existing?.title.orEmpty(), body = existing?.body.orEmpty(), bodyHtml = existing?.bodyHtml,
                 items = existing?.items?.map { EditItem(nextKey++, it.text, it.checked) } ?: if (kind == NoteKind.List) listOf(EditItem(nextKey++, "", false)) else emptyList(),
                 color = existing?.color ?: "Default", labels = existing?.labels ?: listOfNotNull(argLabel.ifBlank { null }),
                 images = existing?.images.orEmpty(), audioPath = existing?.audioPath, enrichText = existing?.enrichText, pinned = existing?.pinned ?: false, archived = existing?.archived ?: false,
@@ -92,12 +96,16 @@ class EditorViewModel @Inject constructor(
     private fun change(f: (EditorState) -> EditorState) { _state.value = f(_state.value); scheduleSave() }
 
     fun setTitle(t: String) = change { it.copy(title = t) }
-    fun setBody(t: String) = change { it.copy(body = t) }
+    fun setBody(t: String) = change { it.copy(body = t, bodyHtml = null) }
+    /** The rich editor changed: the words as plain text (what search, export and cleanup read) and with their formatting. */
+    fun setRichBody(plain: String, html: String) = change { it.copy(body = plain, bodyHtml = html) }
     /** Applies what the Refine sheet gave (or undid). Text goes to the body of a text note; a checklist keeps its rows. */
     fun applyRefinement(r: app.talkto.refine.Refinement) = change { s ->
         s.copy(
             title = r.title ?: s.title,
             body = if (r.text != null && s.kind == NoteKind.Text) r.text else s.body,
+            bodyHtml = if (r.text != null && s.kind == NoteKind.Text) null else s.bodyHtml,
+            bodyRev = if (r.text != null && s.kind == NoteKind.Text) s.bodyRev + 1 else s.bodyRev,
             enrichText = r.enrich?.takeIf { it.isNotEmpty() } ?: s.enrichText,
         )
     }
@@ -138,8 +146,8 @@ class EditorViewModel @Inject constructor(
     fun toggleKind() = change { s ->
         if (s.kind == NoteKind.Text) {
             val rows = s.body.lines().filter { it.isNotBlank() }.map { EditItem(nextKey++, it.trim(), false) }
-            s.copy(kind = NoteKind.List, items = rows.ifEmpty { listOf(EditItem(nextKey++, "", false)) }, body = "")
-        } else s.copy(kind = NoteKind.Text, body = s.items.filter { it.text.isNotBlank() }.joinToString("\n") { it.text }, items = emptyList())
+            s.copy(kind = NoteKind.List, items = rows.ifEmpty { listOf(EditItem(nextKey++, "", false)) }, body = "", bodyHtml = null)
+        } else s.copy(kind = NoteKind.Text, body = s.items.filter { it.text.isNotBlank() }.joinToString("\n") { it.text }, bodyHtml = null, bodyRev = s.bodyRev + 1, items = emptyList())
     }
 
     fun addImage(uri: Uri) {
@@ -174,7 +182,7 @@ class EditorViewModel @Inject constructor(
         val base = original ?: Note.blank(s.kind)
         val saved = notes.upsert(
             base.copy(
-                id = s.id, title = s.title, body = if (s.kind == NoteKind.Text) s.body else "", kind = s.kind, color = s.color, pinned = s.pinned, archived = s.archived,
+                id = s.id, title = s.title, body = if (s.kind == NoteKind.Text) s.body else "", bodyHtml = if (s.kind == NoteKind.Text) s.bodyHtml else null, kind = s.kind, color = s.color, pinned = s.pinned, archived = s.archived,
                 items = if (s.kind == NoteKind.List) s.items.map { NoteItem(0, it.text, it.checked) } else emptyList(), labels = s.labels, images = s.images,
                 trashedAt = null, audioPath = s.audioPath ?: base.audioPath, enrichText = s.enrichText ?: base.enrichText,
             ),

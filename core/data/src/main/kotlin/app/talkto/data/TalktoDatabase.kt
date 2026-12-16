@@ -9,9 +9,9 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 @Database(
     entities = [NoteRow::class, NoteItemRow::class, LabelRow::class, NoteLabelRow::class, NoteImageRow::class, DictationRow::class, WordRow::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],   // dictations gained enrich_text and origin
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],   // 2: dictations gained enrich_text and origin; 3: notes gained body_html
 )
 abstract class TalktoDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao

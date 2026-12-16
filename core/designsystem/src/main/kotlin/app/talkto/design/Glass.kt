@@ -48,7 +48,7 @@ fun Modifier.glass(state: HazeState, strength: Float = 0.62f, blur: Int = 22): M
  * (not inside it). Rows that scroll under a bar used to meet a hard blur edge plus a hairline, which flickered as they passed.
  */
 @Composable
-fun GlassEdge(modifier: Modifier = Modifier, strength: Float = 0.9f) {
+fun GlassEdge(modifier: Modifier = Modifier, strength: Float = 0.95f) {
     val tint = MaterialTheme.colorScheme.surface
     Box(modifier.fillMaxWidth().height(16.dp).background(Brush.verticalGradient(listOf(tint.copy(alpha = strength), tint.copy(alpha = strength * 0.4f), androidx.compose.ui.graphics.Color.Transparent))))
 }

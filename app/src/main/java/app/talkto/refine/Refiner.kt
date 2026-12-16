@@ -53,7 +53,7 @@ class Refiner @Inject constructor(
         Heard(text, WordList.apply(res.enrichText, words), res.text)
     }
 
-    suspend fun tidy(text: String, style: CleanupStyle): CleanupResult = cleanup.refine(text, style)
+    suspend fun tidy(text: String, style: CleanupStyle): CleanupResult = cleanup.refine(text, style, vocabulary = dictations.words().map { it.replace }.filter { it.isNotBlank() })
 
     suspend fun title(text: String): String = cleanup.title(text)
 }
