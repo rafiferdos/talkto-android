@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http is needed only for the optional cleanup server on your own network or an Ollama on the phone. The app itself refuses http to any other host (RemoteCleanup.urlAllowed). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

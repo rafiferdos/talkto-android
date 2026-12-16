@@ -210,6 +210,7 @@ fun LiveContent(
     var hintShown by remember { mutableStateOf(false) }
     val field = remember { TextFieldState() }
     val editScope = androidx.compose.runtime.rememberCoroutineScope()
+    val liveNow by androidx.compose.runtime.rememberUpdatedState(live)   // beginEdit may hear a failed sentence again: read the text after it, not the one the click started with
     val reduced = LocalReducedMotion.current
     LaunchedEffect(paused) { if (!paused) editing = false }   // stopped, discarded or resumed from elsewhere: the edit is already in the controller
     LaunchedEffect(editing) {
@@ -244,7 +245,7 @@ fun LiveContent(
                     enter = if (reduced) EnterTransition.None else fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.92f), exit = if (reduced) ExitTransition.None else fadeOut(tween(100)),
                 ) {
                     IconButton(
-                        { editScope.launch { if (onEditStart()) { field.setTextAndPlaceCursorAtEnd(live.noteText()); editing = true } } },
+                        { editScope.launch { if (onEditStart()) { field.setTextAndPlaceCursorAtEnd(liveNow.noteText()); editing = true } } },
                         Modifier.testTag("live-edit"), enabled = pending == 0,
                     ) {
                         if (pending > 0) {

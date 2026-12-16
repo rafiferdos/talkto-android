@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification small icon: the Trace mark, white only, both strokes solid (an alpha-only icon would lose a 45 % stroke at 24dp). The mark's box is centred in the 72-unit viewport. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <group android:pivotX="0" android:pivotY="0" android:translateX="-19.875" android:translateY="-18">
+        <path android:fillColor="#FFFFFF" android:pathData="M32,66m-7.5,0a7.5,7.5 0,1 1,15 0a7.5,7.5 0,1 1,-15 0" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round" android:pathData="M46,62 C58,62 58,44 70,44 S80,40 84,36" />
+        <path android:strokeColor="#FFFFFF" android:strokeAlpha="1" android:strokeWidth="6.5" android:strokeLineCap="round" android:pathData="M46,72 C60,72 62,56 72,54" />
+    </group>
+</vector>

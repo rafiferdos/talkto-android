@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -42,18 +43,18 @@ class ModelDownloads @Inject constructor(private val store: ModelStore) {
 
     @Synchronized fun start(id: String) {
         if (jobs[id]?.isActive == true) return
-        errors.value = errors.value - id
+        errors.update { it - id }
         jobs[id] = scope.launch {
             try {
-                progress.value = progress.value + (id to -1f)
-                store.download(id).collect { p -> progress.value = progress.value + (id to if (p.total > 0) p.done.toFloat() / p.total else -1f) }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { errors.value = errors.value + (id to (e.message ?: "unknown error")) }
-            finally { progress.value = progress.value - id; changes.value++ }
+                progress.update { it + (id to -1f) }
+                store.download(id).collect { p -> progress.update { it + (id to if (p.total > 0) p.done.toFloat() / p.total else -1f) } }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { errors.update { it + (id to (e.message ?: "unknown error")) } }
+            finally { progress.update { it - id }; changes.update { it + 1 } }
         }
     }
 
     @Synchronized fun cancel(id: String) { jobs[id]?.cancel() }
-    fun remove(id: String) { cancel(id); store.remove(id); changes.value++ }
+    fun remove(id: String) { cancel(id); store.remove(id); changes.update { it + 1 } }
 }
 
 data class CleanupRow(val model: CleanupModel, val installed: Boolean, val progress: Float?, val error: String?, val chosen: Boolean, val auto: Boolean)

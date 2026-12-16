@@ -45,7 +45,15 @@ class ReminderScheduler @Inject constructor(@ApplicationContext private val cont
     fun cancel(id: Long) { intent(id, "", PendingIntent.FLAG_NO_CREATE)?.let { alarms.cancel(it); it.cancel() } }
 
     /** After a restart, an update, a clock or zone change or a change of the exact-alarm permission every alarm is set again from the saved tasks. */
-    suspend fun rescheduleAll() { tasks.withReminders().forEach(::schedule) }
+    suspend fun rescheduleAll(allDayMinute: Int = app.talkto.model.Repeats.ALL_DAY_MINUTE) {
+        val now = System.currentTimeMillis(); val zone = java.time.ZoneId.systemDefault()
+        tasks.withReminders().forEach { t ->
+            val due = t.dueAt; val at = t.remindAt
+            // a repeating reminder that was missed (phone off, alarm lost) moves on to its next time instead of being dropped, or the series would end there
+            val next = if (!t.done && t.repeat != null && due != null && at != null && at <= now) app.talkto.model.Repeats.next(due, t.repeat!!, zone, now) else null
+            if (next != null) schedule(tasks.upsert(t.copy(dueAt = next, remindAt = app.talkto.model.Repeats.alertAt(next, t.dueHasTime, zone, allDayMinute)))) else schedule(t)
+        }
+    }
 
     private fun intent(id: Long, title: String, flag: Int): PendingIntent? =
         PendingIntent.getBroadcast(

@@ -19,6 +19,27 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 0.7.0 changed (voice, tone lens, tasks, Live type, Bangla, Settings v2)
+| Phase | What shipped |
+|---|---|
+| P1 | flow map (`docs/flow.md`), data-loss bugs fixed (stale body_html, stale editor overwrite, permission check, lost audio, language and model pinned per recording), Room schema v4 |
+| P2 | design direction for every 0.7 surface (no app code) |
+| P3 | the editor is one text and tone is a lens (`ToneAnchor`), model chip and "hear this again" |
+| P4 | format bar (bold, colour, size, lists) with `body_html` |
+| P5 | edit the finished text while a recording is paused (final, `EditedHead`) |
+| P6 | Refine sheet v2: quick actions, free prompt by voice, your own styles, word diff, Undo |
+| P7 to P8 | tasks: `WhenParser` (English, Bangla, romanised), `ReminderIntent`, AlarmManager reminders, the Tasks page with voice capture and a permission sheet |
+| P9 | Live type from the bubble (types each phrase into the field, never Send) |
+| P10 | measured Bangla accuracy (FLEURS), FastConformer Bangla, Models page v2, Bangla punctuation in cleanup |
+| P11 | the Trace launcher and status-bar icons, Settings v2 (nine categories, search), six themes with a 220 ms cross-fade, Trace icon with the safe-zone check, all-day time and snooze lengths |
+| P12 | flow audit, a four-area code review (14 defects fixed with tests, see `docs/deviations.md`), version 0.7.0 |
+
+**Measured for 0.7.0 (emulator `talkto_api36`, this PC, 2026-12-17):** `:core:model:test` 454 tests, 0 failures; `:core:designsystem` unit tests 17, 0 failures; `:app:connectedDebugAndroidTest` 217 tests, 0 failures; `:core:data:connectedDebugAndroidTest` 45 tests, 0 failures; `:core:speech:connectedDebugAndroidTest` 10 tests, 0 failures (`ModelStoreTest`, `RoutingEngineTest`); `:app:assembleDebug` and `:app:assembleRelease` (R8, arm64) succeed, release APK 63.3 MB. The release build uses no `@Serializable` class at run time (the backup JSON in `Interchange` is not called by any screen; cleanup requests use `buildJsonObject`), so the keep rules needed no change.
+
+**Not run:** `EngineSpikeTest.transcribesFixtureWithRealEngine` (core:speech) needs a phone CPU with dot-product and FP16; it fails on the emulator with its own message and is queued in `docs/when-x200-is-available.md`. Everything that needs speech on the phone, Doze delivery of reminders, OriginOS behaviour, the launcher masks of a real launcher, the widget on a launcher and the keyboard in other apps is in `docs/phone-checklist.md` (sections P1 to P11); none of it has run, so `phoneTested` stays false.
+
+**Known limit:** a monthly task due on the 29th to 31st settles on the last day of a shorter month (`docs/deviations.md`).
+
 ## What 0.7 P7 added (tasks engine, no page yet)
 - `WhenParser` (English, Bangla, romanised; 94 table cases), `ReminderIntent`, `TaskExtraction` (model JSON checked against the words, plain reader as fallback), `TaskExtractor`, AlarmManager reminders (`ReminderScheduler`, `ReminderReceiver`, `RescheduleReceiver`).
 - **Measured** (JVM, 40 utterances, clock fixed): plain reader count 92.5 %, reminders 100 %, titles 97.7 %, times 100 %, repeats 100 %, no reminder without an ask. With Ollama on the PC (`docs/results/tasks-eval.md`): qwen3:0.6b titles 77.3 %, times 86.4 %, reminders 97.5 %; qwen3:1.7b 86.4 / 86.4 / 95; gemma3:1b 68.2 / 81.8 / 90; llama3.2:1b 86.4 / 93.2 / 95; none made a reminder nobody asked for. The plain reader beat every small model, so it stays the fallback and the checks stay strict.

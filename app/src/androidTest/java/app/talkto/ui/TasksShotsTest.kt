@@ -54,7 +54,7 @@ class TasksShotsTest {
         settings.reminderPermissionAsked = true
         val controller = VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = listOf(said), pauseMs = 20), store, settings, CleanupService(settings, store, UnavailableLocalCleanup))
             .also { it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) } }
-        val vm = TasksViewModel(TaskCapture(controller, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict), tasks, scheduler, controller, settings)
+        val vm = TasksViewModel(TaskCapture(controller, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict, settings), tasks, scheduler, controller, settings)
         compose.setContent {
             TalktoTheme(ThemeSettings(dynamicColor = false)) {
                 CompositionLocalProvider(LocalReducedMotion provides true, LocalFileStore provides fx.files) {

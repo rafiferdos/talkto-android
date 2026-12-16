@@ -120,6 +120,7 @@ class VoiceController @Inject constructor(
     private val partialQueued = AtomicBoolean(false)
     /** Sentences closed but not yet transcribed: while any wait, the live preview is skipped so the final text is never delayed by it. */
     private val finalsPending = MutableStateFlow(0)
+    @Volatile private var generation = 0
     /** Sentences closed or being repaired and not yet heard: the live page keeps its edit pencil disabled until this is 0. */
     val pendingCount: StateFlow<Int> = finalsPending
     /** The demo engine needs no model; the real one needs the selected pack. */
@@ -202,7 +203,7 @@ class VoiceController @Inject constructor(
 
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
-        events = Channel(Channel.UNLIMITED); segmenter = if (origin == Origin.LiveType) Segmenter.fast() else Segmenter(); liveFailed = false; partialQueued.set(false); finalsPending.value = 0; language = langSetting(); model = store.active(language)
+        events = Channel(Channel.UNLIMITED); segmenter = if (origin == Origin.LiveType) Segmenter.fast() else Segmenter(); liveFailed = false; partialQueued.set(false); generation++; finalsPending.value = 0; language = langSetting(); model = store.active(language)
         _live.value = LiveTranscript()
         val r = Recorder({ level = it }, ::onChunk, sourceFactory())
         try { r.start() } catch (e: Exception) { _state.value = VoiceState.Failed(Failure.Microphone); return }
@@ -228,7 +229,7 @@ class VoiceController @Inject constructor(
 
     private suspend fun handle(r: Recorder, e: Event) {
         when (e) {
-            is Event.Final -> try { commit(r, e.span) } finally { finalsPending.update { it - 1 } }
+            is Event.Final -> { val g = generation; try { commit(r, e.span) } finally { if (g == generation) finalsPending.update { it - 1 } } }   // a discarded recording's late sentence must not count against the next one
             Event.Partial -> {
                 partialQueued.set(false)
                 val open = synchronized(lock) { segmenter.openSpan() } ?: return

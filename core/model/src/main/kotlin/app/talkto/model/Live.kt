@@ -107,8 +107,9 @@ class Segmenter(private val silenceFrames: Int = SILENCE_FRAMES, private val max
     }
 
     private fun close(endFrame: Int, out: MutableList<Span>) {
-        out += Span(openFrame * FRAME_BYTES, endFrame * FRAME_BYTES)
-        closedEnd = endFrame; openFrame = -1
+        val end = endFrame.coerceAtLeast(openFrame + 1)   // a cut made in a late hush can lie after the end the silence rule gives: never a span that runs backwards
+        out += Span(openFrame * FRAME_BYTES, end * FRAME_BYTES)
+        closedEnd = end; openFrame = -1
     }
 
     companion object {

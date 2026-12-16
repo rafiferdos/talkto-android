@@ -226,7 +226,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private fun notification(): Notification {
         val hide = PendingIntent.getService(this, 3, Intent(this, BubbleService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(getString(R.string.bubble_notification_title)).setContentText(getString(R.string.bubble_notification_text))
+            .setSmallIcon(R.drawable.ic_stat_trace).setContentTitle(getString(R.string.bubble_notification_title)).setContentText(getString(R.string.bubble_notification_text))
             .setOngoing(false).setOnlyAlertOnce(true).addAction(0, getString(R.string.bubble_hide), hide).build()   // can be swiped away; the bubble keeps working
     }
 

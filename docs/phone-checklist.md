@@ -58,3 +58,16 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Bangla punctuation: with Smart cleanup on and a downloaded multilingual cleanup model (Gemma 4 E2B), dictate a Bangla sentence and a Bangla question into a note: the sentence ends with । and the question with ?, no word changed. Note how often the small model changes a word (the guard keeps the spoken words when it does) and the time it adds.
 - "Measure on this phone" on the Models page with the Bangla models downloaded: the "x real time (this phone)" figure replaces the PC one on each card.
 - Short Bangla clips with IndicConformer: say a five-second sentence ("আমি আগামীকাল সকালে ঢাকায় যাব এবং বিকেলে একটি গুরুত্বপূর্ণ বৈঠকে অংশ নেব") ten times. On the emulator, in the app's own engine, its output for the 5.4 s `bn-a` fixture lacked the leading "আমি" that FastConformer's output had (the fixture has no stored reference text); on 150 FLEURS clips (11 of them under 8 s) no model lost a first word. Count how often it happens on the phone, with both models.
+
+## P11
+- Pick each theme on the X200 (Settings > Appearance): the 220 ms cross-fade looks smooth, not a flash; the keyboard and the floating bubble change with the theme without a restart.
+- The home-screen widget takes the theme's dark panel and accent (Android 12 and up; on 10 and 11 it keeps the old panel).
+- Settings > Tasks and reminders: "Fix" opens the system "Alarms and reminders" page on the X200 (OriginOS may word or place it differently); after allowing it the row says Allowed when you come back.
+- Set the all-day time to a minute or two ahead, with an all-day task that has a reminder for today: it rings at that time (the emulator test checks the time stored and the alarm set, not the real ring).
+- Snooze buttons on a real reminder show the chosen lengths.
+
+## P12
+- Repeating reminders: snooze a daily reminder, then let the snoozed one ring: the next day's reminder still rings (not skipped). Switch the phone off across a daily reminder's time and on again: the task moves to its next time and rings then.
+- Cleanup server on your own network (`http://192.168...:11434/v1`, Settings > AI): a cleanup works; `http://10.example.com` is refused.
+- Tap a reminder notification, change the task, Save: the sheet does not open again.
+- Swipe a repeating task right: it moves to its next time; Undo puts back today's time.

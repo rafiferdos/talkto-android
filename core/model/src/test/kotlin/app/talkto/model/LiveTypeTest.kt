@@ -36,6 +36,16 @@ class SegmenterTuningTest {
         assertEquals(1, s.feed(pcm(1, 20)).size)   // the 24th does
     }
 
+    @Test fun `a cut made in a late hush never gives a span that runs backwards`() {
+        val s = Segmenter()
+        val spans = ArrayList<Span>()
+        spans += s.feed(pcm(380, 8000))      // speech up to just before the 400-frame cap
+        spans += s.feed(pcm(22, 20))         // then a hush, still shorter than the 24 quiet frames that close a sentence
+        s.finish()?.let { spans += it }
+        assertTrue(spans.isNotEmpty())
+        for (sp in spans) assertTrue(sp.end > sp.start, "span $sp runs backwards")
+    }
+
     @Test fun `fast closes after 8 quiet frames and cuts at 100`() {
         val s = Segmenter.fast()
         s.feed(pcm(20, 8000))

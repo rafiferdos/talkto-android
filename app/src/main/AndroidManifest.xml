@@ -17,6 +17,7 @@
 
     <application
         android:name=".TalktoApp"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
@@ -94,7 +95,7 @@
         <service
             android:name=".tile.VoiceTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_stat_trace"
             android:label="@string/new_voice"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

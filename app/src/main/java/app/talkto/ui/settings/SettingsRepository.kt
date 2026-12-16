@@ -14,7 +14,7 @@ import javax.inject.Singleton
 
 /** Appearance and language choices, kept in a small private preferences file (everything stays on the phone). */
 @Singleton
-class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
+class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     // ---- emotion: whether tones show, how sure the app must be of one, and how their backgrounds look ----
@@ -36,14 +36,15 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     private val _theme = MutableStateFlow(
         ThemeSettings(
             mode = runCatching { ThemeMode.valueOf(prefs.getString("mode", null) ?: "Dark") }.getOrDefault(ThemeMode.Dark),
-            dynamicColor = prefs.getBoolean("dynamic", false), amoled = prefs.getBoolean("amoled", false), accent = Accent.of(prefs.getString("accent", null)),
+            dynamicColor = prefs.getBoolean("dynamic", false), amoled = prefs.getBoolean("amoled", false), accent = Accent.of(prefs.getString("accent", null)), theme = app.talkto.design.AppTheme.of(prefs.getString("app_theme", null)),
         ),
     )
     val theme: StateFlow<ThemeSettings> = _theme
 
     fun update(t: ThemeSettings) {
         _theme.value = t
-        prefs.edit().putString("mode", t.mode.name).putBoolean("dynamic", t.dynamicColor).putBoolean("amoled", t.amoled).putString("accent", t.accent.id).apply()
+        prefs.edit().putString("mode", t.mode.name).putBoolean("dynamic", t.dynamicColor).putBoolean("amoled", t.amoled).putString("accent", t.accent.id).putString("app_theme", t.theme.id).apply()
+        runCatching { app.talkto.widget.VoiceWidget.refresh(context) }   // a placed widget wears the theme too
     }
 
     /** "en", "bn" (Bangla) or "auto" (let the model detect the language). */
@@ -135,6 +136,19 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         get() = prefs.getBoolean("reminder_permission_asked", false)
         set(v) { prefs.edit().putBoolean("reminder_permission_asked", v).apply() }
 
+    // ---- tasks and reminders ----
+    /** When an all-day task alerts, in minutes after midnight (default 9:00). */
+    var allDayMinute: Int
+        get() = prefs.getInt("all_day_minute", app.talkto.model.Repeats.ALL_DAY_MINUTE).coerceIn(0, 1439)
+        set(v) { prefs.edit().putInt("all_day_minute", v.coerceIn(0, 1439)).apply() }
+    /** The two snooze buttons on a reminder, in minutes (default 10 and 60). */
+    var snoozeShort: Int
+        get() = prefs.getInt("snooze_short", 10).takeIf { it in SNOOZE_SHORT } ?: 10
+        set(v) { prefs.edit().putInt("snooze_short", v).apply() }
+    var snoozeLong: Int
+        get() = prefs.getInt("snooze_long", 60).takeIf { it in SNOOZE_LONG } ?: 60
+        set(v) { prefs.edit().putInt("snooze_long", v).apply() }
+
     // ---- animation, microphone, keyboard ----
     private val _orb = MutableStateFlow(app.talkto.design.OrbPrefs(prefs.getFloat("orb_speed", 1f).coerceIn(0.5f, 2f), prefs.getFloat("orb_glow", 1f).coerceIn(0f, 2f)))
     /** Speed (0.5..2) and glow (0..2) of the orb, as the desktop's animation settings. */
@@ -187,5 +201,5 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         get() = prefs.getString("export_tree", "") ?: ""
         set(v) { prefs.edit().putString("export_tree", v).apply() }
 
-    companion object { const val BUBBLE_MIN_DP = 40; const val BUBBLE_MAX_DP = 140 }
+    companion object { const val BUBBLE_MIN_DP = 40; const val BUBBLE_MAX_DP = 140; val SNOOZE_SHORT = listOf(5, 10, 15, 30); val SNOOZE_LONG = listOf(30, 60, 120, 180) }
 }

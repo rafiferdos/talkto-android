@@ -180,7 +180,7 @@ object WhenParser {
             var h = m.groupValues[3].toInt()
             val special = m.groupValues[2]
             minute = m.groupValues[4].ifEmpty { "0" }.toInt()
-            when (nfc(special)) { nfc("সাড়ে") -> minute = 30; nfc("সওয়া") -> minute = 15; nfc("পৌনে") -> { h -= 1; minute = 45 } }
+            when (nfc(special)) { nfc("সাড়ে") -> minute = 30; nfc("সওয়া") -> minute = 15; nfc("পৌনে") -> { h -= 1; if (h == 0) h = 12; minute = 45 } }
             if (h in 0..23) { hour = h; per = m.groupValues[1].takeIf { it.isNotEmpty() }?.let(::period) } else claimed.removeAt(claimed.lastIndex)
         }
         if (hour == null) find(rClockRoman)?.let { m ->
@@ -316,7 +316,10 @@ object Repeats {
         return null
     }
 
-    /** When to alert for a task due at [dueAt]: at the due time, or 9:00 on the day for an all-day task. */
-    fun alertAt(dueAt: Long, hasTime: Boolean, zone: ZoneId): Long =
-        if (hasTime) dueAt else java.time.Instant.ofEpochMilli(dueAt).atZone(zone).toLocalDate().atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+    /** Minutes after midnight when an all-day task alerts unless Settings says otherwise (9:00). */
+    const val ALL_DAY_MINUTE = 9 * 60
+
+    /** When to alert for a task due at [dueAt]: at the due time, or at [allDayMinute] (minutes after midnight, 9:00 by default) on the day for an all-day task. */
+    fun alertAt(dueAt: Long, hasTime: Boolean, zone: ZoneId, allDayMinute: Int = ALL_DAY_MINUTE): Long =
+        if (hasTime) dueAt else java.time.Instant.ofEpochMilli(dueAt).atZone(zone).toLocalDate().atTime(allDayMinute.coerceIn(0, 1439) / 60, allDayMinute.coerceIn(0, 1439) % 60).atZone(zone).toInstant().toEpochMilli()
 }

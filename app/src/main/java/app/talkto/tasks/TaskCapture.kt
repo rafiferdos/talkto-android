@@ -5,6 +5,7 @@ import app.talkto.data.TaskRepository
 import app.talkto.model.Repeats
 import app.talkto.model.Task
 import app.talkto.model.TaskExtraction
+import app.talkto.ui.settings.SettingsRepository
 import app.talkto.voice.Origin
 import app.talkto.voice.VoiceController
 import app.talkto.voice.VoiceState
@@ -30,6 +31,7 @@ class TaskCapture @Inject constructor(
     private val tasks: TaskRepository,
     private val reminders: ReminderScheduler,
     private val dictations: DictationRepository,
+    private val settings: SettingsRepository,
 ) {
     sealed interface Status {
         data object Idle : Status
@@ -72,14 +74,21 @@ class TaskCapture @Inject constructor(
         return next
     }
 
-    /** Saves [t] (new or edited) and sets or removes its alarm. */
-    suspend fun save(t: Task): Task = tasks.upsert(t).also(reminders::schedule)
+    /** Saves [t] (new or edited) and sets or removes its alarm. An all-day task's alert is at Settings > Tasks and reminders' time, whoever worked the reminder out. */
+    suspend fun save(t: Task): Task {
+        val due = t.dueAt
+        val fixed = if (t.remindAt != null && due != null && !t.dueHasTime) t.copy(remindAt = Repeats.alertAt(due, false, java.time.ZoneId.systemDefault(), settings.allDayMinute)) else t
+        return tasks.upsert(fixed).also(reminders::schedule)
+    }
+
+    /** The all-day time was changed in Settings: every open all-day task with a reminder moves to it. */
+    fun retimeAllDay() { scope.launch { tasks.open().filter { it.remindAt != null && it.dueAt != null && !it.dueHasTime }.forEach { save(it) } } }   // own scope: leaving Settings must not stop it half way
 
     /** Checks a task off (or back on). A repeating task is not finished by checking it: it moves on to its next day, like the notification's Done. */
     suspend fun setDone(t: Task, done: Boolean) {
         val zone = java.time.ZoneId.systemDefault()
         val next = if (done && t.repeat != null && t.dueAt != null) Repeats.next(t.dueAt!!, t.repeat!!, zone, maxOf(System.currentTimeMillis(), t.dueAt!!)) else null
-        if (next != null) { save(t.copy(dueAt = next, remindAt = t.remindAt?.let { Repeats.alertAt(next, t.dueHasTime, zone) })); return }
+        if (next != null) { save(t.copy(dueAt = next, remindAt = t.remindAt?.let { Repeats.alertAt(next, t.dueHasTime, zone, settings.allDayMinute) })); return }
         tasks.setDone(t.id, done); tasks.get(t.id)?.let(reminders::schedule)
     }
 

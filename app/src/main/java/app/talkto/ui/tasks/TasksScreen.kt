@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -137,7 +138,11 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     /** The two reminder permissions are explained once, when the first reminder is made, and only if one is missing. */
     fun explainReminders() { if (!vm.permissionExplained && (permissionMissing?.invoke() ?: !(hasNotifications(context) && vm.exactAlarms))) { vm.permissionExplained = true; explain = true } }
 
-    LaunchedEffect(openTask, open, done) { if (openTask > 0 && editing == null) editing = (open.orEmpty() + done).firstOrNull { it.id == openTask } }
+    // a notification tap opens that task's sheet once: saving or closing it must not bring it back when the list changes
+    var openHandled by rememberSaveable(openTask) { mutableStateOf(false) }
+    LaunchedEffect(openTask, open, done) {
+        if (openTask > 0 && !openHandled && editing == null) (open.orEmpty() + done).firstOrNull { it.id == openTask }?.let { editing = it; openHandled = true }
+    }
     LaunchedEffect(status) {
         when (val st = status) {
             is TaskCapture.Status.Added -> {
@@ -242,6 +247,16 @@ private fun TaskRow(t: Task, now: Long, zone: ZoneId, highlighted: Boolean, unde
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val box = rememberSwipeToDismissBoxState()
+    val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+    // one swipe is one action: the box keeps reporting its dismissed value until it has slid back (a quick Undo brings the task back under the same box),
+    // so the answer is only given again once the box is settled
+    var handled by remember(t.id) { mutableStateOf(false) }
+    // The box state is saved with the list item: a quick Undo puts the row back in the same frame and it comes back already dismissed (the test caught
+    // the task being finished again). Such a state is slid back without acting; only a box that has been seen settled answers a swipe.
+    var armed by remember(t.id) { mutableStateOf(false) }
+    LaunchedEffect(box.currentValue) {
+        if (box.currentValue == SwipeToDismissBoxValue.Settled) { armed = true; handled = false } else if (!armed) box.snapTo(SwipeToDismissBoxValue.Settled)
+    }
     val flash by animateColorAsState(if (highlighted) scheme.surfaceContainerHighest else Color.Transparent, tween(if (LocalReducedMotion.current) 0 else 1_600), label = "task-flash")
     SwipeToDismissBox(
         box,
@@ -253,11 +268,17 @@ private fun TaskRow(t: Task, now: Long, zone: ZoneId, highlighted: Boolean, unde
         },
         enableDismissFromStartToEnd = !t.done,
         onDismiss = { dir ->
-            if (dir == SwipeToDismissBoxValue.StartToEnd) {
-                vm.setDone(t, true); show(Strip(context.getString(R.string.tasks_completed), "tasks-snack", 5_000) { vm.setDone(t, false) })
-            } else if (dir == SwipeToDismissBoxValue.EndToStart) {
-                vm.delete(t); show(Strip(context.getString(R.string.tasks_deleted), "tasks-snack", 5_000) { vm.restore(t) })
+            if (armed && !handled) {
+                handled = true
+                if (dir == SwipeToDismissBoxValue.StartToEnd) {
+                    vm.setDone(t, true)
+                    // a repeating task only moved to its next time: Undo puts the whole task back as it was
+                    show(Strip(context.getString(R.string.tasks_completed), "tasks-snack", 5_000) { if (t.repeat != null) vm.save(t) else vm.setDone(t, false) })
+                } else if (dir == SwipeToDismissBoxValue.EndToStart) {
+                    vm.delete(t); show(Strip(context.getString(R.string.tasks_deleted), "tasks-snack", 5_000) { vm.restore(t) })
+                }
             }
+            swipeScope.launch { box.reset() }   // a row that stays (a repeating task) must slide back
         },
         modifier = Modifier.testTag("task-${t.id}"),
     ) {

@@ -139,7 +139,7 @@ class RemoteCleanupTest {
 
     @Test fun `plain http only inside your own network`() {
         assertTrue(RemoteCleanup.urlAllowed("https://api.openai.com/v1")); assertTrue(RemoteCleanup.urlAllowed("http://192.168.1.20:11434/v1")); assertTrue(RemoteCleanup.urlAllowed("http://localhost:11434"))
-        assertFalse(RemoteCleanup.urlAllowed("http://example.com/v1")); assertFalse(RemoteCleanup.urlAllowed("ftp://x")); assertFalse(RemoteCleanup.urlAllowed("nonsense"))
+        assertFalse(RemoteCleanup.urlAllowed("http://example.com/v1")); assertFalse(RemoteCleanup.urlAllowed("http://10.cdn.example.com/v1")); assertFalse(RemoteCleanup.urlAllowed("http://192.168.evil.net")); assertTrue(RemoteCleanup.urlAllowed("http://10.0.0.5")); assertTrue(RemoteCleanup.urlAllowed("http://172.20.1.1:8080")); assertTrue(RemoteCleanup.urlAllowed("http://mac.local:11434")); assertFalse(RemoteCleanup.urlAllowed("ftp://x")); assertFalse(RemoteCleanup.urlAllowed("nonsense"))
         assertEquals("AI cleanup is on but the server address or model is not set.", RemoteCleanup.clean(opts(url = ""), "a b", fake(200, "")).error)
     }
 }

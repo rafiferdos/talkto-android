@@ -83,7 +83,7 @@ class TasksScreenTest {
     private fun show(said: String = "buy milk tomorrow and remind me to call mom at 6 pm", openTask: Long = 0, permissionMissing: (() -> Boolean)? = null) {
         controller = VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = listOf(said), pauseMs = 20), store, settings, CleanupService(settings, store, UnavailableLocalCleanup))
             .also { it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) } }
-        val capture = TaskCapture(controller, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict)
+        val capture = TaskCapture(controller, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict, settings)
         vm = TasksViewModel(capture, tasks, scheduler, controller, settings)
         compose.setContent {
             TalktoTheme(ThemeSettings(dynamicColor = false)) {
@@ -180,7 +180,7 @@ class TasksScreenTest {
         compose.waitUntil(5_000) { open().isEmpty() }
         waitFor("tasks-undo")
         compose.onNodeWithTag("tasks-undo").performClick()
-        compose.waitUntil(10_000) { open().size == 1 && !open().single().done }
+        compose.waitUntil(10_000) { open().size == 1 && !open().single().done }   // a quick Undo must not let the swipe finish it again (the box comes back already dismissed)
     }
 
     @Test fun swiping_left_deletes_and_undo_brings_it_back_with_its_alarm() {
@@ -236,7 +236,7 @@ class TasksScreenTest {
         scrolled("task-edit-save"); compose.onNodeWithTag("task-edit-save").performClick()
         compose.waitUntil(5_000) { open().single().dueAt == null }
         assertNull(open().single().remindAt)
-        assertFalse(scheduler.isSet(t.id))
+        compose.waitUntil(5_000) { !scheduler.isSet(t.id) }   // the row is saved a moment before its alarm is cancelled
         waitFor("tasks-section-someday")
     }
 

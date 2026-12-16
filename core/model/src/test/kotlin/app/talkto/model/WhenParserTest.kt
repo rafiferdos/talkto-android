@@ -54,7 +54,7 @@ class WhenParserTest {
             c("আজ রাত ৯টায়", "2026-12-16T21:00"), c("কাল দুপুর ২টায়", "2026-12-17T14:00"), c("কাল সন্ধ্যা ৭টায়", "2026-12-17T19:00"),
             c("সোমবার", "2026-12-21"), c("আগামী শুক্রবার", "2026-12-18"), c("রবিবার সকাল ৮টায়", "2026-12-20T08:00"),
             c("প্রতিদিন", "2026-12-16", "daily"), c("প্রতি সপ্তাহে", "2026-12-16", "weekly"), c("প্রতি সোমবার", "2026-12-21", "weekly"),
-            c("প্রতিদিন সকাল ৭টায়", "2026-12-17T07:00", "daily"), c("সাড়ে ৫টায়", "2026-12-16T17:30"), c("রাত ১২টায়", "2026-12-17T00:00"),
+            c("প্রতিদিন সকাল ৭টায়", "2026-12-17T07:00", "daily"), c("সাড়ে ৫টায়", "2026-12-16T17:30"), c("কাল দুপুর পৌনে ১টায়", "2026-12-17T12:45"), c("আজ পৌনে ৫টায়", "2026-12-16T16:45"), c("রাত ১২টায়", "2026-12-17T00:00"),
             c("২১ তারিখে", "2026-12-21"), c("৩০ মিনিট পরে", "2026-12-16T10:30"), c("২ ঘণ্টা পরে", "2026-12-16T12:00"),
             c("কাল বাজার করব", "2026-12-17"),
             // Romanised Bangla
@@ -133,5 +133,18 @@ class WhenParserTest {
         val day = LocalDate.of(2026, 12, 17).atStartOfDay(zone).toInstant().toEpochMilli()
         assertEquals(LocalDateTime.of(2026, 12, 17, 9, 0), java.time.Instant.ofEpochMilli(Repeats.alertAt(day, false, zone)).atZone(zone).toLocalDateTime())
         assertEquals(day, Repeats.alertAt(day, true, zone))
+    }
+}
+
+class AllDayAlertTest {
+    private val zone = java.time.ZoneId.of("Asia/Dhaka")
+    private val day = java.time.LocalDate.of(2026, 12, 17).atStartOfDay(zone).toInstant().toEpochMilli()
+    private fun at(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalTime()
+
+    @org.junit.jupiter.api.Test fun an_all_day_alert_uses_the_minute_it_is_given_and_nine_by_default() {
+        org.junit.jupiter.api.Assertions.assertEquals(java.time.LocalTime.of(9, 0), at(Repeats.alertAt(day, false, zone)))
+        org.junit.jupiter.api.Assertions.assertEquals(java.time.LocalTime.of(8, 30), at(Repeats.alertAt(day, false, zone, 8 * 60 + 30)))
+        org.junit.jupiter.api.Assertions.assertEquals(java.time.LocalTime.of(23, 59), at(Repeats.alertAt(day, false, zone, 5000)))   // out of range is clamped
+        org.junit.jupiter.api.Assertions.assertEquals(day + 3_600_000, Repeats.alertAt(day + 3_600_000, true, zone, 8 * 60 + 30))   // a task with a time ignores it
     }
 }

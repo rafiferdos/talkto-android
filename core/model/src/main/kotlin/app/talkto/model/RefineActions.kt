@@ -41,5 +41,5 @@ object RefineActions {
 
     /** Output tokens to allow for [action]: a translation into Bangla needs far more than the text is long; null leaves the engine's own limit. */
     fun budget(action: RefineAction?, text: String): Int? =
-        if (action == RefineAction.Translate) (text.length * 3 + 128).coerceIn(256, 2048) else null
+        if (action == RefineAction.Translate || isBangla(text)) (text.length * 3 + 128).coerceIn(256, 2048) else null
 }

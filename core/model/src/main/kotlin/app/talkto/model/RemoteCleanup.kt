@@ -55,7 +55,9 @@ object RemoteCleanup {
         val host = u.host ?: return false
         if (u.scheme == "https") return true
         if (u.scheme != "http") return false
-        return host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" || host.startsWith("10.") || host.startsWith("192.168.") || Regex("""172\.(1[6-9]|2\d|3[01])\..*""").matches(host) || host.endsWith(".local")
+        // the numeric ranges count only for a literal address: a public name such as 10.example.com is not "your own network"
+        val literal = Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host)
+        return host == "localhost" || host.endsWith(".local") || (literal && (host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.") || Regex("""172\.(1[6-9]|2\d|3[01])\..*""").matches(host)))
     }
 
     /** The request body, public so a test can check exactly what an endpoint is sent. */

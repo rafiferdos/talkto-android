@@ -10,6 +10,7 @@
     android:paddingEnd="20dp">
 
     <ImageView
+        android:id="@+id/widget_mic"
         android:layout_width="28dp"
         android:layout_height="28dp"
         android:contentDescription="@null"
@@ -17,6 +18,7 @@
         android:tint="#FF5CFFC7" />
 
     <TextView
+        android:id="@+id/widget_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"

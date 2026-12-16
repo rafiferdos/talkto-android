@@ -9,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -18,6 +20,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +57,8 @@ data class ThemeSettings(
     /** True-black surfaces in dark mode. */
     val amoled: Boolean = false,
     val accent: Accent = Accent.Aurora,
+    /** The ink ramp (neutrals). Picking a theme in Settings also sets [accent] to the theme's own; an accent chip then overrides it. */
+    val theme: AppTheme = AppTheme.Session,
 )
 
 fun isDark(mode: ThemeMode, systemDark: Boolean): Boolean = when (mode) {
@@ -70,8 +75,44 @@ fun colorSchemeFor(settings: ThemeSettings, systemDark: Boolean, dynamic: ((dark
     val dark = isDark(settings.mode, systemDark)
     val amoled = dark && settings.amoled
     val base = if (settings.dynamicColor && dynamic != null) dynamic(dark)
-    else inkScheme(dark, settings.accent)
+    else inkScheme(dark, settings.accent, settings.theme)
     return if (amoled) base.toAmoled() else base   // one AMOLED recipe for both sources, so the container steps never jump between them
+}
+
+/** The colours halfway between two schemes, for the cross-fade when the theme changes ([to] supplies every role that is not blended). */
+internal fun lerpScheme(from: ColorScheme, to: ColorScheme, f: Float): ColorScheme {
+    fun l(a: Color, b: Color) = androidx.compose.ui.graphics.lerp(a, b, f)
+    return to.copy(
+        background = l(from.background, to.background), onBackground = l(from.onBackground, to.onBackground),
+        surface = l(from.surface, to.surface), onSurface = l(from.onSurface, to.onSurface), surfaceVariant = l(from.surfaceVariant, to.surfaceVariant),
+        onSurfaceVariant = l(from.onSurfaceVariant, to.onSurfaceVariant), surfaceDim = l(from.surfaceDim, to.surfaceDim), surfaceBright = l(from.surfaceBright, to.surfaceBright),
+        surfaceContainerLowest = l(from.surfaceContainerLowest, to.surfaceContainerLowest), surfaceContainerLow = l(from.surfaceContainerLow, to.surfaceContainerLow),
+        surfaceContainer = l(from.surfaceContainer, to.surfaceContainer), surfaceContainerHigh = l(from.surfaceContainerHigh, to.surfaceContainerHigh),
+        surfaceContainerHighest = l(from.surfaceContainerHighest, to.surfaceContainerHighest),
+        outline = l(from.outline, to.outline), outlineVariant = l(from.outlineVariant, to.outlineVariant),
+        secondary = l(from.secondary, to.secondary), onSecondary = l(from.onSecondary, to.onSecondary),
+        secondaryContainer = l(from.secondaryContainer, to.secondaryContainer), onSecondaryContainer = l(from.onSecondaryContainer, to.onSecondaryContainer),
+        tertiary = l(from.tertiary, to.tertiary), onTertiary = l(from.onTertiary, to.onTertiary),
+        tertiaryContainer = l(from.tertiaryContainer, to.tertiaryContainer), onTertiaryContainer = l(from.onTertiaryContainer, to.onTertiaryContainer),
+        inverseSurface = l(from.inverseSurface, to.inverseSurface), inverseOnSurface = l(from.inverseOnSurface, to.inverseOnSurface), inversePrimary = l(from.inversePrimary, to.inversePrimary),
+        primary = l(from.primary, to.primary), onPrimary = l(from.onPrimary, to.onPrimary),
+        primaryContainer = l(from.primaryContainer, to.primaryContainer), onPrimaryContainer = l(from.onPrimaryContainer, to.onPrimaryContainer), surfaceTint = l(from.surfaceTint, to.surfaceTint),
+    )
+}
+
+/** Moves from the scheme on screen to [target] in 220 ms (at once with reduced motion), starting from the colours showing now if a change interrupts another. */
+@Composable
+private fun rememberCrossFade(target: ColorScheme, reduced: Boolean): ColorScheme {
+    var from by remember { mutableStateOf(target) }
+    var to by remember { mutableStateOf(target) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(target) {
+        if (target === to) return@LaunchedEffect
+        from = if (progress.value >= 1f) to else lerpScheme(from, to, progress.value)
+        to = target
+        if (reduced) progress.snapTo(1f) else { progress.snapTo(0f); progress.animateTo(1f, tween(220)) }
+    }
+    return if (progress.value >= 1f) to else lerpScheme(from, to, progress.value)
 }
 
 /** Pure-black base surfaces, with the container steps kept just above black so cards and sheets still separate. */
@@ -123,13 +164,14 @@ fun TalktoTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable 
     val systemDark = isSystemDarkTheme()
     // The configuration is a key so a wallpaper change (new dynamic colours) or a locale/uiMode change recomputes the scheme.
     val configuration = LocalConfiguration.current
-    val scheme = remember(settings, systemDark, context, configuration) {
+    val target = remember(settings, systemDark, context, configuration) {
         val dynamic: ((Boolean) -> ColorScheme)? =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { dark -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) }
             else null
         colorSchemeFor(settings, systemDark, dynamic)
     }
     val reduced = rememberReducedMotion()
+    val scheme = rememberCrossFade(target, reduced)
     // The app's theme can differ from the system's (Settings: Dark while the phone is light): the clock and battery icons must follow the app.
     val dark = isDark(settings.mode, systemDark)
     val view = LocalView.current

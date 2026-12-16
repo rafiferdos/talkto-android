@@ -281,5 +281,5 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    fun trashNote() { deleted = true; saveJob?.cancel(); viewModelScope.launch { _state.value.id.takeIf { it != 0L }?.let { notes.trash(it) } } }
+    fun trashNote() { deleted = true; saveJob?.cancel(); viewModelScope.launch { lock.withLock { _state.value.id.takeIf { it != 0L }?.let { notes.trash(it) } } } }   // after any save that is already writing
 }

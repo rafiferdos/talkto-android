@@ -1,6 +1,6 @@
 # How a recording becomes a note (0.7, written in P1)
 
-Find things by symbol name. Kept current until P12.
+Find things by symbol name. Re-walked against the code in P12 (0.7.0); the table at the end maps every path to the test that covers it.
 
 ## 1. Start
 
@@ -116,3 +116,26 @@ Nothing is left open from the mapping:
 - The gap between "saved" and "shown" in the editor is closed: `EditorViewModel` stays locked (`recording`) from the start of a recording into the note until the stored note (new `rev`) is loaded, or the recording ended without saving. `EditorTest.the_editor_stays_locked_until_the_recorded_words_are_shown` records every state and fails (3 of 3) when the lock is released early.
 - After an engine failure the recording is a `failed` history row, so the bubble and the keyboard need no retry button of their own: History > Refine > Hear again reaches it.
 - A list note gets the dictated sentence as a new item; lists have no tone display by design (the tone lens in P3 is for text notes), so there is no tone to show for the item.
+
+## 8. Reminders after P12
+
+- A reminder rings from `ReminderReceiver` (`ACTION_FIRE`). A repeating task's next time is worked out on the ring (`Repeats.next`), saved, and its alarm is set. One alarm exists per task, so a snooze **replaces** it: for a repeating task the snooze only borrows the alarm (the saved time stays the next occurrence), and when the snoozed ring fires and finds the saved time still ahead it puts the next occurrence's alarm back instead of moving the series again.
+- `ReminderScheduler.rescheduleAll(allDayMinute)` (boot, update, clock or zone change, exact-alarm change): a repeating task whose reminder time has passed (the phone was off) moves to its next time first; any other past reminder is dropped.
+- The all-day alert time is `SettingsRepository.allDayMinute`; changing it runs `TaskCapture.retimeAllDay()` on `TaskCapture`'s own scope.
+
+## 9. Every path and the test that covers it (P12)
+
+| Path | Test |
+|---|---|
+| New voice note | `VoicePipelineTest.a_recording_becomes_a_voice_note_with_audio_text_and_tone`, `LivePipelineTest.sentences_appear_while_recording_and_one_note_is_saved` |
+| Append to a typed note | `LivePipelineTest.continuing_a_text_note_by_voice_adds_the_words_on_a_new_line` (a list: `continuing_a_list_by_voice_adds_an_item`) |
+| Append to a formatted note | `LivePipelineTest.words_dictated_into_a_formatted_note_show_in_its_html_too` |
+| Edit while paused | `LiveEditTest` (7, the page), `LivePipelineTest.an_edited_head_is_final_...` and 8 more (the controller) |
+| Lens on/off edits | `EditorToneLensTest.typing_with_the_lens_on_is_the_same_text_with_the_lens_off`, `editing_the_words_moves_the_mood_with_them` |
+| Refine with tone kept | `FlowAuditTest.refine_keeps_the_tone_and_formatting_is_reset_in_both_columns_and_undo_restores_both` (new in P12), `RefineSheetTest` (the sheet) |
+| Change model | `EditorToneLensTest.hearing_again_with_another_model_replaces_the_text_and_undo_puts_it_back`, `the_model_sheet_lists_...` |
+| Tasks with and without reminders | `TasksScreenTest.speaking_makes_two_tasks_and_only_the_one_that_asked_for_a_reminder_has_a_bell`, `ReminderAlarmTest`, `FlowAuditTest` (repeating: missed and snoozed) |
+| Live type | `LiveTypeTest` (3), `LiveTypeSpacingTest`, `SegmenterTuningTest` |
+| IME | `KeyboardDictationTest` (5) |
+| Bubble dictate | `LivePipelineTest.a_dictation_from_the_bubble_goes_to_the_history_only_and_can_become_a_note_or_be_undone` |
+| Backup round-trip with tasks | `BackupRepositoryTest.tasks_and_a_notes_model_and_language_survive_an_export_and_import_once` (core:data) |

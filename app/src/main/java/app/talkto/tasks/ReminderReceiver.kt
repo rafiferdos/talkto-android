@@ -12,6 +12,7 @@ import app.talkto.MainActivity
 import app.talkto.R
 import app.talkto.data.TaskRepository
 import app.talkto.model.Repeats
+import app.talkto.ui.settings.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import javax.inject.Inject
 class ReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var tasks: TaskRepository
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var settings: SettingsRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(EXTRA_ID, 0L)
@@ -37,18 +39,22 @@ class ReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun handle(context: Context, intent: Intent, id: Long) {
+    internal suspend fun handle(context: Context, intent: Intent, id: Long) {
         val nm = context.getSystemService(NotificationManager::class.java)
         when (intent.action) {
             ACTION_FIRE -> {
                 val task = runCatching { tasks.get(id) }.getOrNull()
                 if (task?.done == true) return
-                notify(context, nm, id, task?.title ?: intent.getStringExtra(EXTRA_TITLE).orEmpty())
+                notify(context, nm, id, task?.title ?: intent.getStringExtra(EXTRA_TITLE).orEmpty(), settings.snoozeShort, settings.snoozeLong)
                 val due = task?.dueAt
                 if (task?.repeat != null && due != null) {
                     // the next time is worked out now, so a repeating reminder never depends on the person opening the app
-                    val next = Repeats.next(due, task.repeat!!, ZoneId.systemDefault(), System.currentTimeMillis())
-                    if (next != null) scheduler.schedule(tasks.upsert(task.copy(dueAt = next, remindAt = task.remindAt?.let { Repeats.alertAt(next, task.dueHasTime, ZoneId.systemDefault()) })))
+                    val now = System.currentTimeMillis()
+                    if (task.remindAt != null && task.remindAt!! > now) scheduler.schedule(task)   // a snoozed ring: the next occurrence's alarm was replaced by the snooze, put it back
+                    else {
+                        val next = Repeats.next(due, task.repeat!!, ZoneId.systemDefault(), now)
+                        if (next != null) scheduler.schedule(tasks.upsert(task.copy(dueAt = next, remindAt = task.remindAt?.let { Repeats.alertAt(next, task.dueHasTime, ZoneId.systemDefault(), settings.allDayMinute) })))
+                    }
                 }
             }
             ACTION_DONE -> {
@@ -61,13 +67,15 @@ class ReminderReceiver : BroadcastReceiver() {
                 nm.cancel(id.toInt())
                 val at = System.currentTimeMillis() + intent.getIntExtra(EXTRA_MINUTES, 10) * 60_000L
                 val task = tasks.get(id)
-                if (task != null) scheduler.schedule(tasks.upsert(task.copy(remindAt = at)))
+                // a repeating task's saved time is already its next occurrence: the snooze only borrows the alarm, it never rewrites the series
+                if (task != null && task.repeat != null) scheduler.schedule(id, task.title, at)
+                else if (task != null) scheduler.schedule(tasks.upsert(task.copy(remindAt = at)))
                 else scheduler.schedule(id, intent.getStringExtra(EXTRA_TITLE).orEmpty(), at)
             }
         }
     }
 
-    private fun notify(context: Context, nm: NotificationManager, id: Long, title: String) {
+    private fun notify(context: Context, nm: NotificationManager, id: Long, title: String, snoozeShort: Int, snoozeLong: Int) {
         ensureChannel(context)
         fun action(action: String, requestCode: Int, minutes: Int = 0) = PendingIntent.getBroadcast(
             context, requestCode,
@@ -79,11 +87,11 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(context.getString(R.string.reminder_text))
+            .setSmallIcon(R.drawable.ic_stat_trace).setContentTitle(title).setContentText(context.getString(R.string.reminder_text))
             .setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(open)
             .addAction(0, context.getString(R.string.reminder_done), action(ACTION_DONE, (id.toInt() * 4) + 1))
-            .addAction(0, context.getString(R.string.reminder_snooze_10), action(ACTION_SNOOZE, (id.toInt() * 4) + 2, 10))
-            .addAction(0, context.getString(R.string.reminder_snooze_hour), action(ACTION_SNOOZE, (id.toInt() * 4) + 3, 60))
+            .addAction(0, snoozeLabel(context, snoozeShort), action(ACTION_SNOOZE, (id.toInt() * 4) + 2, snoozeShort))
+            .addAction(0, snoozeLabel(context, snoozeLong), action(ACTION_SNOOZE, (id.toInt() * 4) + 3, snoozeLong))
             .build()
         runCatching { nm.notify(id.toInt(), n) }   // without the notification permission Android drops it; the app asks for it with the first reminder
     }
@@ -96,6 +104,10 @@ class ReminderReceiver : BroadcastReceiver() {
         const val EXTRA_ID = "app.talkto.TASK_ID"
         const val EXTRA_TITLE = "app.talkto.TASK_TITLE"
         const val EXTRA_MINUTES = "app.talkto.SNOOZE_MINUTES"
+
+        /** "Snooze 10 min", "Snooze 1 h" (whole hours read as hours). */
+        fun snoozeLabel(context: Context, minutes: Int): String =
+            if (minutes % 60 == 0) context.getString(R.string.reminder_snooze_h, minutes / 60) else context.getString(R.string.reminder_snooze_min, minutes)
 
         fun ensureChannel(context: Context) {
             context.getSystemService(NotificationManager::class.java)

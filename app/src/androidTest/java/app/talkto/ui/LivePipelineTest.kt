@@ -447,7 +447,8 @@ class LivePipelineTest {
         val done = c.untilDone() as VoiceState.Done
         val total = Wav.pcmOf(fx.files.resolve(dict.search(null).single().audioPath!!).readBytes()).size
         assertEquals("the last hearing is of the audio after the head only, never of the whole clip", (total - sampleEnd.toInt()) / 2, spy.finals.last())
-        assertEquals("Mine. " + spy.words.last(), fx.repo.get(done.noteId)!!.body)
+        fun flat(s: String) = s.trim().replace(Regex("\\s+"), " ")   // spacing between the pieces of a heard text is not what this test is about
+        assertEquals(flat("Mine. " + spy.words.last()), flat(fx.repo.get(done.noteId)!!.body))
     }
 
     @Test fun when_even_that_hearing_fails_the_head_is_saved_with_the_recording() = runBlocking {

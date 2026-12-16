@@ -14,11 +14,12 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class RescheduleReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var settings: app.talkto.ui.settings.SettingsRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in ACTIONS) return
         val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch { try { scheduler.rescheduleAll() } finally { pending.finish() } }
+        CoroutineScope(Dispatchers.IO).launch { try { scheduler.rescheduleAll(settings.allDayMinute) } finally { pending.finish() } }
     }
 
     companion object {

@@ -87,7 +87,7 @@ class Refiner @Inject constructor(
 
     /** Does what [instruction] says to [text]: the free prompt, or a preset's instruction. */
     suspend fun custom(instruction: String, text: String): CleanupResult =
-        if (instruction.isBlank()) CleanupResult(text, null) else cleanup.custom(RefineActions.custom(instruction), text)
+        if (instruction.isBlank()) CleanupResult(text, null) else cleanup.custom(RefineActions.custom(instruction), text, outputBudget = RefineActions.budget(null, text))
 
     private suspend fun vocabulary() = dictations.words().map { it.replace }.filter { it.isNotBlank() }
 

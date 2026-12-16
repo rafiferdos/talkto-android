@@ -119,7 +119,9 @@ private fun OrbGallery(settings: SettingsRepository, speed: Float, glow: Float) 
     var style by remember { mutableStateOf(settings.orbStyle.value) }
     val paletteId by settings.palette.collectAsStateWithLifecycle()
     val palette = OrbLook.paletteOf(paletteId)
-    val level by androidx.compose.runtime.produceState(0.2f) {
+    val reduced = app.talkto.design.LocalReducedMotion.current
+    val level by androidx.compose.runtime.produceState(0.2f, reduced) {
+        if (reduced) return@produceState   // animations off: a still preview, and the frame loop (which never lets a UI test go idle) does not run
         var t = 0.0
         var last = 0L
         while (true) { androidx.compose.runtime.withFrameNanos { now -> if (last != 0L) t += (now - last) / 1e9; last = now }; value = app.talkto.model.FakeVoice.level(t) }
