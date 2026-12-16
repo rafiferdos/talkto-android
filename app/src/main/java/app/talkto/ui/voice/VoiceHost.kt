@@ -55,7 +55,7 @@ import javax.inject.Inject
 class VoiceViewModel @Inject constructor(private val controller: VoiceController, private val refiner: app.talkto.refine.Refiner) : ViewModel() {
     val state = controller.state
     /** Downloaded models that can hear the current language, for "Try another model". */
-    fun models() = refiner.models()
+    fun models() = refiner.modelsForLanguage()
     fun retry(audioPath: String, modelId: String, noteId: Long?) { viewModelScope.launch { controller.retryWith(audioPath, modelId, noteId) } }
     fun start(appendTo: Long? = null) = controller.requestStart(appendTo)
     fun stop() = controller.stop()
@@ -113,7 +113,8 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
                 val retryable = s.kind == Failure.Engine && s.audioPath != null
                 Message(
                     stringResource(when (s.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Microphone -> R.string.voice_error_mic; Failure.Engine -> R.string.voice_error_engine; Failure.Language -> R.string.voice_error_language }),
-                    stringResource(if (retryable) R.string.voice_try_model else R.string.voice_dismiss), if (retryable) ({ pick = true }) else vm::acknowledge, vm::acknowledge, autoDismiss = !retryable,
+                    stringResource(if (retryable) R.string.voice_try_model else if (s.kind == Failure.Language) R.string.voice_no_model_action else R.string.voice_dismiss),
+                    if (retryable) ({ pick = true }) else if (s.kind == Failure.Language) ({ vm.acknowledge(); onOpenModels() }) else vm::acknowledge, vm::acknowledge, autoDismiss = !retryable,
                 )
                 if (pick && s.audioPath != null) ModelPicker(vm.models(), { pick = false }) { vm.retry(s.audioPath, it, s.noteId); pick = false }
             }

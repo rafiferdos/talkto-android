@@ -15,6 +15,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -210,16 +211,20 @@ class EditorViewModel @Inject constructor(
             return@withLock
         }
         val base = original ?: Note.blank(s.kind)
-        val saved = notes.upsert(
-            base.copy(
-                id = s.id, title = s.title, body = if (s.kind == NoteKind.Text) s.body else "", bodyHtml = if (s.kind == NoteKind.Text) s.bodyHtml else null, kind = s.kind, color = s.color, pinned = s.pinned, archived = s.archived,
-                items = if (s.kind == NoteKind.List) s.items.map { NoteItem(0, it.text, it.checked) } else emptyList(), labels = s.labels, images = s.images,
-                trashedAt = null, audioPath = s.audioPath ?: base.audioPath, enrichText = s.enrichText ?: base.enrichText,
-            ),
-        )
-        original = saved
-        if (edits == seen) dirty = false
-        if (s.id == 0L) _state.value = _state.value.copy(id = saved.id)
+        // Not cancellable: a keystroke cancels the pending save job, and one cancelled after its insert committed but before the new id was
+        // remembered made the next save insert the same note again.
+        withContext(NonCancellable) {
+            val saved = notes.upsert(
+                base.copy(
+                    id = s.id, title = s.title, body = if (s.kind == NoteKind.Text) s.body else "", bodyHtml = if (s.kind == NoteKind.Text) s.bodyHtml else null, kind = s.kind, color = s.color, pinned = s.pinned, archived = s.archived,
+                    items = if (s.kind == NoteKind.List) s.items.map { NoteItem(0, it.text, it.checked) } else emptyList(), labels = s.labels, images = s.images,
+                    trashedAt = null, audioPath = s.audioPath ?: base.audioPath, enrichText = s.enrichText ?: base.enrichText,
+                ),
+            )
+            original = saved
+            if (edits == seen) dirty = false
+            if (s.id == 0L) _state.value = _state.value.copy(id = saved.id)
+        }
     }
 
     fun trashNote() { deleted = true; saveJob?.cancel(); viewModelScope.launch { _state.value.id.takeIf { it != 0L }?.let { notes.trash(it) } } }

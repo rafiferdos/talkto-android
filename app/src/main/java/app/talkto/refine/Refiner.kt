@@ -39,9 +39,12 @@ class Refiner @Inject constructor(
     /** Downloaded speech models this build can run. */
     fun models(): List<ModelInfo> = ModelCatalog.all.filter { ModelCatalog.isSupported(it) && store.isInstalled(it.id) }
 
+    /** The downloaded models that can hear the language setting (what "Try another model" offers). */
+    fun modelsForLanguage(): List<ModelInfo> = models().filter { it.hears(settings.language) }
+
     /** The model to suggest: the best one that fits free memory (the Quality profile), or the one in use. */
     fun suggestedModel(): String =
-        AutoProfiles.pick(AutoProfile.Quality, store.hardware(), settings.language, models().map { it.id }.toSet()) ?: store.active(settings.language)
+        AutoProfiles.pick(AutoProfile.Quality, store.hardware(), settings.language, models().map { it.id }.toSet()) ?: store.active(settings.language).ifEmpty { models().firstOrNull()?.id.orEmpty() }
 
     suspend fun hearAgain(audioPath: String, modelId: String): Result<Heard> = runCatching {
         val wav = withContext(Dispatchers.IO) { Wav.parse(files.resolve(audioPath).readBytes()) }

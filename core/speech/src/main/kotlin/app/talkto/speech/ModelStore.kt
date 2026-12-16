@@ -89,10 +89,9 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
         val profile = app.talkto.model.AutoProfile.of(autoProfile)
         val installed = app.talkto.model.ModelCatalog.all.map { it.id }.filter { isInstalled(it) }.toSet()
         val auto = app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed)   // null for Manual
-        // only English and Bangla are enforced: a model's language list for the others is a rough count, and "auto" lets any model try
-        val speaks = { id: String -> language !in setOf("en", "bn") || app.talkto.model.ModelCatalog.find(id)?.speaks(language) != false }
+        val speaks = { id: String -> app.talkto.model.ModelCatalog.find(id)?.hears(language) != false }
         return listOfNotNull(auto, selected).firstOrNull(speaks)
-            ?: app.talkto.model.AutoProfiles.pick(app.talkto.model.AutoProfile.Quality, hardware(), language, installed)
+            ?: app.talkto.model.AutoProfiles.pick(app.talkto.model.AutoProfile.Quality, hardware(), language, installed)?.takeIf(speaks)
             ?: ""
     }
 

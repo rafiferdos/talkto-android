@@ -40,7 +40,7 @@ class EditorTest {
         show(vm())
         compose.onNodeWithTag("editor-title").performTextInput("Plan")
         compose.onNodeWithTag("editor-body").performTextInput("buy milk")
-        compose.waitUntil(15_000) { all().size == 1 }
+        compose.waitUntil(15_000) { all().singleOrNull()?.body == "buy milk" }
         val n = all().single()
         assertEquals("Plan", n.title); assertEquals("buy milk", n.body)
     }

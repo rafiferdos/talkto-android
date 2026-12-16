@@ -221,6 +221,21 @@ class LivePipelineTest {
         assertTrue("$seen", seen.isNotEmpty() && seen.all { it == "en" })
     }
 
+    @Test fun the_live_page_judges_tone_by_the_model_the_recording_started_with() = runBlocking {   // bug G
+        val real = object : SpeechEngine by FakeSpeechEngine(script = script, pauseMs = 20) { override fun isDemo(modelId: String) = false }
+        val store = ModelStore(fx.context)
+        val before = store.selected
+        try {
+            store.selected = "kitten-asr-small-enhanced"; store.autoProfile = "manual"
+            val c = VoiceController(fx.context, fx.repo, dict, fx.files, real, store).also { it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) } }
+            val vm = app.talkto.ui.live.LiveViewModel(c, settings, store, real)
+            c.beginRecording()
+            store.selected = "kitten-asr-tiny"   // changed in Models while talking; Tiny senses no tone
+            assertTrue(vm.sensesTone)
+            c.discard()
+        } finally { store.selected = before }
+    }
+
     @Test fun the_target_note_is_cleared_before_the_result_is_visible_so_a_quick_restart_keeps_its_own() = runBlocking {   // bug J
         val note = fx.note("Diary", "Monday was fine.")
         val c = controller(FakeSpeechEngine(script = script, pauseMs = 30))

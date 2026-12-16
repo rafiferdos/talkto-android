@@ -34,6 +34,9 @@ data class ModelInfo(
     /** My order of the Bangla models (1 is best). A check of two synthetic Bangla sentences (23 words) gave word errors of Vosk 0 %, Dolphin 4 %, Omnilingual 1B 9 %, Omnilingual 300M 13 %, IndicConformer 13 %. That is too small to prove much, so Dolphin, a far bigger model trained on much more speech, is ranked first by judgment, not measurement; real voices may order them differently. */
     val banglaRank: Int? = null,
 ) {
+    /** Whether the model can be used for [language] at all: English and Bangla are enforced (Kitten cannot hear Bangla); for any other setting every model may try. */
+    fun hears(language: String): Boolean = language !in setOf("en", "bn") || speaks(language)
+
     /** Whether the model is worth offering for a language setting: "en", "bn" or "auto" (any model that lists more than one language). */
     fun speaks(language: String): Boolean = when (language) {
         "en" -> english

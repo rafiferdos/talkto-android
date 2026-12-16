@@ -68,6 +68,7 @@ object Interchange {
     @Serializable private class DictationDto(
         val id: Long, val createdUtc: String, val durationMs: Long = 0, val rawText: String = "", val text: String = "", val tags: List<String> = emptyList(),
         val model: String = "", val audioPath: String? = null, val latencyMs: Long = 0, val status: String = "ok", val error: String? = null,
+        val enrichText: String? = null, val origin: String = "app",
     )
 
     private fun noteDto(n: Note) = NoteDto(
@@ -91,11 +92,11 @@ object Interchange {
     )
 
     private fun dictationDto(r: DictationRecord) = DictationDto(
-        r.id, r.createdAt.toString(), r.durationMs, r.rawText, r.text, r.tags, r.model, r.audioPath, r.latencyMs, r.status, r.error,
+        r.id, r.createdAt.toString(), r.durationMs, r.rawText, r.text, r.tags, r.model, r.audioPath, r.latencyMs, r.status, r.error, r.enrichText, r.origin,
     )
 
     private fun dictation(d: DictationDto) = DictationRecord(
         d.id, Instant.parse(d.createdUtc), d.durationMs, d.rawText, d.text, d.tags, d.model, d.audioPath?.takeIf(FileStore::isSafeRelative),
-        d.latencyMs, d.status, d.error,
+        d.latencyMs, d.status, d.error, d.enrichText, d.origin,
     )
 }

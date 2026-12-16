@@ -20,7 +20,8 @@ One self-contained JSON file with everything in the database. It exists so a lat
     "labels": ["home"], "images": ["images/2026/12/….jpg"]   // relative paths, order = position
   }],
   "dictations": [{ "id": 7, "createdUtc": "…", "durationMs": 12500, "rawText": "", "text": "", "tags": ["Calm"],
-                   "model": "kitten-asr-small-enhanced", "audioPath": null, "latencyMs": 900, "status": "ok", "error": null }],
+                   "model": "kitten-asr-small-enhanced", "audioPath": null, "latencyMs": 900, "status": "ok", "error": null,
+                   "enrichText": "[Calm]…[/Calm]", "origin": "app|bubble|keyboard|tile" }],   // enrichText and origin: 0.7
   "words": [{ "find": "kitten asr", "replace": "Kitten-ASR" }],
   "tasks": [{ "title": "Call mom", "detail": "", "steps": [], "dueAt": 1800000000000, "dueHasTime": true,   // 0.7, Android-only; times are epoch milliseconds
               "remindAt": null, "repeat": "daily|weekdays|weekly|monthly|null", "priority": 0, "doneAt": null,

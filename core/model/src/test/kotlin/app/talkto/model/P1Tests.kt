@@ -34,6 +34,13 @@ class P1Tests {
         assertEquals(task, back.tasks.single())
     }
 
+    @Test fun a_dictations_tone_marks_and_origin_survive_the_export() {
+        val at = Instant.parse("2026-12-16T10:00:00Z")
+        val d = DictationRecord(3, at, 900, "raw", "text", listOf("Calm"), "m", null, 5, "ok", null, "[Calm]text[/Calm]", "keyboard")
+        val back = Interchange.decode(Interchange.encode(Interchange.Snapshot(emptyList(), listOf(d), emptyList()), at, "x")).dictations.single()
+        assertEquals("[Calm]text[/Calm]", back.enrichText); assertEquals("keyboard", back.origin)
+    }
+
     @Test fun an_older_export_without_tasks_or_model_still_reads() {
         val old = """{"format":"talkto-export-v1","exportedUtc":"2026-12-01T00:00:00Z","app":"x","notes":[{"title":"a","createdUtc":"2026-12-01T00:00:00Z","updatedUtc":"2026-12-01T00:00:00Z"}]}"""
         val s = Interchange.decode(old)

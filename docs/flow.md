@@ -57,27 +57,45 @@ Rule: never write `body` and `body_html` apart.
 - `rememberBodyState` reloads the rich editor only when `bodyRev` changes.
 - Refine: `RefineSheet` -> `Refiner.hearAgain / tidy / title`; apply goes through `applyRefinement` (sets `body`, clears `body_html`, bumps `bodyRev`).
 
+## 5b. The live page and the bubble
+
+`LiveScreen` (full-screen page shown while the app is in front):
+- Reads `controller.state` and `controller.live` through `LiveViewModel`. `sensesTone` asks the controller for its pinned model (`activeModel()`), not what Auto would pick now (bug G).
+- `Done` -> `onOpenNote(noteId, appended)` then `acknowledge()` (the note opens in the editor). `Failed`, `NoModel`, `Idle` -> `onClose()`: the message and any retry action are drawn by `VoiceHost` on the screen behind, so "Try another model" and the Models shortcut live there, not on the live page.
+- Pause/resume/stop/discard call the controller directly.
+
+`BubbleService` (overlay, records in its own process with `startHere`, origin `Bubble` or `BubbleNote`):
+- `Recording` / `Transcribing` drive the orb phases.
+- `Done` while talkto is not in front: copies `controller.lastText` (the text as stored, after cleanup) to the clipboard; with Settings > "type into the field" on and no note made (`noteId == 0`) also `KeyboardWatch.insert(said)` into the focused field (never a password field); shows the result chip, auto-dismissed after `RESULT_MS`. A bubble dictation is a history row only (`noteId == 0`); `BubbleNote` also makes a note. The overlay Undo calls `controller.undo(done)` (note to the trash, or the dictation and its audio deleted).
+- `Failed` / `NoModel`: a result chip with the message (`Failure.Engine` and `Failure.Language` have their own texts); there is no retry in the bubble, the recording is kept in History.
+- `Done` while talkto is in front is ignored (the live page or `VoiceHost` shows it).
+
 ## 6. Keyboard (IME)
 
 `TalktoImeService.startRecording` pins the model (`pinned`); `stopAndType` uses it for the check and the transcription (bug H), maps `UnsupportedLanguageException` to the language message and any other failure to the engine message (not the microphone), and saves the WAV with the dictation (not for password or no-history fields).
 
 ## 7. Known bugs
 
-| Bug | What | Fix | Test |
+| Bug | What | Fix (commit) | Test |
 |---|---|---|---|
-| A | appended words hidden, then lost (`body_html` stale) | `RichHtml`, `appendedTo` writes both | `LivePipelineTest.words_dictated_into_a_formatted_note_show_in_its_html_too`, `P1Tests` |
-| B | stale editor overwrote the appended note | `observe`, read-only while recording, save only when dirty | `EditorTest` (3 new) |
-| C | mic did nothing when notifications were denied | permission check by `checkSelfPermission` | none (Compose permission launcher, reviewed by reading) |
-| D | audio lost when the engine failed | WAV written in `stop()`, `Failed(audioPath)`, `retryWith` | `LivePipelineTest.when_the_engine_fails_...` |
-| E | appended audio dropped | `Wav.concat`, new file per append | `LivePipelineTest.the_new_clip_is_added_...`, `P1Tests` |
-| F | language changed mid-recording | pinned in `beginRecording` | `LivePipelineTest.the_language_is_fixed_...` |
-| G | live page read the wrong model for tone | `VoiceController.activeModel()` | none (one line; the pinned model is covered by F's pinning) |
-| H | IME picked the model twice, wrong error, no audio | pinned model, error mapping, WAV saved | none (service; needs the phone, see phone-checklist) |
-| I | Bangla sent to Kitten as English | `UnsupportedLanguageException`, `ModelStore.active` never returns a model that cannot speak the language ("" if none) | `RoutingEngineTest`, `ModelStoreTest` |
-| J | a fast restart lost its target | locals in `stop()`, `appendTo` cleared before the result is published | `LivePipelineTest.the_target_note_is_cleared_...` |
-| K | two engines stayed loaded | `RoutingSpeechEngine.route` unloads the other | `RoutingEngineTest` |
+| A | appended words hidden, then lost (`body_html` stale) | `RichHtml`, `appendedTo` writes both (a726144) | `LivePipelineTest.words_dictated_into_a_formatted_note_show_in_its_html_too`, `P1Tests` |
+| B | stale editor overwrote the appended note | `observe`, read-only while recording, save only when dirty (a726144) | `EditorTest` (3 new) |
+| C | mic did nothing when notifications were denied | permission check by `checkSelfPermission` (a726144) | none (Compose permission launcher, reviewed by reading) |
+| D | audio lost when the engine failed | WAV written in `stop()`, `Failed(audioPath)`, `retryWith` (a726144) | `LivePipelineTest.when_the_engine_fails_...` |
+| E | appended audio dropped | `Wav.concat`, new file per append (a726144) | `LivePipelineTest.the_new_clip_is_added_...`, `P1Tests` |
+| F | language changed mid-recording | pinned in `beginRecording` (a726144) | `LivePipelineTest.the_language_is_fixed_...` |
+| G | live page read the wrong model for tone | `VoiceController.activeModel()` (a726144, FOLLOWUP) | `LivePipelineTest.the_live_page_judges_tone_by_the_model_the_recording_started_with` |
+| H | IME picked the model twice, wrong error, no audio | pinned model, error mapping, WAV saved (a726144) | none (service; needs the phone, see phone-checklist) |
+| I | Bangla sent to Kitten as English | `UnsupportedLanguageException`, `ModelStore.active` never returns a model that cannot speak the language ("" if none) (a726144, FOLLOWUP) | `RoutingEngineTest`, `ModelStoreTest` |
+| J | a fast restart lost its target | locals in `stop()`, `appendTo` cleared before the result is published (a726144) | `LivePipelineTest.the_target_note_is_cleared_...` |
+| K | two engines stayed loaded | `RoutingSpeechEngine.route` unloads the other (a726144) | `RoutingEngineTest` |
+
+Also fixed in the follow-up (FOLLOWUP): dictation rows exported by `Interchange` lost `enrichText` and `origin`; `ModelStore.active()` returning `""` made the Settings language warning disappear and `Refiner.suggestedModel` return `""`; "Try another model" listed models that cannot hear the language, and `Failure.Language` had no Models action.
+
+Also fixed in the follow-up: `EditorViewModel.save` could store a new note twice when a keystroke cancelled a save that had already inserted (now `NonCancellable`).
 
 Not fixed here (found while mapping, for later phases):
-- Dictation rows exported by `Interchange` lose `enrichText` and `origin` (the DTO never had them).
+- A keystroke typed in the few milliseconds between `Done` being published and the editor receiving the appended row sets `dirty`, which blocks the reload, and the next save writes the old body over the new words. Narrow (the live page opens the note on `Done`); the editor stays read-only only while the controller is Recording or Transcribing.
+- The bubble offers no retry after an engine failure; the recording is in History.
 - A failed append retried with another model goes to the target note again only if the failure carried it (`Failed.noteId`); the history row is created by `persist`, as for any dictation.
 - List notes appended by voice add the cleaned sentence as an item; tone for the item is not shown.

@@ -38,3 +38,6 @@ Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the
 | 0.6 | speed and accuracy ranks from phone measurements only | PC reference figures from the desktop (labelled PC) until "Measure on this phone" is pressed | one measurement on the phone existed; without references the new models could not be ranked at all |
 | 0.6 | Cohere Transcribe as a large model | dropped | its sherpa export fails in 2.0.4 (empty text on the PC too) |
 | 0.4 | dynamic colour on by default, theme follows the system | the ink palette, dark by default; dynamic colour is an option | the design direction (docs/ and DESIGN.md) |
+| 0.7 P1 | the editor reloads when the note's `updatedAt` changes | it reloads when the note's `rev` differs from the one it holds | `rev` goes up on every upsert, so the editor's own save is never taken for an outside change (a timestamp can tie) |
+| 0.7 P1 | "Try another model" reuses `Refiner.hearAgain` | `VoiceController.retryWith` runs the normal `process` + `persist` on the saved WAV | the result must become a note and a dictation exactly as a live one does; `hearAgain` only returns text |
+| 0.7 P1 | the failed state on the live page offers "Try another model" | `VoiceHost`, behind the live page, shows it | the live page closes at once on `Failed` (it always did); the host draws every result message |

@@ -103,7 +103,7 @@ fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsVi
                     SegmentedButton(language == v, { language = v; vm.settings.language = v }, SegmentedButtonDefaults.itemShape(i, 3), modifier = Modifier.testTag("language-$v")) { Text(stringResource(label)) }
                 }
             }
-            val speaksIt = vm.store.active(language).let { id -> app.talkto.model.ModelCatalog.find(id)?.speaks(language) != false }
+            val speaksIt = vm.store.active(language).let { id -> id.isNotEmpty() && app.talkto.model.ModelCatalog.find(id)?.speaks(language) != false }   // "" = no downloaded model can hear it
             if (!speaksIt) {
                 Text(stringResource(if (language == "bn") R.string.language_bn_note else R.string.language_other_note), Modifier.testTag("language-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onModels, Modifier.fillMaxWidth()) { Text(stringResource(R.string.language_choose_model)) }
