@@ -46,10 +46,13 @@ class Refiner @Inject constructor(
     fun suggestedModel(): String =
         AutoProfiles.pick(AutoProfile.Quality, store.hardware(), settings.language, models().map { it.id }.toSet()) ?: store.active(settings.language).ifEmpty { models().firstOrNull()?.id.orEmpty() }
 
-    suspend fun hearAgain(audioPath: String, modelId: String): Result<Heard> = runCatching {
+    /** The language setting: what a recording is heard in unless the note says otherwise. */
+    val language: String get() = settings.language
+
+    suspend fun hearAgain(audioPath: String, modelId: String, language: String? = null): Result<Heard> = runCatching {
         val wav = withContext(Dispatchers.IO) { Wav.parse(files.resolve(audioPath).readBytes()) }
         require(wav.sampleRate == Wav.SAMPLE_RATE) { "The recording is not 16 kHz." }
-        val res = engine.transcribe(Gain.apply(wav.samples), modelId, settings.language)
+        val res = engine.transcribe(Gain.apply(wav.samples), modelId, language ?: settings.language)
         val words = dictations.words()
         val text = WordList.apply(res.text, words).replace(Regex("""\s+"""), " ").trim()
         check(text.isNotEmpty()) { "Nothing was heard in the recording." }

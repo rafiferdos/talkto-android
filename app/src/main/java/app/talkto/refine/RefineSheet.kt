@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** What the person accepted. A null field is left as it is. [enrich] goes with [text] when the recording was heard again. */
-data class Refinement(val text: String? = null, val enrich: String? = null, val title: String? = null)
+data class Refinement(val text: String? = null, val enrich: String? = null, val title: String? = null, val model: String? = null)
 
 @HiltViewModel
 class RefineViewModel @Inject constructor(val refiner: Refiner) : ViewModel()
@@ -65,6 +65,7 @@ fun RefineSheet(
     text: String,
     audioPath: String?,
     enrich: String?,
+    currentModel: String? = null,
     title: String?,
     canTitle: Boolean,
     canRewrite: Boolean,
@@ -96,7 +97,7 @@ fun RefineSheet(
                     stage = Stage.Working("hear")
                     scope.launch {
                         stage = refiner.hearAgain(audioPath, model).fold(
-                            { h -> Stage.Preview(Refinement(h.text, h.enrich), h.text, null) },
+                            { h -> Stage.Preview(Refinement(h.text, h.enrich, model = model), h.text, null) },
                             { Stage.Failed(it.message ?: "") },
                         )
                     }
@@ -141,7 +142,7 @@ fun RefineSheet(
                     if (s.after.enrich != null && runs.any { it.tone != null }) ToneRunList(runs, 16.sp, MaterialTheme.colorScheme.onSurface) else Text(s.shown, style = MaterialTheme.typography.bodyLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({
-                            undo = Refinement(text = s.after.text?.let { text }, enrich = s.after.enrich?.let { enrich.orEmpty() }, title = s.after.title?.let { title.orEmpty() })
+                            undo = Refinement(text = s.after.text?.let { text }, enrich = s.after.enrich?.let { enrich.orEmpty() }, title = s.after.title?.let { title.orEmpty() }, model = s.after.model?.let { currentModel })
                             onApply(s.after); stage = Stage.Idle
                         }, Modifier.testTag("refine-apply")) { Text(stringResource(R.string.refine_apply)) }
                         TextButton({ stage = Stage.Idle }) { Text(stringResource(R.string.refine_discard)) }

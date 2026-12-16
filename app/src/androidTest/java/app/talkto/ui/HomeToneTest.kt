@@ -17,7 +17,10 @@ import org.junit.runner.RunWith
 class HomeToneTest {
     @get:Rule val compose = createComposeRule()
     private val fx = HomeFixture()
-    @After fun tearDown() = fx.close()
+    // The mood strip reads the process-wide tone rules; a test that made a SettingsRepository before this one may have left stricter ones.
+    private val rulesBefore = app.talkto.model.ToneRules.current
+    @org.junit.Before fun everything() { app.talkto.model.ToneRules.current = app.talkto.model.ToneRules.Everything }
+    @After fun tearDown() { fx.close(); app.talkto.model.ToneRules.current = rulesBefore }
 
     private fun seed() {
         fx.note("Plain note", "nothing special")

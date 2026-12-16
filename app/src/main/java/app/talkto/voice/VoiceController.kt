@@ -335,6 +335,8 @@ class VoiceController @Inject constructor(
         lastText = text
         val audio = savedAudio ?: files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) }
         val tone = AnnotatedTranscript.parse(enrich).dominantTone
+        // A cleaned-up text can merge or split sentences: the note's mood is the tone of the words it actually holds.
+        val noteTone = if (text == spoken) tone else app.talkto.model.ToneAnchor.dominant(app.talkto.model.ToneAnchor.anchor(enrich, text))
         val dictId = dictations.insert(
             DictationRecord(0, Instant.now(), ms.toLong(), rawText, text, tags, modelNow(), audio, System.currentTimeMillis() - started, "ok", null, enrich, from.key),
         )
@@ -356,7 +358,7 @@ class VoiceController @Inject constructor(
         }
         files.file(noteAudio).writeBytes(Wav.toWavBytes(pcm))
         val quick = if (settings?.autoTitle != false) Titles.heuristic(text) else ""
-        val note = notes.upsert(Note.blank().copy(title = quick, body = text, enrichText = enrich, tone = tone, audioPath = noteAudio, sourceDictationId = dictId, model = modelNow(), language = langNow()))
+        val note = notes.upsert(Note.blank().copy(title = quick, body = text, enrichText = enrich, tone = noteTone, audioPath = noteAudio, sourceDictationId = dictId, model = modelNow(), language = langNow()))
         // A model, when one is set up, may write a better title a moment later; it only replaces the quick one if the user has not touched it.
         if (quick.isNotEmpty() && cleanup?.aiReady == true && settings?.cleanupOn == true) scope.launch {
             val better = cleanup.aiTitle(text) ?: return@launch
@@ -369,9 +371,10 @@ class VoiceController @Inject constructor(
     private fun appendedTo(n: Note, text: String, enrich: String): Note {
         val enriched = listOfNotNull(n.enrichText?.takeIf { it.isNotBlank() }, enrich).joinToString("\n")
         val tone = AnnotatedTranscript.parse(enriched).dominantTone
+        val anchored = app.talkto.model.ToneAnchor.dominant(app.talkto.model.ToneAnchor.anchor(enriched, (n.body.trimEnd() + "\n" + text).trimStart()))
         return if (n.kind == app.talkto.model.NoteKind.List) n.copy(items = n.items + app.talkto.model.NoteItem(0, text, false), enrichText = enriched, tone = tone)
         // body and body_html move together: the editor loads the HTML first, so words added to the plain body alone would stay hidden and then be written over
-        else n.copy(body = (n.body.trimEnd() + "\n" + text).trimStart(), bodyHtml = n.bodyHtml?.let { RichHtml.appendPlain(it, text) }, enrichText = enriched, tone = tone)
+        else n.copy(body = (n.body.trimEnd() + "\n" + text).trimStart(), bodyHtml = n.bodyHtml?.let { RichHtml.appendPlain(it, text) }, enrichText = enriched, tone = anchored)
     }
 
     /** The samples as floats, with a quiet voice brought up first (see [Gain]): the saved recording itself is not changed. */

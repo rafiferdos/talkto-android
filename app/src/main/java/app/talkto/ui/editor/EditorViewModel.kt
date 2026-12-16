@@ -53,6 +53,9 @@ data class EditorState(
     /** A voice note keeps its recording and its annotated transcript; both are read-only here. */
     val audioPath: String? = null,
     val enrichText: String? = null,
+    /** The speech model that heard the recording and the language it was asked for; they decide whether the tone lens is offered and which models can hear it again. */
+    val model: String? = null,
+    val language: String? = null,
     /** Key of the checklist row that should take the keyboard focus next. */
     val focusKey: Long? = null,
     /** A voice recording is adding words to this note: it is read-only until they are saved. */
@@ -103,7 +106,7 @@ class EditorViewModel @Inject constructor(
                 loaded = true, id = existing?.id ?: 0, kind = kind, title = existing?.title.orEmpty(), body = existing?.body.orEmpty(), bodyHtml = existing?.bodyHtml,
                 items = existing?.items?.map { EditItem(nextKey++, it.text, it.checked) } ?: if (kind == NoteKind.List) listOf(EditItem(nextKey++, "", false)) else emptyList(),
                 color = existing?.color ?: "Default", labels = existing?.labels ?: listOfNotNull(argLabel.ifBlank { null }),
-                images = existing?.images.orEmpty(), audioPath = existing?.audioPath, enrichText = existing?.enrichText, pinned = existing?.pinned ?: false, archived = existing?.archived ?: false,
+                images = existing?.images.orEmpty(), audioPath = existing?.audioPath, enrichText = existing?.enrichText, model = existing?.model, language = existing?.language, pinned = existing?.pinned ?: false, archived = existing?.archived ?: false,
             )
             launch { notes.observeLabels().collect { l -> _state.value = _state.value.copy(allLabels = l) } }
             // Follow the stored note: while a voice recording adds to it the editor is read-only, and when it has saved the new words they are shown here
@@ -130,15 +133,15 @@ class EditorViewModel @Inject constructor(
     private fun fromNote(n: Note, old: EditorState) = old.copy(
         kind = n.kind, title = n.title, body = n.body, bodyHtml = n.bodyHtml, bodyRev = old.bodyRev + 1,
         items = n.items.map { EditItem(nextKey++, it.text, it.checked) }, color = n.color, labels = n.labels, images = n.images,
-        audioPath = n.audioPath, enrichText = n.enrichText, pinned = n.pinned, archived = n.archived, focusKey = null,
+        audioPath = n.audioPath, enrichText = n.enrichText, model = n.model, language = n.language, pinned = n.pinned, archived = n.archived, focusKey = null,
     )
 
     private fun change(f: (EditorState) -> EditorState) { if (_state.value.recording) return; dirty = true; edits++; _state.value = f(_state.value); scheduleSave() }
 
     fun setTitle(t: String) = change { it.copy(title = t) }
-    fun setBody(t: String) = change { it.copy(body = t, bodyHtml = null) }
+    fun setBody(t: String) { dropModelUndo(); change { it.copy(body = t, bodyHtml = null) } }
     /** The rich editor changed: the words as plain text (what search, export and cleanup read) and with their formatting. */
-    fun setRichBody(plain: String, html: String) = change { it.copy(body = plain, bodyHtml = html) }
+    fun setRichBody(plain: String, html: String) { dropModelUndo(); change { it.copy(body = plain, bodyHtml = html) } }
     /** Applies what the Refine sheet gave (or undid). Text goes to the body of a text note; a checklist keeps its rows. */
     fun applyRefinement(r: app.talkto.refine.Refinement) = change { s ->
         s.copy(
@@ -147,7 +150,30 @@ class EditorViewModel @Inject constructor(
             bodyHtml = if (r.text != null && s.kind == NoteKind.Text) null else s.bodyHtml,
             bodyRev = if (r.text != null && s.kind == NoteKind.Text) s.bodyRev + 1 else s.bodyRev,
             enrichText = r.enrich?.takeIf { it.isNotEmpty() } ?: s.enrichText,
+            model = r.model ?: s.model,
         )
+    }
+
+    private var modelBefore: EditorState? = null
+    /** Typing after a "hear again" makes its undo unsafe (it would erase the typing), so the undo is gone. */
+    private fun dropModelUndo() { modelBefore = null; modelUndoable.value = false }
+    /** True while the last "hear again with another model" can be taken back. */
+    val modelUndoable = MutableStateFlow(false)
+
+    /**
+     * The words another model heard replace the note's text: plain body, no formatting, the new tone tags and the new model. [undoModel] puts back what was there.
+     * Only the text and its tags are replaced; title, labels and pictures stay.
+     */
+    fun applyModel(modelId: String, heard: app.talkto.refine.Heard) {
+        if (_state.value.recording) return
+        modelBefore = _state.value; modelUndoable.value = true
+        change { it.copy(body = heard.text, bodyHtml = app.talkto.model.RichHtml.ofPlain(heard.text), bodyRev = it.bodyRev + 1, enrichText = heard.enrich, model = modelId) }
+    }
+
+    fun undoModel() {
+        val b = modelBefore ?: return
+        modelBefore = null; modelUndoable.value = false
+        change { it.copy(body = b.body, bodyHtml = b.bodyHtml, bodyRev = it.bodyRev + 1, enrichText = b.enrichText, model = b.model) }
     }
 
     fun setColor(c: String) = change { it.copy(color = c) }
@@ -221,6 +247,8 @@ class EditorViewModel @Inject constructor(
             return@withLock
         }
         val base = original ?: Note.blank(s.kind)
+        // The mood follows the words: after the text or the tags changed, the dominant tone is the one covering most of the words as they stand now.
+        val tone = if (s.kind == NoteKind.Text && s.enrichText != null && (s.body != base.body || s.enrichText != base.enrichText)) app.talkto.model.ToneAnchor.dominant(app.talkto.model.ToneAnchor.anchor(s.enrichText, s.body)) else base.tone
         // Not cancellable: a keystroke cancels the pending save job, and one cancelled after its insert committed but before the new id was
         // remembered made the next save insert the same note again.
         withContext(NonCancellable) {
@@ -228,7 +256,7 @@ class EditorViewModel @Inject constructor(
                 base.copy(
                     id = s.id, title = s.title, body = if (s.kind == NoteKind.Text) s.body else "", bodyHtml = if (s.kind == NoteKind.Text) s.bodyHtml else null, kind = s.kind, color = s.color, pinned = s.pinned, archived = s.archived,
                     items = if (s.kind == NoteKind.List) s.items.map { NoteItem(0, it.text, it.checked) } else emptyList(), labels = s.labels, images = s.images,
-                    trashedAt = null, audioPath = s.audioPath ?: base.audioPath, enrichText = s.enrichText ?: base.enrichText,
+                    trashedAt = null, audioPath = s.audioPath ?: base.audioPath, enrichText = s.enrichText ?: base.enrichText, tone = tone, model = s.model ?: base.model,
                 ),
             )
             original = saved

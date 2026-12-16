@@ -48,5 +48,11 @@ object ToneStyle {
 
     val tones: Set<String> get() = tables.getValue(HIGHLIGHTER).keys
 
+    /** The editor lens paints a tone as its colour at this alpha over the ground (docs/design/0.7.md, section 12: every tone keeps 4.5:1 with `onSurface` text up to 0.46). */
+    const val UNDERLAY_ALPHA = 0.40f
+
+    /** What the ground looks like under a tone's underlay: the Highlighter colour at [UNDERLAY_ALPHA] over [ground]. Null for no tone. */
+    fun underlay(tone: String?, ground: Rgb): Rgb? = of(tone, HIGHLIGHTER)?.let { mix(ground, it.bg, UNDERLAY_ALPHA) }
+
     fun of(tone: String?, theme: String = HIGHLIGHTER): Look? = tables[theme]?.get(tone) ?: tables.getValue(HIGHLIGHTER)[tone]
 }

@@ -11,3 +11,8 @@ Queued because the phone is not connected and speech does not run on the emulato
 ## P2
 - Trace launcher icon on the X200 (OriginOS): circle and squircle masks do not clip the strokes, and the themed (monochrome) icon is readable.
 - Trace as the notification small icon (recording service and reminders) is legible in the real status bar.
+
+## P3
+- Voice note on the X200 with Kitten Small: the tone lens paints underlay and emoji over the words; typing in the middle of a toned sentence keeps its colour; toggle off shows the same words.
+- Model chip > "Hear this again": pick Kitten Medium or a sherpa model on a real recording; preview, Apply, Undo; real timing and memory with Kitten + the cleanup model loaded.
+- Bangla note: the chip sheet greys out Kitten ("can't hear Bangla").

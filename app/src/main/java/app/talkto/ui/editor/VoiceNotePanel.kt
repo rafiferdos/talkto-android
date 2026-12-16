@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
 
 /**
  * A voice note's recording (play button, seek bar) and, when the model heard one, its accent. The words themselves, with their tones, are in the note
- * body below, behind the Tones | Plain switch: there is one text, not a list of the same words repeated.
+ * body below, under the tone lens: there is one text, not a list of the same words repeated.
  */
 @Composable
 fun VoiceNotePanel(audioPath: String?, enrichText: String?, modifier: Modifier = Modifier) {

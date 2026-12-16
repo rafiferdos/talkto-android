@@ -167,8 +167,9 @@ class EditorTest {
         val n = fx.note("V", "I am so angry about this thing now") { copy(audioPath = "audio/x.wav", enrichText = "[Angry]I am so angry about this thing now[/Angry]", tone = "Angry") }
         val v = vm(n.id); show(v)
         compose.waitUntil(3_000) { v.state.value.loaded }
-        compose.onNodeWithTag("tone-runs").assertExists()
-        compose.onNodeWithTag("editor-view-plain").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("editor-view-tones")).fetchSemanticsNodes().isNotEmpty() }   // the lens is on
+        compose.onNodeWithTag("editor-view-tones").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("editor-view-plain")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("editor-body").assertExists()
         compose.onNodeWithTag("editor-copy").assertExists()
     }
