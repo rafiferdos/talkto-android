@@ -8,13 +8,13 @@ data class Span(val start: Int, val end: Int)
  *
  * Loudness is the RMS of each 30 ms frame, judged against the room: the threshold is three times the noise floor (the quiet fifth of
  * the recent quiet frames), kept between [MIN_THRESHOLD] and [MAX_THRESHOLD], so a voice a metre away still counts and a noisy room does not.
- * A sentence closes after 700 ms of quiet, or is cut at its quietest moment past 12 seconds.
+ * A sentence closes after 700 ms of quiet, or is cut at its quietest moment past 12 seconds (both are constructor parameters; these are the defaults).
  *
  * Sentences are contiguous: each one starts where the previous ended, so no audio falls between two sentences and goes unheard.
  * Only a silence longer than three seconds is skipped (it keeps a 300 ms lead-in), unless voice-like sound hides in it.
  * Pure counting, no clock: the answer never depends on how the audio was chopped into chunks.
  */
-class Segmenter {
+class Segmenter(private val silenceFrames: Int = SILENCE_FRAMES, private val maxFrames: Int = MAX_FRAMES) {
     private var carry = ByteArray(0)
     private val levels = ArrayList<Float>()
     private val quiet = ArrayDeque<Float>()
@@ -59,8 +59,8 @@ class Segmenter {
             return
         }
         if (speech) lastSpeech = idx
-        if (idx - lastSpeech >= SILENCE_FRAMES) { close(minOf(lastSpeech + 1 + TAIL_FRAMES, idx + 1), out); return }
-        if (idx + 1 - openFrame >= MAX_FRAMES) {
+        if (idx - lastSpeech >= silenceFrames) { close(minOf(lastSpeech + 1 + TAIL_FRAMES, idx + 1), out); return }
+        if (idx + 1 - openFrame >= maxFrames) {
             val cut = quietest(idx + 1 - SEARCH_FRAMES, idx)
             close(cut, out)
             openFrame = cut   // the speech goes on: the next sentence starts where this one was cut
@@ -123,8 +123,10 @@ class Segmenter {
         private const val FLOOR_MIN_FRAMES = 10
         private const val LEAD_IN_FRAMES = 10      // 300 ms
         private const val TAIL_FRAMES = 10         // 300 ms
-        private const val SILENCE_FRAMES = 24      // 720 ms
-        private const val MAX_FRAMES = 400         // 12 s
+        const val SILENCE_FRAMES = 24      // 720 ms
+        const val MAX_FRAMES = 400         // 12 s
+        /** Live type: a phrase closes after ~400 ms of quiet, or at 5 s. */
+        fun fast() = Segmenter(silenceFrames = 8, maxFrames = 100)
         private const val SEARCH_FRAMES = 66       // the last two seconds
         private const val MAX_GAP_FRAMES = 100     // three seconds
         private const val WEAK = 0.6f

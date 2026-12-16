@@ -7,6 +7,7 @@ import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.FilePlus
 import com.composables.icons.lucide.AudioLines
 import com.composables.icons.lucide.EyeOff
+import com.composables.icons.lucide.Keyboard
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Play
@@ -132,7 +133,7 @@ import kotlin.math.hypot
  * The floating bubble: a small orb over every other app. Tapping it does not open talkto. The orb glides to the bottom of the screen,
  * the top half darkens into a blurred gradient, and the words you speak appear there sentence by sentence, each in its tone's colour
  * with its emoji. Tap the orb again to stop: the words are copied (and typed into the field you were in), the panel shows what happened for one second and folds away.
- * A long press opens a small menu: save the next recording as a note, dictate, or hide the bubble.
+ * A long press opens a small menu: save the next recording as a note, dictate, Live type (each phrase is typed into the focused field as you pause), or hide the bubble.
  *
  * Recording runs in this service: while talkto is on screen the service is promoted to a microphone service, and that survives the
  * app going to the background. If it was restarted in the background and has no microphone type, a tap goes through
@@ -184,6 +185,9 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private var inApp = false
     private var keyboardOpen = false
     private var blurOn = false
+    /** Live type: the field it started in until the recording begins, then the typist that fills it. */
+    private var pendingTarget: FieldRef? = null
+    private var typer: LiveTyper? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -266,6 +270,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         wm.addView(view, params)
         bubble = view
         registry.currentState = Lifecycle.State.RESUMED
+        scope.launch { controller.live.collect { typer?.onLive(it) } }
         scope.launch { combine(controller.state, AppVisibility.foreground, KeyboardWatch.open) { s, fg, kb -> Triple(s, fg, kb) }.collect { (s, fg, kb) -> keyboardOpen = kb; onState(s, fg) } }
     }
 
@@ -275,9 +280,25 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         inApp = foreground
         applyVisibility()
         when (s) {
-            is VoiceState.Recording -> { session = true; handled = null; timer?.cancel(); enterPhase(Phase.Listening) }
+            is VoiceState.Recording -> {
+                session = true; handled = null; timer?.cancel(); enterPhase(Phase.Listening)
+                if (typer == null && controller.originFlow.value == Origin.LiveType) typer = pendingTarget?.let { LiveTyper(it, onMoved = ::phrasesMoved) }
+                pendingTarget = null
+            }
             VoiceState.Transcribing -> { session = true; timer?.cancel(); enterPhase(Phase.Working) }
             is VoiceState.Done -> {
+                if (s.origin == Origin.LiveType) {
+                    // Live type typed the words as they came: Done never types or copies the whole text again, it only keeps what typing missed
+                    if (session && !foreground && handled !== s) {
+                        handled = s
+                        typer?.finish(controller.live.value, controller.lastText)?.let { copyToClipboard(it) }
+                        resultNote = R.string.bubble_saved
+                        enterPhase(Phase.Result); autoDismiss(RESULT_MS)
+                    } else if (handled !== s) { session = false; enterPhase(Phase.Idle) }
+                    typer = null
+                    releaseWake()
+                    applyPanel(); return
+                }
                 // the Tasks page makes tasks from its words: they are never copied or typed into another app
                 if (session && !foreground && s.origin != app.talkto.voice.Origin.Tasks) {
                     if (handled !== s) {
@@ -295,10 +316,11 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                 releaseWake()
             }
             is VoiceState.Failed, VoiceState.NoModel -> {
+                typer = null
                 if (session && !foreground) { if (handled !== s) { handled = s; resultNote = null; enterPhase(Phase.Result); autoDismiss(FAILURE_MS) } } else { session = false; enterPhase(Phase.Idle) }
                 releaseWake()
             }
-            VoiceState.Idle -> { session = false; handled = null; releaseWake(); if (phase != Phase.Menu) enterPhase(Phase.Idle) }
+            VoiceState.Idle -> { session = false; handled = null; typer = null; releaseWake(); if (phase != Phase.Menu) enterPhase(Phase.Idle) }
         }
         applyPanel()
     }
@@ -323,14 +345,33 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
 
     private fun dismissResult() { timer?.cancel(); controller.acknowledge(); session = false; enterPhase(Phase.Idle); applyPanel() }
 
-    private fun startListening(asNote: Boolean = settings.bubbleTap == "note") {
+    private fun startListening(asNote: Boolean = settings.bubbleTap == "note", live: Boolean = false) {
         if (!hasMic) {
-            runCatching { startActivity(Intent(this, VoiceTrampolineActivity::class.java).putExtra(VoiceTrampolineActivity.EXTRA_NOTE, asNote).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)) }
+            runCatching { startActivity(Intent(this, VoiceTrampolineActivity::class.java).putExtra(VoiceTrampolineActivity.EXTRA_NOTE, asNote).putExtra(VoiceTrampolineActivity.EXTRA_LIVE, live).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)) }
             return
         }
         acquireWake()
-        if (!controller.startHere(origin = if (asNote) Origin.BubbleNote else Origin.Bubble)) releaseWake()
+        if (!controller.startHere(origin = if (live) Origin.LiveType else if (asNote) Origin.BubbleNote else Origin.Bubble)) { releaseWake(); pendingTarget = null }
     }
+
+    /** Long-press > Live type: needs the keyboard watcher (else it opens Accessibility settings) and a text field in focus to start in. */
+    private fun startLiveType() {
+        if (!watching()) {
+            toast(R.string.bubble_livetype_enable)
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return
+        }
+        pendingTarget = KeyboardWatch.focusedField() ?: run { toast(R.string.bubble_livetype_nofield); return }
+        startListening(live = true)
+    }
+
+    /** Focus left the field: the words from now on cannot be typed, so they wait on the clipboard. */
+    private fun phrasesMoved(rest: String, first: Boolean) {
+        copyToClipboard(rest)
+        if (first) toast(R.string.bubble_livetype_moved)
+    }
+
+    private fun toast(res: Int) { android.widget.Toast.makeText(this, res, android.widget.Toast.LENGTH_LONG).show() }
 
     private fun acquireWake() {
         if (wake?.isHeld == true) return
@@ -452,7 +493,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         if (phase == Phase.Menu) {
             // Next to the orb, on the side that has room, above it when there is space for three rows, below otherwise.
             val onLeft = params.x + sizePx / 2 < screenW / 2
-            val menuH = dp(3 * 48 + 16)
+            val menuH = dp(4 * 48 + 16)
             val above = params.y - menuH - dp(8)
             p.gravity = Gravity.TOP or (if (onLeft) Gravity.START else Gravity.END)
             p.x = if (onLeft) params.x.coerceAtLeast(margin) else (screenW - params.x - sizePx).coerceAtLeast(margin)
@@ -538,7 +579,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         }
     }
 
-    /** The long-press menu: three rows in one card, each label on one line. */
+    /** The long-press menu: four rows in one card, each label on one line. */
     @Composable
     private fun Menu() {
         Surface(
@@ -548,6 +589,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             Column(Modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp)) {
                 MenuRow(Lucide.FilePlus, stringResource(R.string.bubble_menu_note), "bubble-menu-note") { closeMenu(); startListening(asNote = true) }
                 MenuRow(Lucide.AudioLines, stringResource(R.string.bubble_menu_dictate), "bubble-menu-dictate") { closeMenu(); startListening(asNote = false) }
+                MenuRow(Lucide.Keyboard, stringResource(if (watching()) R.string.bubble_menu_livetype else R.string.bubble_menu_livetype_enable), "bubble-menu-livetype") { closeMenu(); startLiveType() }
                 MenuRow(Lucide.EyeOff, stringResource(R.string.bubble_menu_hide), "bubble-menu-hide") { settings.bubbleOn = false; stopSelf() }
             }
         }

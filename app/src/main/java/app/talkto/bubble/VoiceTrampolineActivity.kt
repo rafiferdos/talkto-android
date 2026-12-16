@@ -24,7 +24,7 @@ class VoiceTrampolineActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            controller.requestStart(origin = if (intent.getBooleanExtra(EXTRA_NOTE, false)) app.talkto.voice.Origin.BubbleNote else app.talkto.voice.Origin.Bubble)
+            controller.requestStart(origin = if (intent.getBooleanExtra(EXTRA_LIVE, false)) app.talkto.voice.Origin.LiveType else if (intent.getBooleanExtra(EXTRA_NOTE, false)) app.talkto.voice.Origin.BubbleNote else app.talkto.voice.Origin.Bubble)
             BubbleService.start(this)   // promotes the bubble service again, so the next tap needs no detour
         } else {
             startActivity(Intent(this, MainActivity::class.java).setAction(LaunchRequest.ACTION_START_VOICE).putExtra(LaunchRequest.EXTRA_TOKEN, LaunchRequest.token(this)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -33,5 +33,6 @@ class VoiceTrampolineActivity : ComponentActivity() {
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
     }
 
-    companion object { const val EXTRA_NOTE = "as_note" }
+    companion object { const val EXTRA_NOTE = "as_note"
+        const val EXTRA_LIVE = "live_type" }
 }

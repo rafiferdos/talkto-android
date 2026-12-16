@@ -358,6 +358,11 @@
     <string name="bubble_menu_hide">Hide bubble</string>
     <string name="bubble_menu_note">Save as note</string>
     <string name="bubble_menu_dictate">Dictate</string>
+    <string name="bubble_menu_livetype">Live type</string>
+    <string name="bubble_menu_livetype_enable">Turn on Live type</string>
+    <string name="bubble_livetype_enable">Live type types for you in other apps. Turn on talkto under Accessibility, then try again. It only reads the field you are in and never presses Send.</string>
+    <string name="bubble_livetype_nofield">Tap a text field first, then start Live type.</string>
+    <string name="bubble_livetype_moved">You left the field. The rest of what you say is copied.</string>
     <string name="bubble_saved_note">Saved as a note · copied</string>
     <string name="bubble_tap_title">A tap on the bubble</string>
     <string name="bubble_tap_dictate">Dictate</string>

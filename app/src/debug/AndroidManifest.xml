@@ -12,5 +12,6 @@
             android:name="app.talkto.gallery.EngineBenchActivity"
             android:exported="true"
             android:label="talkto engine bench" />
+        <activity android:name="app.talkto.gallery.LiveTypeTargetActivity" android:exported="false" />
     </application>
 </manifest>

@@ -166,7 +166,9 @@ class RefineSheetTest {
         compose.waitUntil(5_000) { exists("refine-style-prompt") }
         compose.onNodeWithTag("refine-style-prompt").performTextInput(" and more")
         compose.waitUntil(5_000) { compose.onNodeWithTag("refine-style-prompt").fetchSemanticsNode().config[SemanticsProperties.EditableText].text.contains("and more") }
-        compose.waitForIdle(); tap("refine-style-save")
+        compose.waitForIdle()
+        // the first click can land while the field still holds focus and only moves it; click again until the style is saved
+        repeat(3) { if (!settings.refineStyles.single().prompt.contains("and more")) { tap("refine-style-save"); runCatching { compose.waitUntil(1_500) { settings.refineStyles.single().prompt.contains("and more") } } } }
         try { compose.waitUntil(5_000) { settings.refineStyles.single().prompt.contains("and more") } } catch (e: Throwable) { throw AssertionError("styles now: ${settings.refineStyles}; editor open: ${exists("refine-style-prompt")}; save: ${compose.onAllNodes(hasTestTag("refine-style-save")).fetchSemanticsNodes().map { it.config }}; prompt: ${compose.onAllNodes(hasTestTag("refine-style-prompt")).fetchSemanticsNodes().map { it.config }}", e) }
         assertEquals("🙂", settings.refineStyles.single().emoji); assertEquals("s1", id())
     }

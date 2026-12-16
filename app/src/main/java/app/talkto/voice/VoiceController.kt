@@ -68,7 +68,7 @@ sealed interface VoiceState {
 enum class Failure { TooShort, Silent, Empty, Microphone, Engine, Language }
 
 /** Where a dictation was started. Inside the app it makes a note; from the bubble, the keyboard or the tile it goes to the history only. */
-enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile"), BubbleNote("app"), Tasks("tasks") }   // BubbleNote: recorded in the bubble but kept as a note, so its history row is a plain app dictation
+enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile"), BubbleNote("app"), Tasks("tasks"), LiveType("livetype") }   // BubbleNote: recorded in the bubble but kept as a note, so its history row is a plain app dictation
 
 /**
  * Records a voice note and turns it into a note: record (foreground service keeps it alive with the screen off), stop, transcribe,
@@ -202,7 +202,7 @@ class VoiceController @Inject constructor(
 
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
-        events = Channel(Channel.UNLIMITED); segmenter = Segmenter(); liveFailed = false; partialQueued.set(false); finalsPending.value = 0; language = langSetting(); model = store.active(language)
+        events = Channel(Channel.UNLIMITED); segmenter = if (origin == Origin.LiveType) Segmenter.fast() else Segmenter(); liveFailed = false; partialQueued.set(false); finalsPending.value = 0; language = langSetting(); model = store.active(language)
         _live.value = LiveTranscript()
         val r = Recorder({ level = it }, ::onChunk, sourceFactory())
         try { r.start() } catch (e: Exception) { _state.value = VoiceState.Failed(Failure.Microphone); return }
@@ -420,7 +420,7 @@ class VoiceController @Inject constructor(
         val ms = Wav.durationMs(pcm.size)
         // Optional AI cleanup: any failure keeps the words as they were said, and says so.
         val vocabulary = dictations.words().map { it.replace }.filter { it.isNotBlank() }
-        val cleaned = spoken.takeIf { it.isNotBlank() && from != Origin.Tasks }?.let { s -> cleanup?.takeIf { it.enabled }?.clean(s, app.talkto.model.AppKind.Document, voiceNote = true, vocabulary = vocabulary) }
+        val cleaned = spoken.takeIf { it.isNotBlank() && from != Origin.Tasks && from != Origin.LiveType }?.let { s -> cleanup?.takeIf { it.enabled }?.clean(s, app.talkto.model.AppKind.Document, voiceNote = true, vocabulary = vocabulary) }
         val tail = cleaned?.takeIf { it.error == null }?.text ?: spoken
         val text = head?.then(tail) ?: tail
         val cleanupNote = cleaned?.error ?: lostNote

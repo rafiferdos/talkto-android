@@ -42,3 +42,10 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Swipe both ways on the real screen (gesture conflicts with the back gesture at the screen edge), Undo from the strip.
 - Make tasks from a long voice note and from the Refine sheet with the cleanup model: time, and whether the 768-token budget is enough.
 - Leave the Tasks page while recording (home gesture, back): the recording continues, the card brings you back to the Tasks page, and the tasks appear.
+
+## P9
+- Live type in WhatsApp and Messenger (typing only, never Send): turn on talkto in Accessibility, tap a message box, long-press the bubble > Live type, speak three short phrases with a pause between each. Each phrase should appear in the box about a second after the pause (note the delay), with a space before it and a capital after a full stop. Stop with a tap on the orb; nothing is typed twice and nothing is sent. Do not press Send.
+- Same in Bangla (no capital, a space between phrases) and in a field that already holds text (the phrase goes at the cursor).
+- Move to another chat or field while speaking: typing stops, a toast says the rest is copied, and pasting gives the words said after you left.
+- Live type with the accessibility service off: the item reads "Turn on Live type" and opens Accessibility settings. A password field is never typed into.
+- Note whether the fast cut (400 ms of quiet, 5 s longest) splits a normal sentence too often with Kitten on the phone; the numbers are in `Segmenter.fast()`.

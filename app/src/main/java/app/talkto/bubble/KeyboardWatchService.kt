@@ -8,8 +8,15 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import app.talkto.model.LiveTypeSpacing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+/** What happened to text sent to the focused field. */
+enum class InsertResult { Inserted, NoField, Password, FieldChanged }
+
+/** Which field Live type started in: its window, its view id (when the app names it) and the node's own identity, so a move of focus is noticed. */
+data class FieldRef(val windowId: Int, val viewId: String?, val node: Int)
 
 /** What the keyboard watcher knows; read by the bubble. */
 object KeyboardWatch {
@@ -27,7 +34,13 @@ object KeyboardWatch {
     }
 
     /** Types [text] into the focused text field of the app in front, at the cursor. False if there is none, or it is a password field. */
-    fun insert(text: String): Boolean = service?.insert(text) ?: false
+    fun insert(text: String): InsertResult = service?.insert(text, null, false) ?: InsertResult.NoField
+
+    /** The editable, non-password field that has input focus now, or null. */
+    fun focusedField(): FieldRef? = service?.focusedRef()
+
+    /** Live type: [phrase] at the cursor, spaced and capitalised for what is already there ([LiveTypeSpacing]); [target] is the field it started in. */
+    fun typePhrase(phrase: String, target: FieldRef): InsertResult = service?.insert(phrase, target, true) ?: InsertResult.NoField
 }
 
 /**
@@ -47,18 +60,29 @@ class KeyboardWatchService : AccessibilityService() {
 
     private fun refresh() { KeyboardWatch.set(windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) }
 
-    internal fun insert(text: String): Boolean {
-        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-        if (node.isPassword || !node.isEditable) return false
+    private fun AccessibilityNodeInfo.ref() = FieldRef(windowId, viewIdResourceName, hashCode())
+
+    private fun focused(): AccessibilityNodeInfo? = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+
+    internal fun focusedRef(): FieldRef? = focused()?.takeIf { it.isEditable && !it.isPassword }?.ref()
+
+    internal fun insert(text: String, target: FieldRef?, spaced: Boolean): InsertResult {
+        val node = focused() ?: return InsertResult.NoField
+        if (node.isPassword) return InsertResult.Password
+        if (!node.isEditable) return InsertResult.NoField
+        // shortcut: two fields in one window whose view hash collides count as one; only an app that rebuilds its nodes on every event could trip it
+        if (target != null && node.ref() != target) return InsertResult.FieldChanged
         // A hint is reported as the text of an empty field.
         val current = if (node.text == null || node.isShowingHintText) "" else node.text.toString()
         val start = (if (node.textSelectionStart >= 0) node.textSelectionStart else current.length).coerceIn(0, current.length)
         val end = (if (node.textSelectionEnd >= 0) node.textSelectionEnd else start).coerceIn(start, current.length)
-        val joined = current.substring(0, start) + text + current.substring(end)
+        val typed = if (spaced) LiveTypeSpacing.prepare(current.substring(0, start), text) else text
+        if (typed.isEmpty()) return InsertResult.Inserted
+        val joined = current.substring(0, start) + typed + current.substring(end)
         val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, joined) })
         if (ok) node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start + text.length); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, start + text.length)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start + typed.length); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, start + typed.length)
         })
-        return ok
+        return if (ok) InsertResult.Inserted else InsertResult.NoField
     }
 }
