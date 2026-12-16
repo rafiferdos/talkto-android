@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.design.TalktoTheme
 import app.talkto.design.ThemeSettings
 import app.talkto.model.NoteFilter
+import kotlinx.coroutines.launch
 import app.talkto.model.NoteKind
 import app.talkto.model.NoteView
 import app.talkto.ui.editor.EditorScreen
@@ -59,12 +60,17 @@ class EditorTest {
         val n = fx.note("Diary", "Monday")
         val v = vm(n.id); show(v)
         compose.waitUntil(3_000) { v.state.value.loaded }
+        val seen = java.util.Collections.synchronizedList(mutableListOf<Pair<Boolean, String>>())   // every state the editor passes through
+        val watcher = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { v.state.collect { seen += it.recording to it.body } }
         fx.controller.appendTo = n.id
         fx.controller.beginRecording()
         compose.waitUntil(5_000) { v.state.value.recording }
         runBlocking { kotlinx.coroutines.withTimeout(20_000) { while (fx.controller.live.value.segments.isEmpty()) kotlinx.coroutines.delay(40) } }
         fx.controller.stop()
         compose.waitUntil(20_000) { !v.state.value.recording }
+        watcher.cancel()
+        val firstLocked = seen.indexOfFirst { it.first }
+        assertTrue("never unlocked before the new words were shown: $seen", seen.drop(firstLocked).none { !it.first && !it.second.contains("Please remind me") })
         assertTrue(v.state.value.body, v.state.value.body.contains("Please remind me"))   // unlocked only after the new words are here
         assertEquals(all().single().body, v.state.value.body)
     }
