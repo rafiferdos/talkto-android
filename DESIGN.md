@@ -24,6 +24,9 @@ colors:
   paper-9: "#14171E"
   accent-seed: "#1FBF9A"
   orb-panel: "#14161C"
+  trace-signal: "#5CFFC8"
+  signal-inverse: "inverseSurface on inverseOnSurface (n9 on n1)"
+  tone-underlay-alpha: "0.40"
   tone-angry: "#D92D2D"
   tone-shouting: "#C62020"
   tone-annoyed: "#F26B1D"
@@ -137,9 +140,9 @@ Each tone is a solid background, with text chosen at build time as white or ink 
 - Angry #D92D2D, Shouting #C62020 (reds); Annoyed #F26B1D, Excitement #FF9A2E (oranges); Laughing #FFD43B, Rushed #FFBE3D (yellow, amber); Happy #34C77B (green); Disgusted #9BBF2E (olive); Sad #3B6FE0 (blue); Slow #4FC3F7 (sky); Fearful #7A5AE6 (violet); Surprised #E0509B (pink); Whispering #B9B4FF (lavender). Calm, no tone and unknown tones are plain.
 
 ### Named Rules
-**The One Ramp Rule.** Every neutral comes from the nine-step ramp of the current theme. No stray greys, no cream, no pastel.
-**The Live Signal Rule.** The accent marks live and active state only. It never decorates.
-**The Tone Is Data Rule.** A tone colour appears only where a tone was heard (spine, sentence block, tone chip dot, orb tint). Never as decoration or as a status colour.
+**The One Ramp Rule.** Every neutral comes from the nine-step ramp of the current theme (six themes since 0.7, see Themes). No stray greys, no cream, no pastel. User content colours (text colour and highlight in the editor) are data, not UI, and come from the content palette.
+**The Live Signal Rule.** The accent marks live and active state only. It never decorates. One sanctioned exception: a theme preview tile shows that theme's default accent as an 8dp dot, because the accent is what the tile is previewing. A diff never uses the accent (insertion: `surfaceContainerHighest` fill and 2dp `onSurface` underline; deletion: strikethrough in `onSurfaceVariant`).
+**The Tone Is Data Rule.** A tone colour appears only where a tone was heard (spine, sentence block, tone underlay in the editor, tone chip dot, the mini spine on a model that senses tone, orb tint). Never as decoration or as a status colour. Overdue tasks are not red: they use `signal-inverse`, a solid `inverseSurface` chip with `inverseOnSurface` text.
 
 ## Typography
 
@@ -171,7 +174,7 @@ A single scrolling column on the phone, edge-to-edge with window insets: content
 Flat and tonal. No shadows. Depth comes from the ink container steps and hairlines (outlineVariant, at 60% alpha for row dividers inset 40dp). The only blur in the system is the Haze glass on exactly two surfaces.
 
 ### Named Rules
-**The Two Glass Rule.** Frosted glass appears only on the top bar (blur 22dp, surface tint 72%) and the floating dock (blur 22dp, tint 55%, 1dp hairline border), both with noise 0.035. Below Android 12 Haze falls back to a plain scrim.
+**The Two Glass Rule.** Frosted glass appears only on the top bar (blur 22dp, surface tint 72%) and the floating dock (blur 22dp, tint 55%, 1dp hairline border), both with noise 0.035. Below Android 12 Haze falls back to a plain scrim. The Tasks page reuses the same dock (one orb) and the format bar is a flat `surfaceContainerHigh` pill with a 1dp `outlineVariant` hairline, not glass.
 **The Rule Not The Card Rule.** Group rows with a hairline, never a card or elevation.
 
 ## Shapes
@@ -184,6 +187,8 @@ Tighter than Material defaults so ruled rows read as a log: extraSmall 4dp, smal
 A ruled log row with no container. Start: 5dp tone spine (selected state swaps it for a primary bar, 2dp corners). Then a mono time and tone tag line, title or first line, a two-line excerpt, and `#label` tags in mono. Optional 64dp thumbnail at the end. Hairline below, inset 40dp.
 
 ### Tone block (ToneSentence)
+Two forms. **Solid** (below) on the live page, bubble, IME, history and `ToneParagraph`. **Underlay** in the editor lens only: the tone colour at `tone-underlay-alpha` (0.40, computed so every tone keeps 4.5:1 with `onSurface` text in all themes and modes: the maximum alpha is 0.46 dark and 0.73 light), `0.55em` radius, the user's own text colours kept, and the emoji marker at the span start at about 0.8 of the text size. Tone is drawn over the text layout and never written into `body_html`.
+
 Solid tone background, text in the contrast-picked ink or white, SemiBold, with the tone's emoji offset up and out of the top-start corner (about 0.95 of the text size, content-described with the tone name). Entry is a spring pop from 92% scale with fade; reduced motion turns it into a fade. A calm sentence is plain Medium text.
 
 ### Top bar
@@ -201,6 +206,41 @@ Lucide, 14 to 22dp, tinted onSurfaceVariant by default.
 ### Motion
 Under 300ms for UI motion (rise 220ms, fade 150ms, exit 140ms, ease-out cubic-bezier(0.2, 0, 0, 1)); springs for what has weight (damping 0.8, stiffness 500); nothing grows from zero scale (pop starts at 92%); Material Expressive motion scheme, standard when animations are removed.
 
+### Format bar, task row, model row, settings row (0.7)
+Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above the keyboard with grouped Lucide buttons (active = accent icon on a 16% accent container). A task row is a ruled row: 24dp neutral check circle, title, a meta line (mono due chip, `Bell`, `Repeat`, steps count, `!` to `!!!`); done is neutral, never accent. A model row is a ruled row with three neutral meters (accuracy, speed, size, mono values; an unmeasured value shows "not measured", never a guess). A settings category is a ruled row with a 22dp Lucide icon, title, summary and chevron.
+
+## Themes (0.7)
+
+`ThemeSettings.theme` picks one of six ramps (each a hue rotation of the Session ramp in OKLCH, same lightness and chroma step for step) plus a default accent (the six accent presets still override it). Dark ramps n0 to n9 (n1 is background and surface, n9 is onSurface):
+
+| Theme | Hue | Default accent | n0 | n1 | n2 | n3 | n4 | n5 | n6 | n7 | n8 | n9 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Session | 270 | Aurora #1FBF9A | #090A0E | #0C0D12 | #12141A | #171A21 | #1E222B | #262B36 | #2B303C | #5E6579 | #9BA2B4 | #E8EBF2 |
+| Harbour | 235 | Ocean #1E7CE0 | #070B0D | #090E11 | #0F1519 | #141B20 | #1A242A | #212D34 | #25323A | #546976 | #92A5B1 | #E5ECF1 |
+| Moss | 150 | Forest #3F9B4F | #080B08 | #0A0F0B | #101611 | #151C17 | #1C251E | #242E25 | #28342A | #596B5C | #97A799 | #E7EDE8 |
+| Plum | 305 | Violet #7B61FF | #0B090D | #0E0C11 | #151319 | #1C1820 | #242029 | #2D2834 | #332D3A | #6A6175 | #A69EB0 | #ECE9F1 |
+| Ember | 55 | Amber #E0A100 | #0D0907 | #110C09 | #19130F | #201814 | #29201A | #342821 | #392D25 | #756154 | #B09E92 | #F1E9E5 |
+| Rosewood | 10 | Rose #E0457B | #0E0909 | #120B0C | #191213 | #201718 | #2A1F20 | #352729 | #3B2C2D | #775E61 | #B39C9E | #F2E8E9 |
+
+Light ramps (n0 to n9, n1 is background and surface, n9 is onSurface):
+
+| Theme | n0 | n1 | n2 | n3 | n4 | n5 | n6 | n7 | n8 | n9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Session | #FFFFFF | #F3F5F9 | #F8F9FC | #EEF0F5 | #E7EAF0 | #DFE3EA | #D3D8E2 | #7C8398 | #4F566A | #14171E |
+| Harbour | #FFFFFF | #F1F6F8 | #F3FAFF | #ECF1F4 | #E5EBEF | #DDE4E9 | #CFDAE0 | #718795 | #445A67 | #11181D |
+| Moss | #FFFFFF | #F2F6F3 | #F4FCF5 | #EDF1EE | #E6ECE7 | #DEE5DF | #D1DBD3 | #768A79 | #495C4D | #121914 |
+| Plum | #FFFFFF | #F6F4F8 | #FBF8FF | #F1EFF4 | #EBE9EF | #E4E1E9 | #DAD6E0 | #887F94 | #5B5266 | #19151D |
+| Ember | #FFFFFF | #F8F4F1 | #FFF8F3 | #F4EFEC | #EFE9E5 | #E9E1DC | #E0D6CF | #947F71 | #665245 | #1D1511 |
+| Rosewood | #FFFFFF | #F9F3F4 | #FFF7F8 | #F5EEEF | #F0E8E9 | #EAE0E1 | #E1D4D6 | #967C7F | #684F52 | #1D1415 |
+
+Measured: n9 on n1 is 16.2 to 16.5, n8 on n1 is 7.5 to 7.6 (dark) and 6.6 to 6.8 (light), n7 on n1 is at least 3.30, in every theme. Reproduce with `python scripts/theme-contrast-0.7.py`. These are design values; `Ink.kt` and `Theme.kt` change in P11.
+
+### Content palette (editor text colour and highlight)
+Red #C74B47, Orange #B65D02, Amber #956F05, Lime #618006, Green #00873C, Teal #088379, Sky #037FA1, Blue #2675D1, Indigo #6969D4, Violet #915DC5, Pink #B74F99, Rose #C54A6F. Each holds at least 4.18:1 on both the Session dark and light grounds, because a colour stored in `body_html` has to read in either theme. Highlights use the same hues at `tone-underlay-alpha` with square 2dp corners so they never read as a tone block.
+
+### Trace icon
+Launcher mark: dot `#F3F5F9` with two `trace-signal` (#5CFFC8) strokes (second at 45% opacity) on `orb-panel`, scaled 0.90 about its enclosing centre (56.25, 52.25) so it sits inside the 66dp safe circle. Spec in `docs/design/0.7.md` section 11.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -215,5 +255,6 @@ Under 300ms for UI motion (rise 220ms, fade 150ms, exit 140ms, ease-out cubic-be
 - **Don't** put the accent on anything that is not live or active state.
 - **Don't** use tone colours as decoration or status colours.
 - **Don't** use cards, shadows or pastel fills for voice notes; the app refuses the Keep-style staggered pastel grid for the home feed.
-- **Don't** apply glass anywhere except the top bar and the dock.
+- **Don't** apply glass anywhere except the top bar and the dock (the format bar is flat).
+- **Don't** colour a task, a diff or a model meter: overdue, insertions and measures are neutral.
 - **Don't** use the display face for body or controls, or hand-pick type sizes outside the Material scale.

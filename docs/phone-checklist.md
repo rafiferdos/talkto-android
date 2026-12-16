@@ -7,3 +7,7 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Keyboard dictation with language Bangla and the model set to Kitten: the keyboard says the model cannot hear the language and nothing is typed.
 - Voice into a formatted note (bold a word first, then press the editor mic and speak): the new words show at once and stay after leaving and reopening the note; "Hear again" plays the old and the new speech.
 - Notifications denied (Settings > Apps > talkto > Notifications off), microphone allowed: the mic starts recording (the logic is covered by `VoiceStarterTest`; this checks the real system dialog).
+
+## P2
+- Trace launcher icon on the X200 (OriginOS): circle and squircle masks do not clip the strokes, and the themed (monochrome) icon is readable.
+- Trace as the notification small icon (recording service and reminders) is legible in the real status bar.
