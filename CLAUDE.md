@@ -3,6 +3,7 @@
 Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-first Keep-style notes, local speech-to-text (KittenML multimodal.cpp over JNI) that also senses tone. Everything stays on the phone. The approved plan is `docs/plans/2026-12-13-talkto-android.md`; read its section 9 (milestones) before starting work.
 
 ## Rules
+- **Phase execution is complete or it is failed, never partial.** When the user asks to execute a phase of a plan, finish every item of that phase yourself: no leftovers for later phases, no "remaining" list, no decisions pushed to the user. Fix every bug you find on the way in that phase's area, write the tests, run the exit test, and fix what is red. When a decision is needed, ask the advisor and act on it. Only a real external block (a device that is not connected, a permission only the user can give) may stay open, and then the phase is reported as failed for that item with the reason, not as done.
 - Never use or suggest WSL or Ubuntu. Windows host: PowerShell, Git Bash, CMake + Ninja + the NDK's Windows clang.
 - Report measured numbers only. A milestone that misses its exit test is reported as failed.
 - Look up current API docs (Context7) before writing code that uses a library. Versions here postdate older knowledge.

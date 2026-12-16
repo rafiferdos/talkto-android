@@ -91,6 +91,8 @@ class EditorViewModel @Inject constructor(
     /** Something the person did is not saved yet. A change that came from the database (a voice recording added words) is not one. */
     @Volatile private var dirty = false
     private var edits = 0
+    private var lockRev: Long? = null
+    private var sawDone = false
 
     init {
         viewModelScope.launch {
@@ -107,11 +109,19 @@ class EditorViewModel @Inject constructor(
             // Follow the stored note: while a voice recording adds to it the editor is read-only, and when it has saved the new words they are shown here
             // (otherwise the next keystroke here would write the old text over them).
             _state.map { it.id }.distinctUntilChanged().filter { it != 0L }.flatMapLatest { id ->
-                combine(notes.observe(id), voice.appendingTo, voice.state) { n, target, vs -> n to (target == id && (vs is VoiceState.Recording || vs is VoiceState.Transcribing)) }
-            }.collect { (n, recording) ->
-                if (_state.value.recording != recording) _state.value = _state.value.copy(recording = recording)
+                combine(notes.observe(id), voice.appendingTo, voice.state) { n, target, vs -> Triple(n, target == id && (vs is VoiceState.Recording || vs is VoiceState.Transcribing), vs) }
+            }.collect { (n, active, vs) ->
+                // Locked from the moment a recording starts into this note until the stored note has changed and is shown here (or the recording
+                // ended without saving): a keystroke between "saved" and "shown" would make this editor write the old text over the new words.
+                if (active && lockRev == null) { lockRev = original?.rev ?: -1; sawDone = false }
+                if (vs is VoiceState.Done && vs.appended && vs.noteId == _state.value.id) sawDone = true
                 val have = original
                 if (n != null && have != null && n.rev != have.rev && !dirty && saveJob?.isActive != true) { original = n; _state.value = fromNote(n, _state.value) }
+                val shown = original?.rev
+                val unlock = lockRev != null && !active && (shown != lockRev || (!sawDone && (vs is VoiceState.Failed || vs == VoiceState.Idle || vs == VoiceState.NoModel)))
+                if (unlock) lockRev = null
+                val locked = lockRev != null
+                if (_state.value.recording != locked) _state.value = _state.value.copy(recording = locked)
             }
         }
     }

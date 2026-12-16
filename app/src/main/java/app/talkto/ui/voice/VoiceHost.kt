@@ -56,7 +56,7 @@ class VoiceViewModel @Inject constructor(private val controller: VoiceController
     val state = controller.state
     /** Downloaded models that can hear the current language, for "Try another model". */
     fun models() = refiner.modelsForLanguage()
-    fun retry(audioPath: String, modelId: String, noteId: Long?) { viewModelScope.launch { controller.retryWith(audioPath, modelId, noteId) } }
+    fun retry(audioPath: String, modelId: String, noteId: Long?, failedId: Long) { viewModelScope.launch { controller.retryWith(audioPath, modelId, noteId, failedId) } }
     fun start(appendTo: Long? = null) = controller.requestStart(appendTo)
     fun stop() = controller.stop()
     fun acknowledge() = controller.acknowledge()
@@ -69,21 +69,38 @@ class VoiceStarter(private val go: (Long?) -> Unit) {
 }
 
 @Composable
-fun rememberVoiceStarter(vm: VoiceViewModel = hiltViewModel()): VoiceStarter {
+fun rememberVoiceStarter(vm: VoiceViewModel = hiltViewModel()): VoiceStarter = rememberVoiceStarter({ vm.start(it) })
+
+/**
+ * [start] begins the recording; [granted] says whether the system has granted a permission now (injectable for tests).
+ * After the system dialog the microphone is checked with [granted], not read from the dialog's answer: when only notifications were asked,
+ * the answer has no microphone entry at all.
+ */
+@Composable
+fun rememberVoiceStarter(start: (Long?) -> Unit, granted: (String) -> Boolean = rememberPermissionCheck()): VoiceStarter {
     var target by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
-    val context = LocalContext.current
-    // Ask the system again, not the result map: when only the notification permission was missing, the map has no microphone entry at all.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) vm.start(target)
+        if (granted(Manifest.permission.RECORD_AUDIO)) start(target)
     }
     return VoiceStarter { appendTo ->
         target = appendTo
-        val needed = buildList {
-            add(Manifest.permission.RECORD_AUDIO)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-        }.filter { context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
-        if (Manifest.permission.RECORD_AUDIO in needed || needed.isNotEmpty() && Build.VERSION.SDK_INT >= 33) ask.launch(needed.toTypedArray()) else vm.start(appendTo)
+        val needed = VoicePermissions.missing(granted, Build.VERSION.SDK_INT)
+        if (needed.isNotEmpty()) ask.launch(needed.toTypedArray()) else start(appendTo)
     }
+}
+
+@Composable
+private fun rememberPermissionCheck(): (String) -> Boolean {
+    val context = LocalContext.current
+    return { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+}
+
+object VoicePermissions {
+    /** What to ask for before recording: the microphone, and notifications on Android 13+ (the recording notification). */
+    fun missing(granted: (String) -> Boolean, sdk: Int): List<String> = buildList {
+        add(Manifest.permission.RECORD_AUDIO)
+        if (sdk >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+    }.filter { !granted(it) }
 }
 
 /** The recording card and the result messages, drawn over whatever screen is open. */
@@ -116,7 +133,7 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
                     stringResource(if (retryable) R.string.voice_try_model else if (s.kind == Failure.Language) R.string.voice_no_model_action else R.string.voice_dismiss),
                     if (retryable) ({ pick = true }) else if (s.kind == Failure.Language) ({ vm.acknowledge(); onOpenModels() }) else vm::acknowledge, vm::acknowledge, autoDismiss = !retryable,
                 )
-                if (pick && s.audioPath != null) ModelPicker(vm.models(), { pick = false }) { vm.retry(s.audioPath, it, s.noteId); pick = false }
+                if (pick && s.audioPath != null) ModelPicker(vm.models(), { pick = false }) { vm.retry(s.audioPath, it, s.noteId, s.dictationId); pick = false }
             }
             VoiceState.NoModel -> Message(stringResource(R.string.voice_no_model), stringResource(R.string.voice_no_model_action), { vm.acknowledge(); onOpenModels() }, vm::acknowledge)
             VoiceState.Idle -> Unit

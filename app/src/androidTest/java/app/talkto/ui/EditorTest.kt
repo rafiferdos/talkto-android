@@ -55,6 +55,20 @@ class EditorTest {
         assertEquals("Monday\nTuesday", all().single().body)
     }
 
+    @Test fun the_editor_stays_locked_until_the_recorded_words_are_shown() {   // the gap between "saved" and "shown"
+        val n = fx.note("Diary", "Monday")
+        val v = vm(n.id); show(v)
+        compose.waitUntil(3_000) { v.state.value.loaded }
+        fx.controller.appendTo = n.id
+        fx.controller.beginRecording()
+        compose.waitUntil(5_000) { v.state.value.recording }
+        runBlocking { kotlinx.coroutines.withTimeout(20_000) { while (fx.controller.live.value.segments.isEmpty()) kotlinx.coroutines.delay(40) } }
+        fx.controller.stop()
+        compose.waitUntil(20_000) { !v.state.value.recording }
+        assertTrue(v.state.value.body, v.state.value.body.contains("Please remind me"))   // unlocked only after the new words are here
+        assertEquals(all().single().body, v.state.value.body)
+    }
+
     @Test fun leaving_a_note_that_was_not_changed_writes_nothing() {
         val n = fx.note("Same", "text")
         val v = vm(n.id); show(v)

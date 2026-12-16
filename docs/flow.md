@@ -96,6 +96,5 @@ Also fixed in the follow-up: `EditorViewModel.save` could store a new note twice
 
 Not fixed here (found while mapping, for later phases):
 - A keystroke typed in the few milliseconds between `Done` being published and the editor receiving the appended row sets `dirty`, which blocks the reload, and the next save writes the old body over the new words. Narrow (the live page opens the note on `Done`); the editor stays read-only only while the controller is Recording or Transcribing.
-- The bubble offers no retry after an engine failure; the recording is in History.
 - A failed append retried with another model goes to the target note again only if the failure carried it (`Failed.noteId`); the history row is created by `persist`, as for any dictation.
 - List notes appended by voice add the cleaned sentence as an item; tone for the item is not shown.

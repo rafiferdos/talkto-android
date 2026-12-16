@@ -50,6 +50,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.talkto.R
 import app.talkto.data.DictationRepository
 import app.talkto.design.TalktoTheme
+import app.talkto.voice.Failure
 import app.talkto.model.AudioLevel
 import app.talkto.model.DictationRecord
 import app.talkto.model.InsertPreview
@@ -212,27 +213,21 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         phase = Phase.Transcribing
         scope.launch {
             val pcm = r.stop()
-            val ms = Wav.durationMs(pcm.size)
-            val text = try {
-                if (ms < 300) { fail(R.string.voice_error_short); return@launch }
-                if (AudioLevel.peak(pcm) < app.talkto.model.Gain.NOISE_PEAK) { fail(R.string.voice_error_silent); return@launch }
-                val f = app.talkto.model.Gain.apply(FloatArray(pcm.size / 2).also { a -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in a.indices) a[i] = b.getShort(i * 2) / 32768f })
-                val t0 = System.currentTimeMillis()
-                val model = pinned.ifEmpty { store.active(settings.language) }   // the model chosen when recording started: one answer for the check and the transcription
-                val res = engine.transcribe(f, model, settings.language)
-                val words = dictations.words()
-                val spoken = WordList.apply(res.text, words).trim()
-                if (spoken.isEmpty()) { fail(R.string.voice_error_empty); return@launch }
-                // Optional AI cleanup (never for password fields); any failure types the words as they were said.
-                val cleaned = if (hidden || !cleanup.enabled) null else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(target), voiceNote = false, vocabulary = words.map { it.replace }).takeIf { it.error == null }
-                val out = cleaned?.text ?: spoken
-                val audio = if (hidden) null else runCatching { files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) } }.getOrNull()
-                if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, model, audio, System.currentTimeMillis() - t0, "ok", null, res.enrichText, "keyboard"))
-                lastRuns = if (cleaned == null) app.talkto.model.ToneRuns.of(WordList.apply(res.enrichText, words)) else emptyList()
-                typed = if (cleaned == null && settings.imeColour) toneSpanned(WordList.apply(res.enrichText, words), out) else null
-                out
-            } catch (e: app.talkto.model.UnsupportedLanguageException) { fail(R.string.voice_error_language); return@launch
-            } catch (e: Exception) { fail(R.string.voice_error_engine); return@launch }
+            val dictation = KeyboardDictation(engine, dictations, files) { spoken, to, vocab ->
+                if (hidden || !cleanup.enabled) null
+                else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(to), voiceNote = false, vocabulary = vocab).takeIf { it.error == null }?.text
+            }
+            val done = dictation.run(pcm, pinned.ifEmpty { store.active(settings.language) }, settings.language, hidden, target)   // the model chosen when recording started
+            val typedResult = when (done) {
+                is KeyboardDictation.Result.Failed -> {
+                    fail(when (done.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Language -> R.string.voice_error_language; else -> R.string.voice_error_engine })
+                    return@launch
+                }
+                is KeyboardDictation.Result.Typed -> done
+            }
+            val text = typedResult.text
+            lastRuns = if (!typedResult.tidied) app.talkto.model.ToneRuns.of(typedResult.enrich) else emptyList()
+            typed = if (!typedResult.tidied && settings.imeColour) toneSpanned(typedResult.enrich, text) else null
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 if (mine != session || inPassword) { phase = Phase.Idle; return@withContext }   // the field changed while transcribing: never type into another app
                 currentInputConnection?.commitText(typed?.let { android.text.SpannableStringBuilder(it).append(" ") } ?: "$text ", 1)

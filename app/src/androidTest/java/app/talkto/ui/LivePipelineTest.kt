@@ -199,9 +199,12 @@ class LivePipelineTest {
         assertEquals(app.talkto.voice.Failure.Engine, failed.kind)
         assertTrue("the recording is on disk", failed.audioPath != null && fx.files.file(failed.audioPath!!).length() > Wav.HEADER_SIZE)
         broken = false
-        val done = c.retryWith(failed.audioPath!!, "kitten-asr-small-enhanced") as VoiceState.Done
+        assertEquals("the failed recording is a history row too", "failed", dict.get(failed.dictationId)!!.status)
+        val done = c.retryWith(failed.audioPath!!, "kitten-asr-small-enhanced", null, failed.dictationId) as VoiceState.Done
         assertTrue(fx.repo.get(done.noteId)!!.body.isNotBlank())
-        assertEquals(failed.audioPath, dict.search(null).single().audioPath)   // the same file, not a second copy
+        val rows = dict.search(null)
+        assertEquals(1, rows.size)                                     // the failed row is replaced, not kept beside it
+        assertEquals(failed.audioPath, rows.single().audioPath)        // the same file, not a second copy
     }
 
     @Test fun the_language_is_fixed_when_recording_starts() = runBlocking {   // bug F

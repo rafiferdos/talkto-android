@@ -57,7 +57,7 @@ sealed interface VoiceState {
      */
     data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false, val cleanupNote: String? = null, val dictationId: Long = 0) : VoiceState
     /** [audioPath] is the recording when it was saved before the engine failed (so another model can hear it); [noteId] the note it was meant for. */
-    data class Failed(val kind: Failure, val audioPath: String? = null, val noteId: Long? = null) : VoiceState
+    data class Failed(val kind: Failure, val audioPath: String? = null, val noteId: Long? = null, val dictationId: Long = 0) : VoiceState
     data object NoModel : VoiceState
 }
 
@@ -271,21 +271,30 @@ class VoiceController @Inject constructor(
             synchronized(lock) { segmenter.finish() }?.let { finalsPending.incrementAndGet(); events.trySend(Event.Final(it)) }
             val done = CompletableDeferred<Unit>()
             events.trySend(Event.Finish(done)); done.await(); events.close()
-            val result = try { finishLive(pcm, audio, target, from) } catch (e: Exception) {
-                VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audio, target)
-            }
+            val result = try { finishLive(pcm, audio, target, from) } catch (e: Exception) { failed(e, pcm, audio, target, from) }
             appendTo = null   // after the note is saved and before the result is shown: nothing can start in between, so a quick restart keeps its own target
             _state.value = result
         }
     }
 
+    /**
+     * The engine failed: the recording stays as a history row (status "failed", empty text) so it can be heard again from History even when the
+     * screen that would offer a retry is not in front (the bubble, the keyboard).
+     */
+    private suspend fun failed(e: Exception, pcm: ByteArray, audio: String?, target: Long?, from: Origin): VoiceState {
+        val id = if (audio == null) 0L else runCatching {
+            dictations.insert(DictationRecord(0, Instant.now(), Wav.durationMs(pcm.size).toLong(), "", "", emptyList(), modelNow(), audio, 0, "failed", e.message ?: "The speech model failed.", null, from.key))
+        }.getOrDefault(0L)
+        return VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audio, target, id)
+    }
+
     /** Hears a recording that failed in the engine again with [modelId] and saves it the way a normal one is saved. */
-    suspend fun retryWith(audioPath: String, modelId: String, noteId: Long? = null): VoiceState {
+    suspend fun retryWith(audioPath: String, modelId: String, noteId: Long? = null, failedDictationId: Long = 0): VoiceState {
         _state.value = VoiceState.Transcribing
         model = modelId
-        val result = try { process(Wav.pcmOf(files.resolve(audioPath).readBytes()), audioPath, noteId, Origin.App) } catch (e: Exception) {
-            VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audioPath, noteId)
-        }
+        val pcm = Wav.pcmOf(files.resolve(audioPath).readBytes())
+        val result = try { process(pcm, audioPath, noteId, Origin.App).also { if (it is VoiceState.Done && failedDictationId != 0L) dictations.delete(failedDictationId) } }
+        catch (e: Exception) { VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audioPath, noteId, failedDictationId) }
         _state.value = result
         return result
     }
