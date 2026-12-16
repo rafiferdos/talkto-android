@@ -149,7 +149,7 @@ fun ToneSentences(
 ) {
     val scroll = rememberScrollState()
     LaunchedEffect(live.segments.size, live.partial) { scroll.animateScrollTo(scroll.maxValue) }
-    val spans = remember(live) { live.segments.map { ToneSpan(it.text, it.tone) } + listOfNotNull(live.partial.takeIf { it.isNotEmpty() }?.let { ToneSpan(it, null, open = true) }) }
+    val spans = remember(live) { live.pieces().filter { it.text.isNotBlank() }.map { ToneSpan(it.text, it.tone) } + listOfNotNull(live.partial.takeIf { it.isNotEmpty() }?.let { ToneSpan(it, null, open = true) }) }
     val fade = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         if (fadeTop) drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.22f to Color.Black, 1f to Color.Black), blendMode = BlendMode.DstIn)

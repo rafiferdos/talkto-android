@@ -133,7 +133,7 @@ private fun spanAlpha(t: Float, startFraction: Float): Float {
     return ((ms - delay) / (WASH_MS - 60f)).coerceIn(0f, 1f)
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.paintTone(l: TextLayoutResult, spans: List<ToneSpan>, t: Float, textPx: Float) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.paintTone(l: TextLayoutResult, spans: List<ToneSpan>, t: Float, textPx: Float) {
     val len = l.layoutInput.text.length
     for (s in spans) {
         val start = s.start.coerceIn(0, len); val end = s.end.coerceIn(0, len)
@@ -150,7 +150,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.paintTone(l: TextLa
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.paintEmoji(l: TextLayoutResult, spans: List<ToneSpan>, t: Float, textPx: Float, measurer: androidx.compose.ui.text.TextMeasurer) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.paintEmoji(l: TextLayoutResult, spans: List<ToneSpan>, t: Float, textPx: Float, measurer: androidx.compose.ui.text.TextMeasurer) {
     val len = l.layoutInput.text.length
     val size = textPx * 0.5f
     for (s in spans) {

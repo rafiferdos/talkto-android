@@ -176,6 +176,11 @@
     <string name="live_discard_q">Discard this recording?</string>
     <string name="live_discard_text">Nothing is saved.</string>
     <string name="live_copy">Copy text</string>
+    <string name="live_editing">Editing</string>
+    <string name="live_edit">Edit the text so far</string>
+    <string name="live_edit_done">Done editing</string>
+    <string name="live_pending">Finishing sentences</string>
+    <string name="live_edit_hint">Your edits are final. New speech continues after this text.</string>
     <string name="live_minimize">Keep recording and go back</string>
     <string name="live_text_size">Text size</string>
     <string name="live_tone_hint">Words are coloured by tone with the Small or Medium model.</string>

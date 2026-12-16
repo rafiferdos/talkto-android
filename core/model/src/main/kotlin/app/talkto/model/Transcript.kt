@@ -80,6 +80,23 @@ class AnnotatedTranscript private constructor(
             return AnnotatedTranscript(kept, accent, dominant(weight, total, rules.minShare))
         }
 
+        /**
+         * [text] as an annotated transcript with [spans] wrapped in their tone tags, the inverse of [ToneAnchor.anchor] for one string.
+         * Square brackets in the words are dropped (a typed "[Sad]" would read as a tag); everything else is kept.
+         */
+        fun serialize(spans: List<ToneSpan>, text: String): String {
+            fun clean(s: String) = s.replace("[", "").replace("]", "")
+            val sb = StringBuilder()
+            var at = 0
+            for (s in spans) {
+                val start = s.start.coerceIn(at, text.length); val end = s.end.coerceIn(start, text.length)
+                if (end == start || (s.tone !in EMOTIONS && s.tone !in DELIVERIES)) continue
+                sb.append(clean(text.substring(at, start))).append('[').append(s.tone).append(']').append(clean(text.substring(start, end))).append("[/").append(s.tone).append(']')
+                at = end
+            }
+            return sb.append(clean(text.substring(at))).toString()
+        }
+
         private fun toggle(stack: ArrayDeque<String>, name: String, closing: Boolean) {
             if (!closing) { stack.addLast(name); return }
             if (stack.isNotEmpty() && stack.last() == name) stack.removeLast()

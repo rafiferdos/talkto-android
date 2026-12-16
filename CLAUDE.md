@@ -61,5 +61,11 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - Notes keep `body` (plain, what search/export/cleanup read) and `body_html` (formatting). Never write one without the other.
 - Editing a Kotlin file from a script: the tool call turns a doubled backslash into one, so write backslash-n as `chr(92)+'n'` in Python.
 
+## Live edit (0.7 P5), rules worth keeping
+- While paused the live page can edit the finished text. The edit is **final**: `LiveTranscript.head = EditedHead(text, enrich, coversSegments, sampleEnd)`; the text is the head exactly as typed (`EditedHead.then(tail)` joins), never `AnnotatedTranscript.parse(head.enrich).plainText()` (the parser eats typed `(word)` and `[tag]`). `AnnotatedTranscript.serialize` drops typed square brackets.
+- Every write of `VoiceController._live` is `_live.update { }` (worker, partial look, edit). `LiveTranscript.plus` must stay a `copy`, or the first sentence after Resume erases the head.
+- `editHead` is allowed only paused with `pendingCount == 0`, and is called on every keystroke so no exit path loses an edit. `beginEdit` re-hears a failed sentence first. With a head, `finishLive` goes to `finishEdited`: re-hearing only `pcm[sampleEnd..]`, cleanup only on the words after the head, head kept verbatim.
+- New `LiveContent` parameters go at the end with defaults (`LiveScreenTest` calls it positionally). Edit field is `BasicTextField(TextFieldState)` (the `TextFieldValue` overload is deprecated); tone underlay reuses `paintTone`/`paintEmoji` from `RichBody.kt`.
+
 ## Status
 M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, Strands bubble, waves, tone colours); see REPORT.md for results and the not-tested list, docs/deviations.md for departures from the plan. The Vivo X200 was never connected, so real speech timing is unmeasured.

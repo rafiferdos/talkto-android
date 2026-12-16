@@ -49,9 +49,11 @@ class FormatBarTest {
         compose.onNodeWithTag("editor-body").performTextInputSelection(TextRange(6, 11))
         compose.waitUntil(5_000) { exists("format-bar") }            // a selection brings the bar up
         steps()
-        compose.waitForIdle(); Thread.sleep(1_000); compose.waitForIdle()   // the editor reports a change on the next frame
-        runBlocking { v.flush() }
-        return v to runBlocking(Dispatchers.IO) { fx.repo.get(n.id) }!!.bodyHtml.orEmpty()
+        compose.waitForIdle()
+        // the editor reports a change on a later frame: flush until the saved HTML differs from what the note started with (up to 6 s)
+        var saved = n.bodyHtml.orEmpty()
+        for (i in 0 until 12) { Thread.sleep(500); compose.waitForIdle(); runBlocking { v.flush() }; saved = runBlocking(Dispatchers.IO) { fx.repo.get(n.id) }!!.bodyHtml.orEmpty(); if (saved != n.bodyHtml.orEmpty()) break }
+        return v to saved
     }
 
     private fun click(tag: String) { compose.waitUntil(5_000) { exists(tag) }; compose.onNodeWithTag(tag).performScrollTo().performClick(); compose.waitForIdle() }   // the bar scrolls sideways: a button can be off screen

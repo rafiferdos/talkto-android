@@ -36,6 +36,20 @@ object ToneAnchor {
     fun dominant(spans: List<ToneSpan>): String? =
         spans.groupBy { it.tone }.maxByOrNull { (tone, v) -> v.sumOf { it.end - it.start } * if (tone in AnnotatedTranscript.EMOTIONS) 3 else 1 }?.key
 
+    /** [text] cut into runs along [spans] (plain gaps have a null tone, blank gaps are left out). */
+    fun runs(text: String, spans: List<ToneSpan>): List<ToneRun> {
+        val out = ArrayList<ToneRun>()
+        var at = 0
+        fun plain(to: Int) { if (to > at && text.substring(at, to).isNotBlank()) out += ToneRun(text.substring(at, to).trim(), null) }
+        for (s in spans) {
+            val start = s.start.coerceIn(at, text.length); val end = s.end.coerceIn(start, text.length)
+            if (end == start) continue
+            plain(start); out += ToneRun(text.substring(start, end), s.tone); at = end
+        }
+        plain(text.length)
+        return out
+    }
+
     private val WS = Regex("""\s+""")
     private val DROP = Regex("""[^\p{L}\p{N}\p{M}]""")
     private fun norm(s: String) = s.lowercase().replace(DROP, "")

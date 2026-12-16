@@ -3,7 +3,9 @@ package app.talkto.ui.live
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.Type
@@ -18,12 +20,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import app.talkto.design.LocalReducedMotion
+import app.talkto.model.ToneAnchor
+import app.talkto.model.ToneSpan
+import app.talkto.ui.editor.paintEmoji
+import app.talkto.ui.editor.paintTone
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -103,6 +128,7 @@ class LiveViewModel @Inject constructor(
 ) : ViewModel() {
     val state = controller.state
     val live = controller.live
+    val pending = controller.pendingCount
     var textSp by mutableStateOf(settings.liveTextSp); private set
     val palette get() = OrbLook.paletteOf(settings.orbPalette)
 
@@ -113,6 +139,8 @@ class LiveViewModel @Inject constructor(
     fun stop() = controller.stop()
     fun pause() = controller.pause()
     fun resume() = controller.resume()
+    suspend fun beginEdit() = controller.beginEdit()
+    fun edit(text: String) = controller.editHead(text)
     fun discard() = controller.discard()
     fun acknowledge() = controller.acknowledge()
 }
@@ -122,6 +150,7 @@ class LiveViewModel @Inject constructor(
 fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long, Boolean) -> Unit, onModels: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     val copyScope = androidx.compose.runtime.rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -141,6 +170,7 @@ fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long, Boolean) -> Unit, onModel
             copyScope.launch { clipboard.setClipEntry(androidx.compose.ui.platform.ClipEntry(android.content.ClipData.newPlainText("talkto", live.noteText()))) }
             copied = true
         },
+        pending = pending, onEditStart = vm::beginEdit, onEdit = { vm.edit(it) },
     )
 }
 
@@ -163,6 +193,12 @@ fun LiveContent(
     onMinimize: () -> Unit,
     onModels: () -> Unit,
     onCopy: () -> Unit,
+    /** Sentences still being heard: the pencil waits for 0. */
+    pending: Int = 0,
+    /** Asked when the pencil is pressed; true opens the editor. */
+    onEditStart: suspend () -> Boolean = { true },
+    /** The text as the user has it now; called on every change, so a stop or a close never loses an edit. */
+    onEdit: (String) -> Unit = {},
 ) {
     val recording = state as? VoiceState.Recording
     val transcribing = state is VoiceState.Transcribing
@@ -170,6 +206,17 @@ fun LiveContent(
     val level = recording?.level ?: 0f
     val newestTone = live.segments.lastOrNull()?.tone
     var confirmDiscard by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var hintShown by remember { mutableStateOf(false) }
+    val field = remember { TextFieldState() }
+    val editScope = androidx.compose.runtime.rememberCoroutineScope()
+    val reduced = LocalReducedMotion.current
+    LaunchedEffect(paused) { if (!paused) editing = false }   // stopped, discarded or resumed from elsewhere: the edit is already in the controller
+    LaunchedEffect(editing) {
+        if (editing) snapshotFlow { field.text.toString() }.collect { onEdit(it) }
+    }
+    LaunchedEffect(editing) { if (editing && !hintShown) { kotlinx.coroutines.delay(4000); hintShown = true } }   // the hint shows once
+    val resumeNow = { if (editing) { onEdit(field.text.toString()); editing = false }; onResume() }
     var sizeNow by remember { mutableStateOf(textSp) }
     LaunchedEffect(textSp) { sizeNow = textSp }
 
@@ -179,19 +226,34 @@ fun LiveContent(
     BackHandler(onBack = onMinimize)
 
     Box(Modifier.fillMaxSize().background(Ink).testTag("live-page")) {
-        GradientWaves(if (paused) 0f else level, Modifier.fillMaxSize(), tint = ToneColors.rgb(newestTone))
+        GradientWaves(if (paused) 0f else level, Modifier.fillMaxSize().graphicsLayer { alpha = if (editing) 0.35f else 1f }, tint = ToneColors.rgb(newestTone))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.copy(alpha = 0.94f), 0.55f to Ink.copy(alpha = 0.84f), 1f to Ink.copy(alpha = 0.62f))))
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onMinimize, Modifier.testTag("live-minimize")) { Icon(Lucide.ChevronDown, stringResource(R.string.live_minimize), tint = Paper) }
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
                     Text(
-                        stringResource(when { transcribing -> R.string.voice_transcribing; paused -> R.string.live_paused; else -> R.string.live_listening }),
+                        stringResource(when { transcribing -> R.string.voice_transcribing; editing -> R.string.live_editing; paused -> R.string.live_paused; else -> R.string.live_listening }),
                         color = Paper, style = MaterialTheme.typography.titleMedium,
                     )
                     val secs = recording?.seconds ?: 0
                     Text("%d:%02d".format(secs / 60, secs % 60), color = if (secs >= 570) Color(0xFFFFB454) else Paper.copy(alpha = 0.65f), style = MaterialTheme.typography.labelLarge)
                 }
+                AnimatedVisibility(
+                    paused && !editing,
+                    enter = if (reduced) EnterTransition.None else fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.92f), exit = if (reduced) ExitTransition.None else fadeOut(tween(100)),
+                ) {
+                    IconButton(
+                        { editScope.launch { if (onEditStart()) { field.setTextAndPlaceCursorAtEnd(live.noteText()); editing = true } } },
+                        Modifier.testTag("live-edit"), enabled = pending == 0,
+                    ) {
+                        if (pending > 0) {
+                            val wait = stringResource(R.string.live_pending)
+                            CircularProgressIndicator(Modifier.size(16.dp).testTag("live-pending").semantics { contentDescription = wait }, color = Paper, strokeWidth = 2.dp)
+                        } else Icon(Lucide.Pencil, stringResource(R.string.live_edit), tint = Paper)
+                    }
+                }
+                if (editing) IconButton({ onEdit(field.text.toString()); editing = false }, Modifier.testTag("live-edit-done")) { Icon(Lucide.Check, stringResource(R.string.live_edit_done), tint = Paper) }
                 IconButton({ sizeNow = nextSize(sizeNow); onTextSp(sizeNow) }, Modifier.testTag("live-size")) { Icon(Lucide.Type, stringResource(R.string.live_text_size), tint = Paper) }
                 IconButton(onCopy, enabled = !live.isEmpty, modifier = Modifier.testTag("live-copy")) {
                     Icon(Lucide.Copy, stringResource(R.string.live_copy), tint = if (copied) ToneColors.rgb("Happy")!!.toColor() else Paper.copy(alpha = if (live.isEmpty) 0.35f else 1f))
@@ -203,7 +265,9 @@ fun LiveContent(
                     detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) { sizeNow = (sizeNow * zoom).coerceIn(28f, 64f); onTextSp(sizeNow) } }
                 },
             ) {
-                if (live.isEmpty && live.partial.isEmpty()) {
+                if (editing) {
+                    EditField(field, remember(live.head, live.segments, editing) { live.tones() }, sizeNow, Modifier.fillMaxSize())
+                } else if (live.isEmpty && live.partial.isEmpty()) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
                         Text(stringResource(R.string.live_speak_hint), color = Paper.copy(alpha = 0.45f), fontSize = sizeNow.sp, lineHeight = (sizeNow * 1.2f).sp, fontWeight = FontWeight.Medium)
                         if (showToneHint) ToneHint(onModels)
@@ -213,18 +277,19 @@ fun LiveContent(
                 }
             }
 
+            if (editing && !hintShown) Text(stringResource(R.string.live_edit_hint), Modifier.fillMaxWidth().padding(horizontal = 24.dp), color = Paper.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                RoundButton(if (paused) Lucide.Play else Lucide.Pause, stringResource(if (paused) R.string.live_resume else R.string.live_pause), "live-pause", enabled = recording != null, onClick = if (paused) onResume else onPause)
+                RoundButton(if (paused) Lucide.Play else Lucide.Pause, stringResource(if (paused) R.string.live_resume else R.string.live_pause), "live-pause", enabled = recording != null, onClick = if (paused) resumeNow else onPause)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val doneDesc = stringResource(R.string.live_done_desc)
+                    val doneDesc = stringResource(if (editing) R.string.live_resume else R.string.live_done_desc)
                     Box(
-                        Modifier.size(104.dp).clip(CircleShape).testTag("live-done")
+                        Modifier.size(104.dp).clip(CircleShape).testTag(if (editing) "live-resume" else "live-done")
                             .semantics { contentDescription = doneDesc; role = Role.Button }
-                            .clickable(enabled = recording != null, onClick = onDone),
+                            .clickable(enabled = recording != null, onClick = if (editing) resumeNow else onDone),
                     ) {
                         TalktoOrb(level, Modifier.fillMaxSize(), mode = when { transcribing -> OrbMode.Thinking; paused -> OrbMode.Idle; else -> OrbMode.Listening }, tone = newestTone, palette = palette, pulse = live.segments.size)
                     }
-                    Text(stringResource(R.string.live_done), color = Paper.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(if (editing) R.string.live_resume else R.string.live_done), color = Paper.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
                 }
                 RoundButton(Lucide.Trash2, stringResource(R.string.live_discard), "live-discard", enabled = recording != null) { confirmDiscard = true }
             }
@@ -238,6 +303,30 @@ fun LiveContent(
         confirmButton = { TextButton({ confirmDiscard = false; onDiscard() }, Modifier.testTag("live-discard-confirm")) { Text(stringResource(R.string.live_discard)) } },
         dismissButton = { TextButton({ confirmDiscard = false }) { Text(stringResource(R.string.dialog_cancel)) } },
     )
+}
+
+/** The finished text as an editable field, with each tone as an underlay (a caret on a solid block would lose its contrast). */
+@Composable
+private fun EditField(state: TextFieldState, spans: List<ToneSpan>, textSp: Float, modifier: Modifier) {
+    var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { textSp.sp.toPx() }
+    Box(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
+        BasicTextField(
+            state,
+            Modifier.fillMaxWidth().focusRequester(focus).testTag("live-edit-field").drawWithContent {
+                val l = layout?.invoke()
+                if (l != null && spans.isNotEmpty()) paintTone(l, spans, 1f, px)
+                drawContent()
+                if (l != null && spans.isNotEmpty()) paintEmoji(l, spans, 1f, px, measurer)
+            },
+            textStyle = TextStyle(color = Paper, fontSize = textSp.sp, lineHeight = (textSp * 1.42f).sp, fontWeight = FontWeight.Medium),
+            cursorBrush = SolidColor(Paper),
+            onTextLayout = { get -> layout = get },
+        )
+    }
 }
 
 @Composable

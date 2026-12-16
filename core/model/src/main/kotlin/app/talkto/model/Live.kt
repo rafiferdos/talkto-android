@@ -140,16 +140,43 @@ data class LiveSegment(val text: String, val enrich: String, val tone: String?, 
     }
 }
 
-/** What the live page shows: the sentences already settled, plus the words of the one being spoken. */
-data class LiveTranscript(val segments: List<LiveSegment> = emptyList(), val partial: String = "") {
-    val isEmpty get() = segments.isEmpty()
+/**
+ * The finished text of a recording after the user edited it while paused. It is final: the words in [text] are what the note holds, whatever
+ * the engine heard. [coversSegments] sentences of [LiveTranscript.segments] are inside it, [sampleEnd] is the recording's length in bytes
+ * (16-bit PCM, the same offsets as [Span]) when it was made: audio before that point is never heard again. [enrich] is [text] with the tone
+ * tags carried over from the sentences it replaced ([ToneAnchor]), so `enrich_text` stays one string.
+ */
+data class EditedHead(val text: String, val enrich: String, val coversSegments: Int, val sampleEnd: Long) {
+    /** The tones of [text], read back from [enrich]. */
+    val tones: List<ToneSpan> by lazy { ToneAnchor.anchor(enrich, text) }
 
-    /** Adds a settled sentence; the partial text it replaces goes away. */
-    operator fun plus(segment: LiveSegment) = LiveTranscript(segments + segment, "")
+    /** [text] followed by words spoken after it. The head is kept as typed; only its trailing space gives way. */
+    fun then(tail: String): String = when {
+        tail.isBlank() -> text
+        text.isBlank() -> tail
+        else -> text.trimEnd() + " " + tail
+    }
+}
 
-    fun noteText() = segments.joinToString(" ") { it.text }
-    fun noteEnrich() = segments.joinToString(" ") { it.enrich }
+/** What the live page shows: the sentences already settled (or the edited [head] and those spoken after it), plus the words of the one being spoken. */
+data class LiveTranscript(val segments: List<LiveSegment> = emptyList(), val partial: String = "", val head: EditedHead? = null) {
+    val isEmpty get() = head == null && segments.isEmpty()
+
+    /** The sentences the head does not cover. */
+    val later: List<LiveSegment> get() = segments.drop(head?.coversSegments ?: 0)
+
+    /** Adds a settled sentence; the partial text it replaces goes away. The head stays. */
+    operator fun plus(segment: LiveSegment) = copy(segments = segments + segment, partial = "")
+
+    fun noteText(): String = later.joinToString(" ") { it.text }.let { head?.then(it) ?: it }
+    fun noteEnrich(): String = listOfNotNull(head?.enrich?.takeIf { it.isNotBlank() }, later.joinToString(" ") { it.enrich }.takeIf { it.isNotBlank() }).joinToString(" ")
     fun dominantTone(): String? = if (isEmpty) null else AnnotatedTranscript.parse(noteEnrich()).dominantTone
+
+    /** The text in order as tone runs: the head with its own tones, then each later sentence in its tone. */
+    fun pieces(): List<ToneRun> = (head?.let { ToneAnchor.runs(it.text, it.tones) } ?: emptyList()) + later.map { ToneRun(it.text, it.tone) }
+
+    /** The tones of [noteText] by character, for painting over an editable field. */
+    fun tones(): List<ToneSpan> = head?.takeIf { it.coversSegments >= segments.size }?.tones ?: ToneAnchor.anchor(noteEnrich(), noteText())
 }
 
 /** One stretch of a note's mood: the tone (null = plain) and how many words it covers. */

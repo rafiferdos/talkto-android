@@ -264,14 +264,14 @@ class LivePipelineTest {
     private val settings = SettingsRepository(fx.context)
     @After fun cleanupOff() { settings.language = "en"; settings.cleanupOn = false; settings.cleanupModel = "auto"; settings.cleanupSource = "device" }
 
-    private fun cleaningController(reply: String?): VoiceController {
+    private fun cleaningController(reply: String?, seen: MutableList<String> = mutableListOf(), tidy: ((String) -> String)? = null): VoiceController {
         CleanupHardware.totalMb = 12_000
         val store = ModelStore(fx.context)
         val m = CleanupModels.pick(12_000, "en")
         java.io.File(store.packDir(CleanupPacks.idOf(m))!!, m.file).apply { parentFile!!.mkdirs(); writeText("stand-in for a model") }
         val local = object : LocalCleanup {
             override val available = true
-            override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String) = reply
+            override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String): String? { seen += text; return tidy?.invoke(text) ?: reply }
         }
         settings.cleanupOn = true; settings.cleanupSource = "device"; settings.cleanupModel = "auto"; settings.cleanupStyle = "polish"
         return VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = script, pauseMs = 40), store, settings, CleanupService(settings, store, local)).also {
@@ -301,5 +301,182 @@ class LivePipelineTest {
         val done = c.untilDone() as VoiceState.Done
         assertTrue(done.cleanupNote != null)
         assertEquals("I am so angry about this that is really truly hilarious to me", fx.repo.get(done.noteId)!!.body)
+    }
+
+    // ---- 0.7 P5: editing the finished text while paused ----
+
+    private val longScript = FakeSpeechEngine.DEMO_SCRIPT
+
+    /** Records until one sentence is in, pauses, and waits until every closed sentence is heard. */
+    private suspend fun VoiceController.recordThenPause() {
+        beginRecording()
+        withTimeout(20_000) { while (live.value.segments.isEmpty()) delay(40) }
+        pause()
+        withTimeout(10_000) { pendingCount.first { it == 0 } }
+    }
+
+    private suspend fun VoiceController.speakMore() {
+        resume()
+        withTimeout(20_000) { while (live.value.later.isEmpty()) delay(40) }
+    }
+
+    @Test fun an_edited_head_is_final_and_the_words_spoken_after_it_follow_it() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = longScript, pauseMs = 40))
+        c.recordThenPause()
+        assertTrue(c.beginEdit())
+        assertTrue(c.editHead("My own words, typed."))
+        c.speakMore()
+        val expected = c.live.value.noteText()
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        val body = fx.repo.get(done.noteId)!!.body
+        assertEquals(expected, body)
+        assertTrue(body, body.startsWith("My own words, typed. "))
+        assertTrue(body, !body.contains("won the contract"))   // what the engine heard first was replaced, not added to
+        assertEquals(body, c.lastText)
+        assertTrue("history keeps what was heard", dict.search(null).single().rawText.contains("won the contract"))
+    }
+
+    @Test fun stopping_right_after_an_edit_saves_the_edit_not_a_new_hearing() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = longScript, pauseMs = 40))
+        c.recordThenPause()
+        assertTrue(c.beginEdit())
+        assertTrue(c.editHead("Only what I typed."))
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertEquals("Only what I typed.", fx.repo.get(done.noteId)!!.body)
+    }
+
+    @Test fun a_second_edit_starts_from_the_first_and_what_was_said_since() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = longScript, pauseMs = 40))
+        c.recordThenPause()
+        assertTrue(c.editHead("First edit."))
+        c.speakMore(); c.pause()
+        withTimeout(10_000) { c.pendingCount.first { it == 0 } }
+        assertTrue(c.beginEdit())
+        val shown = c.live.value.noteText()
+        assertTrue(shown, shown.startsWith("First edit. "))
+        assertTrue(c.editHead("$shown And more."))
+        assertEquals(c.live.value.segments.size, c.live.value.head!!.coversSegments)
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertEquals("$shown And more.", fx.repo.get(done.noteId)!!.body)
+    }
+
+    @Test fun an_edit_is_refused_unless_paused_with_nothing_pending() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = longScript, pauseMs = 40))
+        c.beginRecording()
+        assertTrue(!c.beginEdit()); assertTrue(!c.editHead("no"))
+        c.discard()
+        Unit
+    }
+
+    @Test fun deleting_all_the_words_is_final_too() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = longScript, pauseMs = 40))
+        c.recordThenPause()
+        assertTrue(c.editHead(""))
+        c.stop()
+        val done = c.untilDone()
+        assertTrue("$done", done is VoiceState.Failed && done.kind == app.talkto.voice.Failure.Empty)
+    }
+
+    /** An engine that records how long each final hearing was and fails on request. */
+    private class Spy(private val inner: SpeechEngine) : SpeechEngine {
+        val finals = mutableListOf<Int>(); val words = mutableListOf<String>()
+        @Volatile var failNext = false; @Volatile var failAll = false
+        override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult {
+            if (!partial && (failNext || failAll)) { failNext = false; throw EngineException("boom") }
+            return inner.transcribe(pcm, modelId, language, partial).also { if (!partial) { finals += pcm.size; words += it.text } }
+        }
+        override fun unload() = Unit
+        override fun isDemo(modelId: String) = true
+    }
+
+    @Test fun a_failed_sentence_after_the_edit_hears_only_the_audio_after_the_head() = runBlocking {
+        val spy = Spy(FakeSpeechEngine(script = longScript, pauseMs = 20))
+        val c = controller(spy)
+        c.recordThenPause()
+        assertTrue(c.editHead("Mine."))
+        val sampleEnd = c.live.value.head!!.sampleEnd
+        spy.failNext = true
+        c.resume()
+        delay(3200)   // a sentence is spoken, closed, and fails
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        val total = Wav.pcmOf(fx.files.resolve(dict.search(null).single().audioPath!!).readBytes()).size
+        assertEquals("the last hearing is of the audio after the head only, never of the whole clip", (total - sampleEnd.toInt()) / 2, spy.finals.last())
+        assertEquals("Mine. " + spy.words.last(), fx.repo.get(done.noteId)!!.body)
+    }
+
+    @Test fun when_even_that_hearing_fails_the_head_is_saved_with_the_recording() = runBlocking {
+        val spy = Spy(FakeSpeechEngine(script = longScript, pauseMs = 20))
+        val c = controller(spy)
+        c.recordThenPause()
+        assertTrue(c.editHead("Mine."))
+        spy.failAll = true   // every sentence fails, and so does the hearing at the end
+        c.resume()
+        delay(3200)
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertEquals("Mine.", fx.repo.get(done.noteId)!!.body)
+        assertTrue(done.cleanupNote != null)
+        assertTrue(fx.repo.get(done.noteId)!!.audioPath != null)
+    }
+
+    @Test fun a_sentence_that_failed_before_the_edit_is_heard_again_so_the_head_has_all_its_words() = runBlocking {
+        val spy = Spy(FakeSpeechEngine(script = longScript, pauseMs = 20))
+        val c = controller(spy)
+        spy.failNext = true               // the first sentence fails while speaking
+        c.beginRecording()
+        delay(3200)
+        c.pause()
+        withTimeout(10_000) { c.pendingCount.first { it == 0 } }
+        assertTrue(c.beginEdit())
+        val shown = c.live.value.noteText()
+        assertEquals(1, c.live.value.segments.size)
+        assertEquals(spy.words.last(), shown)   // the hearing of everything so far is what the user edits
+        assertTrue(c.editHead("$shown plus mine."))
+        val calls = spy.finals.size
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertEquals("nothing is heard again at the end", calls, spy.finals.size)
+        assertEquals("$shown plus mine.", fx.repo.get(done.noteId)!!.body)
+    }
+
+    @Test fun the_edit_is_not_sent_to_cleanup_and_comes_out_exactly_as_typed() = runBlocking {
+        val seen = mutableListOf<String>()
+        val c = cleaningController(null, seen) { it.replaceFirstChar { c -> c.uppercase() } + "." }   // a light tidy of whatever it is given
+        c.recordThenPause()
+        assertTrue(c.editHead("  Typed head, no tidy (really)  "))
+        c.speakMore()
+        val later = c.live.value.later.joinToString(" ") { it.text }
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertEquals(listOf(later), seen)
+        assertEquals("  Typed head, no tidy (really) " + later.replaceFirstChar { it.uppercase() } + ".", fx.repo.get(done.noteId)!!.body)
+    }
+
+    @Test fun cleanup_is_not_asked_when_nothing_was_said_after_the_edit() = runBlocking {
+        val seen = mutableListOf<String>()
+        val c = cleaningController("Tidied.", seen)
+        c.recordThenPause()
+        assertTrue(c.editHead("Only the head."))
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertTrue(seen.isEmpty())
+        assertEquals(null, done.cleanupNote)
+        assertEquals("Only the head.", fx.repo.get(done.noteId)!!.body)
+    }
+
+    @Test fun the_tone_of_the_note_follows_the_edited_words() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = longScript, pauseMs = 40))
+        c.recordThenPause()
+        val first = c.live.value.noteText()
+        assertTrue(c.editHead("$first and I typed this."))
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        val note = fx.repo.get(done.noteId)!!
+        assertEquals("Excitement", note.tone)   // the first demo sentence is excited, and its words are still in the text
+        assertTrue(note.enrichText!!.contains("[Excitement]"))
     }
 }

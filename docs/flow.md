@@ -16,14 +16,16 @@ Find things by symbol name. Kept current until P12.
 - `onChunk` (recorder thread) feeds `Segmenter`; each closed sentence goes to the worker as `Event.Final`.
 - `handle(Final)` -> `commit`: `engine.transcribe(pcm, modelNow(), langNow())`, word list, `LiveSegment` appended to `live`. Any exception sets `liveFailed` (the whole clip is heard again at the end).
 - `handle(Partial)`: previews the open sentence, never saved.
-- `pause()` closes the open sentence; `resume()` continues.
+- `pause()` closes the open sentence; `resume()` continues. `pendingCount` (StateFlow) is the number of closed sentences not yet heard (plus a repair, below); every write to `live` goes through `_live.update`, because the worker, the partial look and the user's edit all write it.
+- **Edit while paused (0.7 P5).** `beginEdit()` is allowed only when paused with `pendingCount == 0`; if a sentence failed while speaking (`liveFailed`) it hears the audio after the current head once more and replaces those sentences, so the text the user is about to make final has all its words (if that fails the edit is refused and the failed sentence stays for the end). `editHead(text)` stores `LiveTranscript.head = EditedHead(text, enrich, coversSegments, sampleEnd)`: `enrich` is `ToneAnchor.anchor(noteEnrich(), text)` written back with `AnnotatedTranscript.serialize` (so `enrich_text` stays one string), `coversSegments` is how many sentences it replaces, `sampleEnd` the recorder's byte size at that moment. The live page calls it on every keystroke, so a stop or a close from anywhere keeps the edit. A second edit starts from `head.enrich` plus the sentences spoken since. `LiveTranscript.plus` keeps the head; `noteText()`/`noteEnrich()` are `head` + the sentences after `coversSegments`.
 - `discard()` keeps nothing.
 
 ## 3. Stop and save
 
 1. `stop()` reads `appendTo` and `origin` once into locals (bug J), then in a coroutine: `r.stop()` -> `Transcribing`.
 2. **The WAV is written here** (`files.dictationAudioPath()`) when the clip passes `precheck` (bug D).
-3. `Finish` event drains the worker. `finishLive(pcm, audio, target, from)`: all sentences fine -> `persist(...)` with the live text; else `process(...)` hears the whole clip.
+3. `Finish` event drains the worker. `finishLive(pcm, audio, target, from)`: with a head -> `finishEdited` (below); all sentences fine -> `persist(...)` with the live text; else `process(...)` hears the whole clip.
+   - `finishEdited`: the head is final. The words after it are the live sentences after `coversSegments`, or, when one failed, one hearing of `pcm[head.sampleEnd..]` (never the audio before the head). If that hearing fails too, the head is saved with the recording and `Done.cleanupNote` says the later words were not heard (nothing in the app shows that text yet: only the bubble reads `cleanupNote`, and a head only comes from the live page). Head blank and nothing after it -> `Failed(Empty)`. `persist` gets the head separately: AI cleanup only sees the words after it (and is not called when there are none), `text = head.then(cleanedTail)` (the head exactly as typed), `enrich` = head enrich + the tail's, the note tone from `ToneAnchor` over that. The history row keeps `rawText` = what the engine heard.
 4. An exception becomes `Failed(Engine or Language, audioPath, noteId)`. `VoiceHost` offers "Try another model" -> `VoiceController.retryWith(audioPath, model, noteId)` which reuses `process` with the same file.
 5. `appendTo = null`, then the result is published (so nothing can start in between, and the editor stays read-only until the note is saved).
 
@@ -40,7 +42,7 @@ Find things by symbol name. Kept current until P12.
 |---|---|---|
 | `body` | `persist`, `appendedTo`, `EditorViewModel.save`, Refine apply | search, export, cleanup, `RichHtml` fallback |
 | `body_html` | `EditorViewModel.save` (rich editor), `appendedTo` | `rememberBodyState` (loads it first, else `RichHtml.ofPlain(body)`) |
-| `enrich_text` | `persist`, `appendedTo`, Refine apply | tone views (`ToneRuns`), `AnnotatedTranscript` |
+| `enrich_text` | `persist` (with an edited head: the head's re-serialized tags + the tail's), `appendedTo`, Refine apply | tone views (`ToneRuns`), `AnnotatedTranscript` |
 | `tone` | `persist`, `appendedTo` | Home filter, `ToneSpine` |
 | `audio_path` | `persist`, `appendedTo` | `VoiceNotePanel`, Hear again |
 | `source_dictation_id` | `persist`, `saveAsNote` | history |
@@ -63,6 +65,7 @@ Rule: never write `body` and `body_html` apart.
 - Reads `controller.state` and `controller.live` through `LiveViewModel`. `sensesTone` asks the controller for its pinned model (`activeModel()`), not what Auto would pick now (bug G).
 - `Done` -> `onOpenNote(noteId, appended)` then `acknowledge()` (the note opens in the editor). `Failed`, `NoModel`, `Idle` -> `onClose()`: the message and any retry action are drawn by `VoiceHost` on the screen behind, so "Try another model" and the Models shortcut live there, not on the live page.
 - Pause/resume/stop/discard call the controller directly.
+- Paused: the pencil (`live-edit`) shows, disabled with a ring (`live-pending`) while `pendingCount > 0`. Edit mode: `live-edit-field` (a `BasicTextField(TextFieldState)`) with the tones painted from `LiveTranscript.tones()`; `live-edit-done` and the orb (`live-resume`) both commit; Resume also resumes. Leaving paused (stop, discard) closes edit mode, the text is already in the controller.
 
 `BubbleService` (overlay, records in its own process with `startHere`, origin `Bubble` or `BubbleNote`):
 - `Recording` / `Transcribing` drive the orb phases.
@@ -88,6 +91,9 @@ Rule: never write `body` and `body_html` apart.
 | H | IME picked the model twice, wrong error, no audio | pinned model, error mapping, WAV saved, failed clip kept in history; moved into `KeyboardDictation` (a726144, 2a6156d) `KeyboardDictationTest` (the keyboard's logic is `KeyboardDictation`, the service only types its answer) |
 | I | Bangla sent to Kitten as English | `UnsupportedLanguageException`, `ModelStore.active` never returns a model that cannot speak the language ("" if none) (a726144, ac6c145) | `RoutingEngineTest`, `ModelStoreTest` |
 | J | a fast restart lost its target | locals in `stop()`, `appendTo` cleared before the result is published (a726144) | `LivePipelineTest.the_target_note_is_cleared_...` |
+| L (P5) | a sentence spoken after a live edit removed the edit (`LiveTranscript.plus` rebuilt the object) | `plus` is `copy` (0.7 P5) | `LiveEditTest` (core:model) |
+| M (P5) | stopping right after an edit re-heard the clip and threw the edit away; a failed sentence after the edit re-heard the whole clip over it | `finishEdited`, hearing only `pcm[sampleEnd..]` (0.7 P5) | `LivePipelineTest.stopping_right_after_an_edit...`, `...a_failed_sentence_after_the_edit...` |
+| N (P5) | a sentence that failed before the edit was missing from the text the user made final | `beginEdit` hears it again first | `LivePipelineTest.a_sentence_that_failed_before_the_edit...` |
 | K | two engines stayed loaded | `RoutingSpeechEngine.route` unloads the other (a726144) | `RoutingEngineTest` |
 
 Also fixed in the follow-up (ac6c145): dictation rows exported by `Interchange` lost `enrichText` and `origin`; `ModelStore.active()` returning `""` made the Settings language warning disappear and `Refiner.suggestedModel` return `""`; "Try another model" listed models that cannot hear the language, and `Failure.Language` had no Models action.
