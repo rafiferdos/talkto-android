@@ -1,5 +1,7 @@
 # Phone-only checks (Vivo X200), 0.7
 
+When the phone is on USB, start with `docs/when-x200-is-available.md` and `pwsh scripts 0-checks.ps1` (the automatic part); this file is the long list.
+
 Queued because the phone is not connected and speech does not run on the emulator. `phoneTested` stays false until these pass.
 
 ## P1
