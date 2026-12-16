@@ -28,3 +28,8 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Create a style, use it, reorder it by long-pressing the handle, edit it, delete it; the same list shows in Settings > AI.
 - Apply, then Undo: the old text and its formatting come back; the tone colours still sit on the right sentences after Apply.
 
+## P7
+- Reminder on the X200: create a task with a reminder 2 minutes ahead (from the debug alarm test or, once P8 lands, by voice); lock the screen and wait: the notification arrives on time with Done, Snooze 10 min, Snooze 1 h. Do it with the "Alarms & reminders" switch on and off (Settings > Apps > talkto): off means it may be late (note by how much), and OriginOS battery limits (autostart off, background freeze) may stop it; note what you had to change.
+- Restart the phone with a pending reminder: it still fires (the boot receiver). Change the time zone: it still fires at the right local time.
+- Task extraction with a cleanup model on the phone: say "buy milk tomorrow and remind me to call mom at 6 pm" (English) and a Bangla sentence; note how long the model takes (`TaskExtractor` gives it 768 output tokens) and whether constrained decoding worked or the retry without it ran (logcat); the plain reader is the fallback and is measured on the PC.
+

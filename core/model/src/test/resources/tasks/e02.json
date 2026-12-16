@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "I need to finish the report by Friday",
+ "tasks": [
+  {
+   "title": "Finish the report",
+   "due": "2026-12-18",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

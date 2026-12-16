@@ -1,0 +1,18 @@
+{
+ "lang": "en",
+ "transcript": "pick up the parcel and remind me to call Dad at 9 pm",
+ "tasks": [
+  {
+   "title": "Pick up the parcel",
+   "due": null,
+   "remind": false,
+   "repeat": null
+  },
+  {
+   "title": "Call Dad",
+   "due": "2026-12-16T21:00",
+   "remind": true,
+   "repeat": null
+  }
+ ]
+}

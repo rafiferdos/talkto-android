@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "every Monday send the weekly update",
+ "tasks": [
+  {
+   "title": "Send the weekly update",
+   "due": "2026-12-21",
+   "remind": false,
+   "repeat": "weekly"
+  }
+ ]
+}

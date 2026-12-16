@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "clean the kitchen on Saturday",
+ "tasks": [
+  {
+   "title": "Clean the kitchen",
+   "due": "2026-12-19",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

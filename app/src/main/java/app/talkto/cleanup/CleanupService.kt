@@ -22,14 +22,17 @@ import javax.inject.Singleton
 /** Runs a cleanup model over text on the phone (llama.cpp). Returns the model's raw reply, or null when it cannot. */
 interface LocalCleanup {
     val available: Boolean
-    /** [outputBudget] is the most output tokens to allow; null leaves it to the engine (about half the text's length plus a margin). */
-    suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String, outputBudget: Int? = null): String?
+    /**
+     * [outputBudget] is the most output tokens to allow; null leaves it to the engine (about half the text's length plus a margin).
+     * [jsonSchema], when given, asks an engine that can to constrain its answer to that JSON Schema (the top level must be an object); others ignore it.
+     */
+    suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String, outputBudget: Int? = null, jsonSchema: String? = null): String?
 }
 
 /** Used until the on-device engine is built into the app. */
 object UnavailableLocalCleanup : LocalCleanup {
     override val available = false
-    override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String, outputBudget: Int?): String? = null
+    override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String, outputBudget: Int?, jsonSchema: String?): String? = null
 }
 
 /**
@@ -64,8 +67,18 @@ class CleanupService @Inject constructor(private val settings: SettingsRepositor
         return run(CleanupStyles.prompt(style, settings.cleanupCustom, CleanupStyles.Context(vocabulary, settings.language, before)), text, totalMb)
     }
 
-    private suspend fun run(prompt: String, text: String, totalMb: Int, outputBudget: Int? = null): CleanupResult =
-        if (settings.cleanupSource == "server") server(prompt, text) else onPhone(prompt, text, totalMb, outputBudget)
+    private suspend fun run(prompt: String, text: String, totalMb: Int, outputBudget: Int? = null, raw: Boolean = false, jsonSchema: String? = null): CleanupResult =
+        if (settings.cleanupSource == "server") server(prompt, text, raw) else onPhone(prompt, text, totalMb, outputBudget, raw, jsonSchema)
+
+    /**
+     * The model's reply exactly as written, for answers that are data (the task extractor's JSON): the dictation guard and tidy-up that [custom] applies would
+     * damage it. Null when no model is set up or the call failed. Never throws.
+     */
+    suspend fun ask(prompt: String, text: String, outputBudget: Int, jsonSchema: String? = null, totalMb: Int = CleanupHardware.totalMb): String? {
+        if (text.isBlank() || !aiReady) return null
+        val r = runCatching { run(prompt, text, totalMb, outputBudget, raw = true, jsonSchema = jsonSchema) }.getOrNull() ?: return null
+        return if (r.error == null) r.text else null
+    }
 
     /**
      * Runs [prompt] over [text] with the chosen engine, even when automatic cleanup is switched off (the Refine sheet: quick actions, the free prompt, the user's presets).
@@ -87,21 +100,21 @@ class CleanupService @Inject constructor(private val settings: SettingsRepositor
     /** A title for [text]: the model's if one is set up and answers, else the first words. */
     suspend fun title(text: String): String = aiTitle(text) ?: Titles.heuristic(text)
 
-    private suspend fun server(prompt: String, text: String): CleanupResult = withContext(Dispatchers.IO) {
-        RemoteCleanup.clean(CleanupOptions(settings.cleanupUrl, settings.cleanupServerModel, SecretBox.open(settings.cleanupKeySealed), prompt, 10_000), text)
+    private suspend fun server(prompt: String, text: String, raw: Boolean): CleanupResult = withContext(Dispatchers.IO) {
+        RemoteCleanup.clean(CleanupOptions(settings.cleanupUrl, settings.cleanupServerModel, SecretBox.open(settings.cleanupKeySealed), prompt, if (raw) 60_000 else 10_000), text, raw = raw)
     }
 
-    private suspend fun onPhone(prompt: String, text: String, totalMb: Int, outputBudget: Int?): CleanupResult {
+    private suspend fun onPhone(prompt: String, text: String, totalMb: Int, outputBudget: Int?, raw: Boolean, jsonSchema: String?): CleanupResult {
         if (!local.available) return CleanupResult(text, "AI cleanup on this phone is not available in this build yet.")
         val m = model(totalMb)
         val dir = store.packDir(CleanupPacks.idOf(m)) ?: return CleanupResult(text, "This cleanup model is not downloaded.")
         val file = java.io.File(dir, m.file)
         if (!store.isInstalled(CleanupPacks.idOf(m)) || !file.isFile) return CleanupResult(text, "This cleanup model is not downloaded.")
         // The first call also loads the model (a few seconds on the GPU, longer on the CPU), so it gets more time than a call on a warm model.
-        val reply = withTimeoutOrNull(90_000) { withContext(Dispatchers.Default) { runCatching { local.run(m, file, prompt, text, outputBudget) } } }
+        val reply = withTimeoutOrNull(90_000) { withContext(Dispatchers.Default) { runCatching { local.run(m, file, prompt, text, outputBudget, jsonSchema) } } }
             ?: return CleanupResult(text, "AI cleanup timed out.")
         val ok = reply.getOrElse { return CleanupResult(text, "AI cleanup failed: ${it.message ?: it::class.simpleName}") } ?: return CleanupResult(text, "AI cleanup did not answer.")
-        return Cleanup.finish(ok, text, prompt)
+        return if (raw) CleanupResult(ok, null) else Cleanup.finish(ok, text, prompt)
     }
 
     /** The desktop's own check sentence, so a setup can be seen to work. */

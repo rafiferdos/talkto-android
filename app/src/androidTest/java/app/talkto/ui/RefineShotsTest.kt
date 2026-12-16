@@ -48,7 +48,7 @@ class RefineShotsTest {
         if (ready) File(store.packDir(CleanupPacks.idOf(m))!!, m.file).apply { parentFile!!.mkdirs(); writeText("stand-in") }
         val local = if (!ready) UnavailableLocalCleanup else object : LocalCleanup {
             override val available = true
-            override suspend fun run(model: CleanupModel, modelFile: File, prompt: String, text: String, outputBudget: Int?) = "I think we should meet on Tuesday at three and bring the budget numbers."
+            override suspend fun run(model: CleanupModel, modelFile: File, prompt: String, text: String, outputBudget: Int?, jsonSchema: String?) = "I think we should meet on Tuesday at three and bring the budget numbers."
         }
         settings.cleanupSource = "device"; settings.cleanupModel = "auto"
         return Refiner(FakeSpeechEngine(), store, fx.files, DictationRepository(fx.db), CleanupService(settings, store, local), settings, fx.context)

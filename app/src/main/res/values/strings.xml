@@ -151,6 +151,11 @@
     <string name="voice_saved_tone">Voice note saved. It sounded %1$s.</string>
     <string name="voice_open">Open</string>
     <string name="voice_dismiss">Dismiss</string>
+    <string name="reminder_channel">Reminders</string>
+    <string name="reminder_text">Reminder from talkto</string>
+    <string name="reminder_done">Done</string>
+    <string name="reminder_snooze_10">Snooze 10 min</string>
+    <string name="reminder_snooze_hour">Snooze 1 h</string>
     <string name="voice_notification_title">talkto is listening</string>
     <string name="voice_notification_text">Tap Stop to save your voice note.</string>
     <string name="voice_error_short">Too short to keep.</string>

@@ -76,7 +76,7 @@ class RefineSheetTest {
         KittenPacks.all.first { it.engineId == "kitten-asr-small-enhanced" }.let { p -> File(root, p.folder).also { it.mkdirs() }.let { d -> p.sha256.keys.forEach { f -> File(d, f).writeText("x") } } }
         val local = if (!ready) UnavailableLocalCleanup else object : LocalCleanup {
             override val available = true
-            override suspend fun run(model: CleanupModel, modelFile: File, prompt: String, text: String, outputBudget: Int?): String? {
+            override suspend fun run(model: CleanupModel, modelFile: File, prompt: String, text: String, outputBudget: Int?, jsonSchema: String?): String? {
                 val c = Call(prompt, text, outputBudget); calls += c; return reply(c)
             }
         }

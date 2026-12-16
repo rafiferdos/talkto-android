@@ -115,7 +115,7 @@ class Refiner @Inject constructor(
     /** Drops a recording in progress. */
     fun cancelDictation() { recorder?.stop(); recorder = null }
 
-    /** Set to true when the task extractor (0.7 P7) is built: it shows "Make tasks" in the sheet. */
+    /** The task extractor exists (0.7 P7) but there is no Tasks page to show its result until 0.7 P8 §5: P8 sets [MAKE_TASKS_READY] and wires the sheet's `onMakeTasks`. */
     val makeTasksReady: Boolean get() = MAKE_TASKS_READY
 
     suspend fun title(text: String): String = cleanup.title(text)

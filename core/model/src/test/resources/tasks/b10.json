@@ -1,0 +1,12 @@
+{
+ "lang": "bn",
+ "transcript": "২১ তারিখে বিদ্যুৎ বিল দিতে হবে",
+ "tasks": [
+  {
+   "title": "বিদ্যুৎ বিল দিতে",
+   "due": "2026-12-21",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

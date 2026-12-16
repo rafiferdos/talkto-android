@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "take out the trash every weekday at 7 am",
+ "tasks": [
+  {
+   "title": "Take out the trash",
+   "due": "2026-12-17T07:00",
+   "remind": false,
+   "repeat": "weekdays"
+  }
+ ]
+}

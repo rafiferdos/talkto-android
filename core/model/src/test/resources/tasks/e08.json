@@ -1,0 +1,18 @@
+{
+ "lang": "en",
+ "transcript": "email the invoice to Karim and then book the flight for Dec 24",
+ "tasks": [
+  {
+   "title": "Email the invoice to Karim",
+   "due": null,
+   "remind": false,
+   "repeat": null
+  },
+  {
+   "title": "Book the flight",
+   "due": "2026-12-24",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

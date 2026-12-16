@@ -79,7 +79,8 @@ object RemoteCleanup {
         else (root["choices"] as? JsonArray)?.firstOrNull()?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
     }.getOrNull()
 
-    fun clean(o: CleanupOptions, text: String, transport: HttpTransport = UrlTransport): CleanupResult {
+    /** [raw] returns the model's reply untouched (no tidy-up, no guard): for answers that are data, like JSON. */
+    fun clean(o: CleanupOptions, text: String, transport: HttpTransport = UrlTransport, raw: Boolean = false): CleanupResult {
         if (text.isBlank()) return CleanupResult(text, null)
         if (o.baseUrl.isBlank() || o.model.isBlank()) return CleanupResult(text, "AI cleanup is on but the server address or model is not set.")
         if (!urlAllowed(o.baseUrl)) return CleanupResult(text, "AI cleanup needs an https address (plain http only works inside your own network).")
@@ -91,7 +92,8 @@ object RemoteCleanup {
             var resp = send(false)
             if (native && resp.first == 400) resp = send(null)   // an older Ollama can refuse "think": ask once more without it
             if (resp.first !in 200..299) return CleanupResult(text, "AI cleanup failed (HTTP ${resp.first}).")
-            Cleanup.finish(content(resp.second, native), text, o.prompt)
+            if (raw) content(resp.second, native)?.takeIf { it.isNotBlank() }?.let { CleanupResult(it, null) } ?: CleanupResult(text, "AI cleanup returned an empty reply.")
+            else Cleanup.finish(content(resp.second, native), text, o.prompt)
         } catch (e: java.net.SocketTimeoutException) { CleanupResult(text, "AI cleanup timed out.") }
         catch (e: Exception) { CleanupResult(text, "AI cleanup failed: ${e.message}") }
     }

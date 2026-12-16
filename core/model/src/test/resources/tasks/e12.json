@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "submit the assignment next Monday",
+ "tasks": [
+  {
+   "title": "Submit the assignment",
+   "due": "2026-12-21",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

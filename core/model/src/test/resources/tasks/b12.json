@@ -1,0 +1,12 @@
+{
+ "lang": "bn",
+ "transcript": "প্রতি সপ্তাহে ঘর পরিষ্কার করতে হবে",
+ "tasks": [
+  {
+   "title": "ঘর পরিষ্কার করতে",
+   "due": "2026-12-16",
+   "remind": false,
+   "repeat": "weekly"
+  }
+ ]
+}

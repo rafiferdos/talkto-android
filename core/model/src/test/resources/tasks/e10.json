@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "set an alarm for 6 am to wake up",
+ "tasks": [
+  {
+   "title": "Wake up",
+   "due": "2026-12-17T06:00",
+   "remind": true,
+   "repeat": null
+  }
+ ]
+}

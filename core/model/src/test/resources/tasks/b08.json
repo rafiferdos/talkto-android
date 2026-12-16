@@ -1,0 +1,12 @@
+{
+ "lang": "bn",
+ "transcript": "আগামীকাল দুধ আর ডিম কিনতে হবে",
+ "tasks": [
+  {
+   "title": "দুধ আর ডিম কিনতে",
+   "due": "2026-12-17",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

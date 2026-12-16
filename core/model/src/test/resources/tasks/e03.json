@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "remind me to take my medicine at 8 pm",
+ "tasks": [
+  {
+   "title": "Take my medicine",
+   "due": "2026-12-16T20:00",
+   "remind": true,
+   "repeat": null
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "remind me to call the bank tomorrow",
+ "tasks": [
+  {
+   "title": "Call the bank",
+   "due": "2026-12-17",
+   "remind": true,
+   "repeat": null
+  }
+ ]
+}

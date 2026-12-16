@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "remind me to pay rent on the 1st",
+ "tasks": [
+  {
+   "title": "Pay rent",
+   "due": "2027-01-01",
+   "remind": true,
+   "repeat": null
+  }
+ ]
+}

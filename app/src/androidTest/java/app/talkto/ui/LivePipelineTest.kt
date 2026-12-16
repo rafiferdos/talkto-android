@@ -271,7 +271,7 @@ class LivePipelineTest {
         java.io.File(store.packDir(CleanupPacks.idOf(m))!!, m.file).apply { parentFile!!.mkdirs(); writeText("stand-in for a model") }
         val local = object : LocalCleanup {
             override val available = true
-            override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String, outputBudget: Int?): String? { seen += text; return tidy?.invoke(text) ?: reply }
+            override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String, outputBudget: Int?, jsonSchema: String?): String? { seen += text; return tidy?.invoke(text) ?: reply }
         }
         settings.cleanupOn = true; settings.cleanupSource = "device"; settings.cleanupModel = "auto"; settings.cleanupStyle = "polish"
         return VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = script, pauseMs = 40), store, settings, CleanupService(settings, store, local)).also {

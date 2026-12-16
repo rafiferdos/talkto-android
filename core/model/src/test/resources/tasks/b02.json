@@ -1,0 +1,12 @@
+{
+ "lang": "bn",
+ "transcript": "আজ রাতে দুধ কিনতে হবে",
+ "tasks": [
+  {
+   "title": "দুধ কিনতে",
+   "due": "2026-12-16T21:00",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

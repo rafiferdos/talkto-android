@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "pick up the kids at 3 pm today, don't let me forget",
+ "tasks": [
+  {
+   "title": "Pick up the kids",
+   "due": "2026-12-16T15:00",
+   "remind": true,
+   "repeat": null
+  }
+ ]
+}

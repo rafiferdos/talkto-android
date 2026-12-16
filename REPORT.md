@@ -19,6 +19,12 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 0.7 P7 added (tasks engine, no page yet)
+- `WhenParser` (English, Bangla, romanised; 94 table cases), `ReminderIntent`, `TaskExtraction` (model JSON checked against the words, plain reader as fallback), `TaskExtractor`, AlarmManager reminders (`ReminderScheduler`, `ReminderReceiver`, `RescheduleReceiver`).
+- **Measured** (JVM, 40 utterances, clock fixed): plain reader count 92.5 %, reminders 100 %, titles 97.7 %, times 100 %, repeats 100 %, no reminder without an ask. With Ollama on the PC (`docs/results/tasks-eval.md`): qwen3:0.6b titles 77.3 %, times 86.4 %, reminders 97.5 %; qwen3:1.7b 86.4 / 86.4 / 95; gemma3:1b 68.2 / 81.8 / 90; llama3.2:1b 86.4 / 93.2 / 95; none made a reminder nobody asked for. The plain reader beat every small model, so it stays the fallback and the checks stay strict.
+- **Measured on the emulator:** `ReminderAlarmTest` (3 tests): the alarm is in `dumpsys alarm`, the notification is in `dumpsys notification` about 60 s later.
+- **Not tested:** the model path on the phone (LiteRT-LM constrained decoding, timing), reminders on the X200 and OriginOS battery limits (see `docs/phone-checklist.md`, P7).
+
 ## What 0.4 added
 | Area | State |
 |---|---|

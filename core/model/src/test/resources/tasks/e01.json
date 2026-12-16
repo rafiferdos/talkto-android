@@ -1,0 +1,18 @@
+{
+ "lang": "en",
+ "transcript": "buy milk tomorrow and remind me to call mom at 6 pm",
+ "tasks": [
+  {
+   "title": "Buy milk",
+   "due": "2026-12-17",
+   "remind": false,
+   "repeat": null
+  },
+  {
+   "title": "Call mom",
+   "due": "2026-12-16T18:00",
+   "remind": true,
+   "repeat": null
+  }
+ ]
+}

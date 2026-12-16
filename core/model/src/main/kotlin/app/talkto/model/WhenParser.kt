@@ -1,0 +1,322 @@
+package app.talkto.model
+
+import java.text.Normalizer
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.Month
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.TemporalAdjusters
+
+/**
+ * A time phrase, resolved. [at] is epoch ms (the start of the day when [hasTime] is false). [spans] are the pieces of the text that were read,
+ * as indexes into [WhenParser.fold] of that text; [phrase] covers them from the first to the last.
+ */
+data class Due(val at: Long, val hasTime: Boolean, val repeat: String?, val phrase: String, val spans: List<IntRange>)
+
+/**
+ * Reads when something should happen from English, Bangla and romanised Bangla ("kal", "porshu", "bikel"). Pure: it needs only the current time and zone.
+ * Rules (also in docs/deviations.md):
+ * - no time of day means the date is all-day; a morning/afternoon/evening/night word without a clock time means 9:00/14:00/18:00/21:00 (বিকেল 16:00);
+ * - "at 5" with no date is the nearest future 5 o'clock, AM or PM; with a date it follows the context: 1 to 6 is PM, 7 to 11 is AM, 12 is noon;
+ * - a bare weekday ("on Monday") is the next one after today, "this Monday" may be today, "next Monday" is that day of next week (Monday to Sunday weeks);
+ * - "kal" and "porshu" mean both "tomorrow" and "yesterday" (and the day after / before): with a past-tense verb in the same clause the result is null.
+ */
+object WhenParser {
+    /** Composed (NFC) and Bangla digits as 0-9, case kept. NFC matters: য় (U+09DF) is written as য + nukta there, and typed text can be either. */
+    fun fold(s: String): String = buildString { for (c in Normalizer.normalize(s, Normalizer.Form.NFC)) append(if (c in '০'..'৯') '0' + (c - '০') else c) }
+
+    private fun low(s: String) = String(CharArray(s.length) { s[it].lowercaseChar() })
+
+    private fun nfc(p: String) = Normalizer.normalize(p, Normalizer.Form.NFC)
+    private fun r(p: String) = Regex(nfc(p))
+
+    private const val BS = """(?<![\p{L}\p{M}\d])"""
+    private const val BE = """(?![\p{L}\p{M}\d])"""
+    private const val EN_DAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+    private const val BN_DAYS = "সোমবার|মঙ্গলবার|বুধবার|বৃহস্পতিবার|শুক্রবার|শনিবার|রবিবার"
+    private const val MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec"
+    private const val ROMAN_PERIODS = "shokal|sokal|dupure|dupur|bikele|bikel|bikale|bikal|shondhya|sondha|raate|raat|rat"
+    private const val BN_PERIODS = "সকাল|দুপুর|বিকেল|সন্ধ্যা|রাত"
+    private const val BN_SUFFIX = "(?:ের|ে|য়)?"
+
+    private val enDays = mapOf("monday" to DayOfWeek.MONDAY, "tuesday" to DayOfWeek.TUESDAY, "wednesday" to DayOfWeek.WEDNESDAY, "thursday" to DayOfWeek.THURSDAY, "friday" to DayOfWeek.FRIDAY, "saturday" to DayOfWeek.SATURDAY, "sunday" to DayOfWeek.SUNDAY)
+    private val bnDays = mapOf("সোমবার" to DayOfWeek.MONDAY, "মঙ্গলবার" to DayOfWeek.TUESDAY, "বুধবার" to DayOfWeek.WEDNESDAY, "বৃহস্পতিবার" to DayOfWeek.THURSDAY, "শুক্রবার" to DayOfWeek.FRIDAY, "শনিবার" to DayOfWeek.SATURDAY, "রবিবার" to DayOfWeek.SUNDAY).mapKeys { nfc(it.key) }
+    private val months = Month.entries.associateBy { it.name.lowercase().take(3) }
+    private val numberWords = mapOf("a" to 1, "an" to 1, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "ten" to 10, "fifteen" to 15, "twenty" to 20, "thirty" to 30)
+
+    private enum class Period(val hour: Int) { Morning(9), Afternoon(14), Dupur(14), Bikel(16), Evening(18), Night(21) }
+
+    private fun period(word: String): Period? = when (nfc(word).removeSuffix(nfc("ের")).removeSuffix("ে").removeSuffix(nfc("য়"))) {
+        "morning", "shokal", "sokal", "সকাল" -> Period.Morning
+        "afternoon" -> Period.Afternoon
+        "dupur", "dupure", "দুপুর" -> Period.Dupur
+        "bikel", "bikele", "bikal", "bikale", "বিকেল" -> Period.Bikel
+        "evening", "shondhya", "sondha", "সন্ধ্যা" -> Period.Evening
+        "night", "raat", "raate", "rat", "রাত" -> Period.Night
+        else -> null
+    }
+
+    /** The hour on the 24-hour clock for [h] (1 to 12) said with [p], and a day shift (a night "12" is the next midnight). */
+    private fun withPeriod(h: Int, p: Period): Pair<Int, Int> = when (p) {
+        Period.Morning -> h to 0
+        Period.Dupur -> (if (h == 12 || h in 10..11) h else h + 12) to 0
+        Period.Afternoon, Period.Bikel, Period.Evening -> (if (h == 12) 12 else h + 12) to 0
+        Period.Night -> if (h == 12) 0 to 1 else (if (h in 6..11) h + 12 else h) to 0
+    }
+
+    private val rDailyEn = r("""$BS(?:every\s*day|everyday|daily)$BE""")
+    private val rWeekdays = r("""$BS(?:every\s+weekday|weekdays)$BE""")
+    private val rEveryDayEn = r("""${BS}every\s+($EN_DAYS)$BE""")
+    private val rWeeklyEn = r("""$BS(?:every\s+week|weekly)$BE""")
+    private val rMonthlyEn = r("""$BS(?:every\s+month|monthly)$BE""")
+    private val rDailyBn = r("""(?:প্রতিদিন|$BS(?:protidin|prottoh))$BE""")
+    private val rWeeklyBn = r("""প্রতি\s*সপ্তাহে?$BE""")
+    private val rMonthlyBn = r("""প্রতি\s*মাসে?$BE""")
+    private val rEveryDayBn = r("""প্রতি\s*($BN_DAYS)$BE""")
+
+    private val rDuration = r("""${BS}in\s+(\d+|a|an|half an?|one|two|three|four|five|six|ten|fifteen|twenty|thirty)\s*(minutes?|mins?|hours?|hrs?|days?|weeks?)$BE""")
+    private val rDurationBn = r("""(\d+)\s*(মিনিট|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ)\s*(?:পরে|পর)$BE""")
+
+    private val rNoon = r("""$BS(?:at\s+)?(noon|midday|midnight)$BE""")
+    private val rAmPm = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$BE""")
+    private val rColon = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2}):(\d{2})$BE""")
+    private val rAt = r("""$BS(?:at|by|around)\s+(\d{1,2})(?:\s*o'?clock)?(?![\d:])(?!\s*(?:st|nd|rd|th)$BE)$BE""")
+    private val rClockBn = r("""$BS(?:($BN_PERIODS)$BN_SUFFIX\s*)?(?:(সাড়ে|সওয়া|পৌনে)\s*)?(\d{1,2})(?::(\d{2}))?\s*(?:টায়|টার|টা)(?:\s*সময়ে?)?$BE""")
+    private val rClockRoman = r("""$BS(?:($ROMAN_PERIODS)\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:tay|ta)$BE""")
+
+    private val rDayAfter = r("""$BS(?:on\s+)?day after tomorrow$BE""")
+    private val rTomorrow = r("""$BS(?:by\s+)?tomorrow$BE""")
+    private val rToday = r("""$BS(?:by\s+)?today$BE""")
+    private val rTonight = r("""${BS}tonight$BE""")
+    private val rTomorrowBn = r("""$BS(আগামীকাল|আগামী\s*কাল|কালকে|কাল)$BE""")
+    private val rPorshuBn = r("""$BS(পরশুদিন|পরশু)$BE""")
+    private val rTodayBn = r("""$BS(আজকে|আজ)$BE""")
+    private val rKalRoman = r("""$BS(kalke|kal)$BE""")
+    private val rPorshuRoman = r("""$BS(porshudin|porshu)$BE""")
+    private val rTodayRoman = r("""$BS(ajke|aaj|aj)$BE""")
+    private val rWeekdayEn = r("""$BS(?:(this|next|on)\s+)?($EN_DAYS)$BE""")
+    private val rWeekdayBn = r("""$BS(?:(আগামী)\s+)?($BN_DAYS)(?:ের|ে)?$BE""")
+    private val rDom = r("""$BS(?:on\s+)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?:\s+of\s+(?:this|the)\s+month)?$BE""")
+    private val rDomBn = r("""$BS(\d{1,2})\s*তারিখে?$BE""")
+    private val rMonthDay = r("""$BS(?:on\s+)?($MONTHS)\.?\s+(\d{1,2})(?:st|nd|rd|th)?$BE""")
+    private val rDayMonth = r("""$BS(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?($MONTHS)$BE""")
+
+    private val rPeriodEn = r("""$BS(?:(?:in\s+the|this|at)\s+)?(morning|afternoon|evening|night)$BE""")
+    private val rPeriodRoman = r("""$BS($ROMAN_PERIODS)$BE""")
+    private val rPeriodBn = r("""$BS($BN_PERIODS)$BN_SUFFIX$BE""")
+
+    private val rPast = r("""(?:লাম|েছিল\p{L}*|ছিল\p{L}*|গেল|গেলো|করল|করলো|এলো|এল|হলো|হল)$BE|$BS[a-z]*(?:lam|chilam|chilo|chilen|gelo|korlo|holo|elo)$BE""")
+
+    private fun clash(a: IntRange, b: IntRange) = a.first <= b.last && b.first <= a.last
+
+    /** What [text] says about when, relative to [now]; null when it says nothing about time (or "kal" is ambiguous, see above). */
+    fun parse(text: String, now: ZonedDateTime): Due? {
+        val s = low(fold(text))
+        val claimed = mutableListOf<IntRange>()
+        fun find(re: Regex): MatchResult? = re.findAll(s).firstOrNull { m -> claimed.none { clash(it, m.range) } }?.also { claimed += it.range }
+
+        var repeat: String? = null
+        var repeatDay: DayOfWeek? = null
+        val everyEn = find(rEveryDayEn)
+        val everyBn = if (everyEn == null) find(rEveryDayBn) else null
+        if (everyEn != null) { repeat = "weekly"; repeatDay = enDays[everyEn.groupValues[1]] }
+        else if (everyBn != null) { repeat = "weekly"; repeatDay = bnDays[nfc(everyBn.groupValues[1])] }
+        else if (find(rDailyEn) != null || find(rDailyBn) != null) repeat = "daily"
+        else if (find(rWeekdays) != null) repeat = "weekdays"
+        else if (find(rWeeklyEn) != null || find(rWeeklyBn) != null) repeat = "weekly"
+        else if (find(rMonthlyEn) != null || find(rMonthlyBn) != null) repeat = "monthly"
+
+        val today = now.toLocalDate()
+        val zone = now.zone
+        var date: LocalDate? = null
+        var forceToday = false
+        var kal = false
+
+        find(rDuration)?.let { m ->
+            val n = if (m.groupValues[1].startsWith("half")) 0 else m.groupValues[1].toIntOrNull() ?: numberWords[m.groupValues[1]] ?: return null
+            val unit = m.groupValues[2]
+            val minutes = when {
+                m.groupValues[1].startsWith("half") -> 30L
+                unit.startsWith("min") -> n.toLong()
+                unit.startsWith("h") -> n * 60L
+                else -> 0L
+            }
+            if (minutes > 0) return finish(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(minutes).toInstant().toEpochMilli(), true, repeat, s, claimed)
+            date = today.plusDays(if (unit.startsWith("w")) n * 7L else n.toLong())
+        }
+        find(rDurationBn)?.let { m ->
+            val n = m.groupValues[1].toInt()
+            when (m.groupValues[2]) {
+                "মিনিট" -> return finish(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(n.toLong()).toInstant().toEpochMilli(), true, repeat, s, claimed)
+                "ঘণ্টা", "ঘন্টা" -> return finish(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusHours(n.toLong()).toInstant().toEpochMilli(), true, repeat, s, claimed)
+                "দিন" -> date = today.plusDays(n.toLong())
+                else -> date = today.plusDays(n * 7L)
+            }
+        }
+
+        // The clock.
+        var hour: Int? = null
+        var minute = 0
+        var known = false       // the hour is already on the 24-hour clock
+        var shift = 0
+        var per: Period? = null
+        find(rNoon)?.let { m -> if (m.groupValues[1] == "midnight") { hour = 0; shift = 1 } else hour = 12; known = true }
+        if (hour == null) find(rAmPm)?.let { m ->
+            val h = m.groupValues[1].toInt()
+            if (h in 1..12) { hour = h % 12 + if (m.groupValues[3] == "p") 12 else 0; minute = m.groupValues[2].ifEmpty { "0" }.toInt(); known = true } else claimed.removeAt(claimed.lastIndex)
+        }
+        if (hour == null) find(rColon)?.let { m ->
+            val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].toInt()
+            if (h < 24 && mi < 60) { hour = h; minute = mi; known = h == 0 || h >= 13 } else claimed.removeAt(claimed.lastIndex)
+        }
+        if (hour == null) find(rAt)?.let { m ->
+            val h = m.groupValues[1].toInt()
+            if (h in 1..23) { hour = h; known = h >= 13 } else claimed.removeAt(claimed.lastIndex)
+        }
+        if (hour == null) find(rClockBn)?.let { m ->
+            var h = m.groupValues[3].toInt()
+            val special = m.groupValues[2]
+            minute = m.groupValues[4].ifEmpty { "0" }.toInt()
+            when (nfc(special)) { nfc("সাড়ে") -> minute = 30; nfc("সওয়া") -> minute = 15; nfc("পৌনে") -> { h -= 1; minute = 45 } }
+            if (h in 0..23) { hour = h; per = m.groupValues[1].takeIf { it.isNotEmpty() }?.let(::period) } else claimed.removeAt(claimed.lastIndex)
+        }
+        if (hour == null) find(rClockRoman)?.let { m ->
+            val h = m.groupValues[2].toInt()
+            minute = m.groupValues[3].ifEmpty { "0" }.toInt()
+            if (h in 0..23) { hour = h; per = m.groupValues[1].takeIf { it.isNotEmpty() }?.let(::period) } else claimed.removeAt(claimed.lastIndex)
+        }
+
+        // The day.
+        if (date == null) {
+            if (find(rDayAfter) != null) date = today.plusDays(2)
+            else if (find(rTomorrow) != null) date = today.plusDays(1)
+            else if (find(rTonight) != null) { date = today; per = Period.Night; forceToday = true }
+            else if (find(rToday) != null || find(rTodayBn) != null || find(rTodayRoman) != null) date = today
+            else if (find(rPorshuBn) != null || find(rPorshuRoman) != null) { date = today.plusDays(2); kal = true }
+            else if (find(rTomorrowBn) != null || find(rKalRoman) != null) { date = today.plusDays(1); kal = true }
+        }
+        if (date == null) find(rWeekdayEn)?.let { m ->
+            val d = enDays[m.groupValues[2]]!!
+            date = when (m.groupValues[1]) {
+                "this" -> today.with(TemporalAdjusters.nextOrSame(d))
+                "next" -> today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).plusDays((d.value - 1).toLong())
+                else -> today.with(TemporalAdjusters.next(d))
+            }
+        }
+        if (date == null) find(rWeekdayBn)?.let { m -> date = today.with(TemporalAdjusters.next(bnDays[nfc(m.groupValues[2])]!!)) }
+        if (date == null) find(rMonthDay)?.let { m -> date = monthDay(months[m.groupValues[1].take(3)]!!, m.groupValues[2].toInt(), today) ?: run { claimed.removeAt(claimed.lastIndex); null } }
+        if (date == null) find(rDayMonth)?.let { m -> date = monthDay(months[m.groupValues[2].take(3)]!!, m.groupValues[1].toInt(), today) ?: run { claimed.removeAt(claimed.lastIndex); null } }
+        if (date == null) find(rDom)?.let { m -> date = dayOfMonth(m.groupValues[1].toInt(), today) ?: run { claimed.removeAt(claimed.lastIndex); null } }
+        if (date == null) find(rDomBn)?.let { m -> date = dayOfMonth(m.groupValues[1].toInt(), today) ?: run { claimed.removeAt(claimed.lastIndex); null } }
+
+        // The part of the day.
+        if (per == null) {
+            find(rPeriodEn)?.let { m -> per = period(m.groupValues[1]); if (m.value.startsWith("this")) forceToday = true }
+                ?: find(rPeriodBn)?.let { per = period(it.groupValues[1]) }
+                ?: find(rPeriodRoman)?.let { per = period(it.groupValues[1]) }
+        }
+
+        if (claimed.isEmpty()) return null
+        if (kal && rPast.containsMatchIn(s)) return null
+
+        if (repeatDay != null && date == null) date = today.with(TemporalAdjusters.nextOrSame(repeatDay!!))
+
+        fun at(d: LocalDate, t: LocalTime) = d.atTime(t).atZone(zone).toInstant().toEpochMilli()
+        fun future(d: LocalDate, t: LocalTime) = at(d, t) > now.toInstant().toEpochMilli()
+
+        var d = date
+        var time: LocalTime? = null
+        val h0 = hour
+        if (h0 != null) {
+            val h24: Int
+            val p = per
+            if (known) h24 = h0
+            else if (h0 >= 13 || h0 == 0) h24 = h0
+            else if (p != null) { val (hh, sh) = withPeriod(h0, p); h24 = hh; shift = sh }
+            else {
+                val a = h0 % 12
+                val cands = listOf(a, a + 12).map { LocalTime.of(it, minute) }
+                val context = if (h0 in 1..6) a + 12 else if (h0 == 12) 12 else a
+                if (d != null && d != today) h24 = context
+                else {
+                    val day = d ?: today
+                    val fut = cands.firstOrNull { future(day, it) }
+                    if (fut != null) h24 = fut.hour
+                    else if (d == null) { h24 = cands.first().hour; d = today.plusDays(1) }
+                    else h24 = context
+                }
+            }
+            time = LocalTime.of(h24, minute)
+            if (d == null) d = if (future(today.plusDays(shift.toLong()), time)) today else today.plusDays(1)
+            d = d!!.plusDays(shift.toLong())
+        } else if (per != null) {
+            time = LocalTime.of(per!!.hour, 0)
+            if (d == null) d = if (forceToday || future(today, time)) today else today.plusDays(1)
+        } else if (d == null) {
+            // only a repeat word: "every day" starts today
+            d = today
+        }
+
+        var hasTime = time != null
+        var ldt: LocalDateTime = d!!.atTime(time ?: LocalTime.MIDNIGHT)
+        if (repeat == "weekdays") while (ldt.dayOfWeek >= DayOfWeek.SATURDAY) ldt = ldt.plusDays(1)
+        if (repeatDay != null && hasTime && ldt.atZone(zone).toInstant().toEpochMilli() <= now.toInstant().toEpochMilli()) ldt = ldt.plusWeeks(1)
+        return finish(ldt.atZone(zone).toInstant().toEpochMilli(), hasTime, repeat, s, claimed)
+    }
+
+    private fun finish(at: Long, hasTime: Boolean, repeat: String?, s: String, claimed: List<IntRange>): Due {
+        val spans = claimed.sortedBy { it.first }
+        return Due(at, hasTime, repeat, s.substring(spans.first().first, spans.last().last + 1), spans)
+    }
+
+    private fun monthDay(m: Month, day: Int, today: LocalDate): LocalDate? {
+        if (day !in 1..31) return null
+        for (y in today.year..today.year + 1) {
+            val d = runCatching { LocalDate.of(y, m, day) }.getOrNull() ?: continue
+            if (!d.isBefore(today)) return d
+        }
+        return null
+    }
+
+    private fun dayOfMonth(day: Int, today: LocalDate): LocalDate? {
+        if (day !in 1..31) return null
+        var ym = java.time.YearMonth.from(today)
+        repeat(13) {
+            if (day <= ym.lengthOfMonth()) { val d = ym.atDay(day); if (!d.isBefore(today)) return d }
+            ym = ym.plusMonths(1)
+        }
+        return null
+    }
+}
+
+/** What a repeating task does next. */
+object Repeats {
+    val kinds = listOf("daily", "weekdays", "weekly", "monthly")
+
+    /** The first occurrence of [repeat] after [after] (all in epoch ms), keeping the local time of day; null for an unknown kind. */
+    fun next(at: Long, repeat: String, zone: ZoneId, after: Long): Long? {
+        val base = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()
+        if (repeat !in kinds) return null
+        var n = 0L
+        var cur = base
+        while (n < 4000) {
+            n++
+            cur = when (repeat) {
+                "daily" -> base.plusDays(n)
+                "weekly" -> base.plusWeeks(n)
+                "monthly" -> base.plusMonths(n)   // from the original day, so Jan 31 gives Feb 28 and then Mar 31
+                else -> cur.plusDays(1).let { var d = it; while (d.dayOfWeek >= DayOfWeek.SATURDAY) d = d.plusDays(1); d }
+            }
+            val ms = cur.atZone(zone).toInstant().toEpochMilli()
+            if (ms > after) return ms
+        }
+        return null
+    }
+
+    /** When to alert for a task due at [dueAt]: at the due time, or 9:00 on the day for an all-day task. */
+    fun alertAt(dueAt: Long, hasTime: Boolean, zone: ZoneId): Long =
+        if (hasTime) dueAt else java.time.Instant.ofEpochMilli(dueAt).atZone(zone).toLocalDate().atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+}
