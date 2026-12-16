@@ -54,6 +54,8 @@ import javax.inject.Inject
 @HiltViewModel
 class VoiceViewModel @Inject constructor(private val controller: VoiceController, private val refiner: app.talkto.refine.Refiner) : ViewModel() {
     val state = controller.state
+    /** Who started the recording in progress: the Tasks page owns its own. */
+    val origin = controller.originFlow
     /** Downloaded models that can hear the current language, for "Try another model". */
     fun models() = refiner.modelsForLanguage()
     fun retry(audioPath: String, modelId: String, noteId: Long?, failedId: Long) { viewModelScope.launch { controller.retryWith(audioPath, modelId, noteId, failedId) } }
@@ -121,7 +123,8 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
                 CircularProgressIndicator(Modifier.size(32.dp))
                 Text(stringResource(R.string.voice_transcribing), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             }
-            is VoiceState.Done -> Message(
+            // a recording for the Tasks page ends in tasks, which the page itself reports: no "saved" message and no blank note
+            is VoiceState.Done -> if (s.origin != app.talkto.voice.Origin.Tasks) Message(
                 if (s.tone != null) stringResource(R.string.voice_saved_tone, s.tone) else stringResource(R.string.voice_saved),
                 stringResource(R.string.voice_open), { vm.acknowledge(); onOpenNote(s.noteId) }, vm::acknowledge,
             )

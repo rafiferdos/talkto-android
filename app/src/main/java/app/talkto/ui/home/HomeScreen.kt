@@ -55,6 +55,7 @@ import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.FileText
 import com.composables.icons.lucide.History
 import com.composables.icons.lucide.ListChecks
+import com.composables.icons.lucide.ListTodo
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Mic
@@ -159,7 +160,8 @@ fun HomeRoute(
     onHistory: (() -> Unit)? = null,
     onWords: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
-) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels, onSettings, onHistory, onWords)
+    onTasks: (() -> Unit)? = null,
+) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels, onSettings, onHistory, onWords, onTasks)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,6 +175,7 @@ fun HomeScreen(
     onSettings: (() -> Unit)? = null,
     onHistory: (() -> Unit)? = null,
     onWords: (() -> Unit)? = null,
+    onTasks: (() -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -202,7 +205,7 @@ fun HomeScreen(
         gesturesEnabled = !state.selecting,
         drawerContent = {
             ModalDrawerSheet {
-                DrawerContent(state, onSelect = { scope.launch { drawer.close() } }, vm = vm, onEditLabels = { scope.launch { drawer.close() }; onEditLabels() }, onModels = onModels?.let { m -> { scope.launch { drawer.close() }; m() } }, onSettings = onSettings?.let { m -> { scope.launch { drawer.close() }; m() } }, onHistory = onHistory?.let { m -> { scope.launch { drawer.close() }; m() } }, onWords = onWords?.let { m -> { scope.launch { drawer.close() }; m() } })
+                DrawerContent(state, onSelect = { scope.launch { drawer.close() } }, vm = vm, onEditLabels = { scope.launch { drawer.close() }; onEditLabels() }, onModels = onModels?.let { m -> { scope.launch { drawer.close() }; m() } }, onSettings = onSettings?.let { m -> { scope.launch { drawer.close() }; m() } }, onHistory = onHistory?.let { m -> { scope.launch { drawer.close() }; m() } }, onWords = onWords?.let { m -> { scope.launch { drawer.close() }; m() } }, onNewList = { scope.launch { drawer.close() }; onNewNote(NoteKind.List, state.label) })
             }
         },
     ) {
@@ -241,7 +244,7 @@ fun HomeScreen(
             }
             app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, headerPx) })
             if (showDock) Dock(
-                glass, onVoice, { kind -> onNewNote(kind, state.label) },
+                glass, onVoice, { kind -> onNewNote(kind, state.label) }, onTasks,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).onSizeChanged { dockPx = it.height }
                     .graphicsLayer { translationY = dockAway * (dockPx + 48.dp.toPx()); alpha = 1f - 0.6f * dockAway },
             )
@@ -365,7 +368,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
 // ---- drawer, chips, banners -------------------------------------------------------------------------------------
 
 @Composable
-private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit, onModels: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?, onWords: (() -> Unit)?) {
+private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit, onModels: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?, onWords: (() -> Unit)?, onNewList: () -> Unit) {
     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Row(Modifier.padding(start = 10.dp, top = 28.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(44.dp)) { TalktoOrb(0f, Modifier.fillMaxSize(), animate = false) }
@@ -375,6 +378,7 @@ private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeView
         DrawerItem(Lucide.NotebookText, stringResource(R.string.drawer_notes), state.section == Section.Notes && state.label == null, "drawer-notes") { vm.openSection(Section.Notes); onSelect() }
         state.labels.forEach { name -> DrawerItem(Lucide.Tag, name, state.section == Section.Notes && state.label == name, "drawer-label-$name") { vm.openLabel(name); onSelect() } }
         DrawerItem(Lucide.Pencil, stringResource(R.string.drawer_edit_labels), false, "drawer-edit-labels", onClick = onEditLabels)
+        DrawerItem(Lucide.ListChecks, stringResource(R.string.new_checklist), false, "new-list", onClick = onNewList)
         DrawerCaption(stringResource(R.string.drawer_caption_voice))
         if (onHistory != null) DrawerItem(Lucide.History, stringResource(R.string.drawer_history), false, "drawer-history", onClick = onHistory)
         if (onWords != null) DrawerItem(Lucide.Replace, stringResource(R.string.drawer_words), false, "drawer-words", onClick = onWords)
@@ -591,7 +595,7 @@ private fun EmptyState(state: HomeUiState, topPad: androidx.compose.ui.unit.Dp) 
 
 /** The one place a note starts: a text note and a list on either side, the orb (a voice note) between them, all on a pill of glass. */
 @Composable
-private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, onNew: (NoteKind) -> Unit, modifier: Modifier = Modifier) {
+private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, onNew: (NoteKind) -> Unit, onTasks: (() -> Unit)?, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).padding(horizontal = 8.dp, vertical = 8.dp),
@@ -601,6 +605,6 @@ private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, o
         if (onVoice != null) Box(
             Modifier.size(64.dp).clip(CircleShape).testTag("new-voice").clickable(onClickLabel = stringResource(R.string.new_voice), onClick = onVoice).semantics { contentDescription = "Voice note" },
         ) { TalktoOrb(0f, Modifier.fillMaxSize(), animate = false) }
-        IconButton({ onNew(NoteKind.List) }, Modifier.size(52.dp).testTag("new-list")) { Icon(Lucide.ListChecks, stringResource(R.string.new_note_list), Modifier.size(22.dp), tint = scheme.onSurface) }
+        IconButton({ onTasks?.invoke() }, Modifier.size(52.dp).testTag("open-tasks")) { Icon(Lucide.ListTodo, stringResource(R.string.tasks_open), Modifier.size(22.dp), tint = scheme.onSurface) }
     }
 }

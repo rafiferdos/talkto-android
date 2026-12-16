@@ -33,3 +33,12 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Restart the phone with a pending reminder: it still fires (the boot receiver). Change the time zone: it still fires at the right local time.
 - Task extraction with a cleanup model on the phone: say "buy milk tomorrow and remind me to call mom at 6 pm" (English) and a Bangla sentence; note how long the model takes (`TaskExtractor` gives it 768 output tokens) and whether constrained decoding worked or the retry without it ran (logcat); the plain reader is the fallback and is measured on the PC.
 
+
+## P8
+- Tasks by voice on the X200: tap the orb on the Tasks page and say "buy milk tomorrow and remind me to call mom at 6 pm" with Kitten and, once with the cleanup model on, once with it off. Check two tasks, a bell only on the second, and the time it takes from Stop to the strip (model path vs plain reader).
+- Say a Bangla sentence ("কাল সকাল ১০টায় ডাক্তারের কাছে যেতে হবে, মনে করিয়ে দিও") and a Romanised one ("kal bazar korte hobe"): titles and dates.
+- The permission sheet on a fresh install: Allow notifications (system dialog), Alarms and reminders opens the system page; coming back shows both "Allowed" without reopening the sheet.
+- Reminder under Doze on the X200: set a reminder 5 minutes ahead, lock the phone and leave it; the notification arrives (with and without the "Alarms & reminders" permission). Tap it: the Tasks page opens with that task's sheet. Done and Snooze from the notification change the page.
+- Swipe both ways on the real screen (gesture conflicts with the back gesture at the screen edge), Undo from the strip.
+- Make tasks from a long voice note and from the Refine sheet with the cleanup model: time, and whether the 768-token budget is enough.
+- Leave the Tasks page while recording (home gesture, back): the recording continues, the card brings you back to the Tasks page, and the tasks appear.

@@ -10,6 +10,8 @@ sealed interface LaunchRequest {
     /** "Take me to the recording": the notification and the bubble while a recording is running. Harmless without one. */
     data object ShowLive : LaunchRequest
     data class OpenNote(val id: Long) : LaunchRequest
+    /** A reminder notification was tapped: the Tasks page, with that task open. */
+    data class OpenTask(val id: Long) : LaunchRequest
 
     companion object {
         const val ACTION_START_VOICE = "app.talkto.START_VOICE_NOTE"
@@ -27,6 +29,7 @@ sealed interface LaunchRequest {
             intent == null -> null
             intent.action == ACTION_START_VOICE -> StartVoice.takeIf { intent.getStringExtra(EXTRA_TOKEN) == token(context) }
             intent.action == ACTION_SHOW_LIVE -> ShowLive
+            intent.hasExtra(app.talkto.tasks.ReminderReceiver.EXTRA_ID) -> OpenTask(intent.getLongExtra(app.talkto.tasks.ReminderReceiver.EXTRA_ID, 0)).takeIf { it.id != 0L }
             intent.hasExtra(EXTRA_NOTE_ID) -> OpenNote(intent.getLongExtra(EXTRA_NOTE_ID, 0)).takeIf { it.id != 0L }
             else -> null
         }

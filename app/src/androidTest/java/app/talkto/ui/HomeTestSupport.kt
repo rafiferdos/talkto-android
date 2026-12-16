@@ -30,6 +30,7 @@ class HomeFixture {
     /** A voice controller over the same database and files, with the scripted fake engine: what the editor watches for a recording that adds to its note. */
     val controller by lazy { app.talkto.voice.VoiceController(context, repo, app.talkto.data.DictationRepository(db), files, app.talkto.speech.FakeSpeechEngine(), app.talkto.speech.ModelStore(context)) }
     var opened: Long? = null
+    var tasksOpened = false
     var created: Pair<NoteKind, String?>? = null
 
     fun note(title: String, body: String = "", kind: NoteKind = NoteKind.Text, build: Note.() -> Note = { this }): Note =
@@ -42,7 +43,7 @@ class HomeFixture {
         rule.setContent {
             TalktoTheme(ThemeSettings(dynamicColor = false)) {
                 CompositionLocalProvider(LocalFileStore provides files) {
-                    HomeScreen(vm, onOpenNote = { opened = it }, onNewNote = { k, l -> created = k to l }, onEditLabels = {})
+                    HomeScreen(vm, onOpenNote = { opened = it }, onNewNote = { k, l -> created = k to l }, onEditLabels = {}, onTasks = { tasksOpened = true })
                 }
             }
         }

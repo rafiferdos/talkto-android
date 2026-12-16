@@ -130,6 +130,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         get() = prefs.getBoolean("onboarded", false)
         set(v) { prefs.edit().putBoolean("onboarded", v).apply() }
 
+    /** True once the Tasks page explained the two reminder permissions (shown with the first reminder only). */
+    var reminderPermissionAsked: Boolean
+        get() = prefs.getBoolean("reminder_permission_asked", false)
+        set(v) { prefs.edit().putBoolean("reminder_permission_asked", v).apply() }
+
     // ---- animation, microphone, keyboard ----
     private val _orb = MutableStateFlow(app.talkto.design.OrbPrefs(prefs.getFloat("orb_speed", 1f).coerceIn(0.5f, 2f), prefs.getFloat("orb_glow", 1f).coerceIn(0f, 2f)))
     /** Speed (0.5..2) and glow (0..2) of the orb, as the desktop's animation settings. */

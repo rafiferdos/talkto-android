@@ -27,6 +27,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import app.talkto.ui.voice.rememberVoiceStarter
+import kotlinx.coroutines.launch
+import app.talkto.R
 
 object Routes {
     const val ONBOARDING = "onboarding"
@@ -37,6 +39,8 @@ object Routes {
     const val HISTORY = "history"
     const val WORDS = "words"
     const val LIVE = "live"
+    const val TASKS = "tasks?open={open}"
+    fun tasks(open: Long = 0) = "tasks?open=$open"
     const val NOTE = "note/{id}?kind={kind}&label={label}"
     fun note(id: Long) = "note/$id"
     fun newNote(kind: String, label: String?) = "note/0?kind=$kind&label=${Uri.encode(label.orEmpty())}"
@@ -51,13 +55,23 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val onLive = route == Routes.LIVE
     val recording = voiceState is VoiceState.Recording
+    // The Tasks page records for itself: its words go to a compact panel there, never to the live page.
+    val forTasks by voice.origin.collectAsStateWithLifecycle()
+    val tasksRecording = forTasks == app.talkto.voice.Origin.Tasks
+    val makeTasks: app.talkto.tasks.MakeTasksViewModel = hiltViewModel()
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Recording starts the live page, whoever started it (button, tile, notification tap). Going back keeps recording; the card on the screen behind returns here.
-    androidx.compose.runtime.LaunchedEffect(recording) { if (recording && !onLive) nav.navigate(Routes.LIVE) { launchSingleTop = true } }
+    androidx.compose.runtime.LaunchedEffect(recording) { if (recording && !onLive && !tasksRecording) nav.navigate(Routes.LIVE) { launchSingleTop = true } }
     androidx.compose.runtime.LaunchedEffect(request) {
         when (request) {
             // Already recording (the bubble, the notification): show the recording instead of starting another.
             is app.talkto.LaunchRequest.StartVoice -> { if (voice.state.value is VoiceState.Recording || voice.state.value is VoiceState.Transcribing) nav.navigate(Routes.LIVE) { launchSingleTop = true } else startVoice(); onRequestHandled() }
-            is app.talkto.LaunchRequest.ShowLive -> { if (voice.state.value is VoiceState.Recording || voice.state.value is VoiceState.Transcribing) nav.navigate(Routes.LIVE) { launchSingleTop = true }; onRequestHandled() }
+            is app.talkto.LaunchRequest.ShowLive -> {
+                if (voice.state.value is VoiceState.Recording || voice.state.value is VoiceState.Transcribing) nav.navigate(if (voice.origin.value == app.talkto.voice.Origin.Tasks) Routes.tasks() else Routes.LIVE) { launchSingleTop = true }
+                onRequestHandled()
+            }
+            is app.talkto.LaunchRequest.OpenTask -> { nav.navigate(Routes.tasks(request.id)) { launchSingleTop = true }; onRequestHandled() }
             is app.talkto.LaunchRequest.OpenNote -> { nav.navigate(Routes.note(request.id)); onRequestHandled() }
             null -> Unit
         }
@@ -91,6 +105,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 onSettings = { nav.navigate(Routes.SETTINGS) },
                 onHistory = { nav.navigate(Routes.HISTORY) },
                 onWords = { nav.navigate(Routes.WORDS) },
+                onTasks = { nav.navigate(Routes.tasks()) { launchSingleTop = true } },
             )
         }
         composable(Routes.LIVE) {
@@ -103,6 +118,12 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 },
                 onModels = { nav.navigate(Routes.MODELS) },
             )
+        }
+        composable(
+            Routes.TASKS,
+            arguments = listOf(navArgument("open") { type = NavType.LongType; defaultValue = 0L }),
+        ) { entry ->
+            app.talkto.ui.tasks.TasksRoute(onBack = { nav.popBackStack() }, openTask = entry.arguments?.getLong("open") ?: 0L)
         }
         composable(Routes.LABELS) { EditLabelsScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.HISTORY) { HistoryScreen(onBack = { nav.popBackStack() }, onSettings = { nav.navigate(Routes.SETTINGS) }) }
@@ -117,9 +138,15 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 navArgument("label") { type = NavType.StringType; defaultValue = "" },
             ),
         ) {
-            EditorScreen(onBack = { nav.popBackStack() }, onVoice = { id -> startVoice.append(id) }, onSettings = { nav.navigate(Routes.SETTINGS) })
+            EditorScreen(onBack = { nav.popBackStack() }, onVoice = { id -> startVoice.append(id) }, onSettings = { nav.navigate(Routes.SETTINGS) }, onMakeTasks = { text ->
+                scope.launch {
+                    val made = makeTasks.make(text)
+                    if (made is app.talkto.tasks.TaskCapture.Status.Added) nav.navigate(Routes.tasks()) { launchSingleTop = true }
+                    else android.widget.Toast.makeText(appContext, R.string.editor_make_tasks_none, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            })
         }
     }
-    VoiceHost(onOpenNote = { nav.navigate(Routes.note(it)) }, onOpenModels = { nav.navigate(Routes.MODELS) }, modifier = Modifier.align(Alignment.BottomCenter), onLivePage = onLive, onOpenLive = { nav.navigate(Routes.LIVE) { launchSingleTop = true } })
+    VoiceHost(onOpenNote = { nav.navigate(Routes.note(it)) }, onOpenModels = { nav.navigate(Routes.MODELS) }, modifier = Modifier.align(Alignment.BottomCenter), onLivePage = onLive || (tasksRecording && route?.startsWith("tasks") == true), onOpenLive = { nav.navigate(if (tasksRecording) Routes.tasks() else Routes.LIVE) { launchSingleTop = true } })
     }
 }

@@ -67,9 +67,16 @@ class HomeNotesTest {
 
     @Test fun the_new_note_button_offers_a_note_or_a_list() {
         fx.show(compose)
+        compose.onNodeWithContentDescription("Open navigation drawer").performClick()
         compose.onNodeWithTag("new-list").performClick()
         compose.waitUntil(3_000) { fx.created != null }
         assertEquals(NoteKind.List to null, fx.created)
+    }
+
+    @Test fun the_dock_s_right_button_opens_the_tasks_page() {   // 0.7 P8
+        fx.show(compose)
+        compose.onNodeWithTag("open-tasks").performClick()
+        compose.waitUntil(3_000) { fx.tasksOpened }
     }
 
     @Test fun a_note_made_inside_a_label_view_carries_that_label() {

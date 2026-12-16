@@ -39,6 +39,9 @@ class ReminderScheduler @Inject constructor(@ApplicationContext private val cont
         return true
     }
 
+    /** True when an alarm is set for task [id]. */
+    fun isSet(id: Long): Boolean = intent(id, "", PendingIntent.FLAG_NO_CREATE) != null
+
     fun cancel(id: Long) { intent(id, "", PendingIntent.FLAG_NO_CREATE)?.let { alarms.cancel(it); it.cancel() } }
 
     /** After a restart, an update, a clock or zone change or a change of the exact-alarm permission every alarm is set again from the saved tasks. */

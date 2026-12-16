@@ -59,7 +59,7 @@ sealed interface VoiceState {
      * [cleanupNote] is set when AI cleanup was on but did not apply: the note then holds the raw words.
      * A dictation made outside the app is kept only in the history: [noteId] is 0 and [dictationId] says which one.
      */
-    data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false, val cleanupNote: String? = null, val dictationId: Long = 0) : VoiceState
+    data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false, val cleanupNote: String? = null, val dictationId: Long = 0, val origin: Origin = Origin.App) : VoiceState
     /** [audioPath] is the recording when it was saved before the engine failed (so another model can hear it); [noteId] the note it was meant for. */
     data class Failed(val kind: Failure, val audioPath: String? = null, val noteId: Long? = null, val dictationId: Long = 0) : VoiceState
     data object NoModel : VoiceState
@@ -68,7 +68,7 @@ sealed interface VoiceState {
 enum class Failure { TooShort, Silent, Empty, Microphone, Engine, Language }
 
 /** Where a dictation was started. Inside the app it makes a note; from the bubble, the keyboard or the tile it goes to the history only. */
-enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile"), BubbleNote("app") }   // BubbleNote: recorded in the bubble but kept as a note, so its history row is a plain app dictation
+enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile"), BubbleNote("app"), Tasks("tasks") }   // BubbleNote: recorded in the bubble but kept as a note, so its history row is a plain app dictation
 
 /**
  * Records a voice note and turns it into a note: record (foreground service keeps it alive with the screen off), stop, transcribe,
@@ -111,7 +111,12 @@ class VoiceController @Inject constructor(
         get() = _appendTo.value
         set(v) { _appendTo.value = v }
     /** Who asked for the next (or current) recording; read when it is saved. */
-    @Volatile internal var origin: Origin = Origin.App
+    private val _origin = MutableStateFlow(Origin.App)
+    /** Who started the current (or last) recording: the Tasks page owns its recordings, so the live page, the recording card and the saved message stay out of it. */
+    val originFlow: StateFlow<Origin> = _origin
+    internal var origin: Origin
+        get() = _origin.value
+        set(v) { _origin.value = v }
     private val partialQueued = AtomicBoolean(false)
     /** Sentences closed but not yet transcribed: while any wait, the live preview is skipped so the final text is never delayed by it. */
     private val finalsPending = MutableStateFlow(0)
@@ -349,7 +354,9 @@ class VoiceController @Inject constructor(
         _state.value = VoiceState.Transcribing
         model = modelId
         val pcm = Wav.pcmOf(files.resolve(audioPath).readBytes())
-        val result = try { process(pcm, audioPath, noteId, Origin.App).also { if (it is VoiceState.Done && failedDictationId != 0L) dictations.delete(failedDictationId) } }
+        // a recording made for the Tasks page is heard again for the Tasks page, not turned into a note
+        val from = if (failedDictationId != 0L && dictations.get(failedDictationId)?.origin == Origin.Tasks.key) Origin.Tasks else Origin.App
+        val result = try { process(pcm, audioPath, noteId, from).also { if (it is VoiceState.Done && failedDictationId != 0L) dictations.delete(failedDictationId) } }
         catch (e: Exception) { VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audioPath, noteId, failedDictationId) }
         _state.value = result
         return result
@@ -413,7 +420,7 @@ class VoiceController @Inject constructor(
         val ms = Wav.durationMs(pcm.size)
         // Optional AI cleanup: any failure keeps the words as they were said, and says so.
         val vocabulary = dictations.words().map { it.replace }.filter { it.isNotBlank() }
-        val cleaned = spoken.takeIf { it.isNotBlank() }?.let { s -> cleanup?.takeIf { it.enabled }?.clean(s, app.talkto.model.AppKind.Document, voiceNote = true, vocabulary = vocabulary) }
+        val cleaned = spoken.takeIf { it.isNotBlank() && from != Origin.Tasks }?.let { s -> cleanup?.takeIf { it.enabled }?.clean(s, app.talkto.model.AppKind.Document, voiceNote = true, vocabulary = vocabulary) }
         val tail = cleaned?.takeIf { it.error == null }?.text ?: spoken
         val text = head?.then(tail) ?: tail
         val cleanupNote = cleaned?.error ?: lostNote
@@ -428,7 +435,7 @@ class VoiceController @Inject constructor(
         )
         val existing = target?.let { notes.get(it) }
         // From the bubble, the keyboard or the tile the words go to the history only (and the clipboard); only the app makes notes.
-        if (existing == null && from != Origin.App && from != Origin.BubbleNote) return VoiceState.Done(0, tone, cleanupNote = cleanupNote, dictationId = dictId)
+        if (existing == null && from != Origin.App && from != Origin.BubbleNote) return VoiceState.Done(0, tone, cleanupNote = cleanupNote, dictationId = dictId, origin = from)
         val noteAudio = files.voiceNoteAudioPath(text.take(30))
         val info = ModelCatalog.find(modelNow())
         if (existing != null) {

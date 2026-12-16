@@ -1,0 +1,381 @@
+package app.talkto.ui.tasks
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.talkto.R
+import app.talkto.design.LocalReducedMotion
+import app.talkto.design.TalktoMono
+import app.talkto.design.TalktoOrb
+import app.talkto.design.TalktoScreen
+import app.talkto.design.glass
+import app.talkto.design.glassSource
+import app.talkto.design.rememberGlass
+import app.talkto.design.ruleColor
+import app.talkto.model.OrbMode
+import app.talkto.model.Task
+import app.talkto.model.TaskGroups
+import app.talkto.tasks.TaskCapture
+import app.talkto.ui.voice.rememberVoiceStarter
+import app.talkto.voice.Origin
+import app.talkto.voice.VoiceState
+import com.composables.icons.lucide.Bell
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronUp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Repeat
+import com.composables.icons.lucide.Square
+import com.composables.icons.lucide.Trash2
+import kotlinx.coroutines.delay
+import java.time.ZoneId
+
+/** Opens the page for the app: the microphone permission is asked (with the notification one) before a recording starts. */
+@Composable
+fun TasksRoute(onBack: () -> Unit, openTask: Long = 0, vm: TasksViewModel = hiltViewModel()) {
+    val starter = rememberVoiceStarter({ vm.start() })
+    TasksScreen(vm, onBack, openTask, onMic = { starter() })
+}
+
+/** What the strip above the dock says for a few seconds: a batch of new tasks or a finished one, with Undo when there is something to take back. */
+private data class Strip(val text: String, val tag: String, val millis: Long, val onUndo: (() -> Unit)? = null)
+
+private fun hasNotifications(context: android.content.Context) =
+    Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMic: () -> Unit, permissionMissing: (() -> Boolean)? = null) {
+    val context = LocalContext.current
+    val zone = remember { ZoneId.systemDefault() }
+    val open by vm.open.collectAsStateWithLifecycle()
+    val done by vm.done.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    val voice by vm.voice.collectAsStateWithLifecycle()
+    val live by vm.live.collectAsStateWithLifecycle()
+    val origin by vm.origin.collectAsStateWithLifecycle()
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
+    val groups = remember(open, now) { open?.let { TaskGroups.of(it, now, zone) } }
+
+    var editing by remember { mutableStateOf<Task?>(null) }
+    var strip by remember { mutableStateOf<Strip?>(null) }
+    var highlight by remember { mutableStateOf(emptySet<Long>()) }
+    var showDone by rememberSaveable { mutableStateOf(false) }
+    var explain by remember { mutableStateOf(false) }
+    var field by rememberSaveable { mutableStateOf("") }
+    val reduced = LocalReducedMotion.current
+
+    /** The two reminder permissions are explained once, when the first reminder is made, and only if one is missing. */
+    fun explainReminders() { if (!vm.permissionExplained && (permissionMissing?.invoke() ?: !(hasNotifications(context) && vm.exactAlarms))) { vm.permissionExplained = true; explain = true } }
+
+    LaunchedEffect(openTask, open, done) { if (openTask > 0 && editing == null) editing = (open.orEmpty() + done).firstOrNull { it.id == openTask } }
+    LaunchedEffect(status) {
+        when (val st = status) {
+            is TaskCapture.Status.Added -> {
+                strip = Strip(context.resources.getQuantityString(R.plurals.tasks_added, st.ids.size, st.ids.size), "tasks-review", 6_000) { vm.undo(st.ids) }
+                highlight = st.ids.toSet()
+                vm.dismissStatus()
+                if (st.reminder) explainReminders()
+            }
+            is TaskCapture.Status.Nothing -> { strip = Strip(context.getString(R.string.tasks_nothing), "tasks-review", 4_000); vm.dismissStatus() }
+            else -> Unit
+        }
+    }
+    LaunchedEffect(highlight) { if (highlight.isNotEmpty()) { delay(1_600); highlight = emptySet() } }
+    LaunchedEffect(strip) { strip?.let { delay(it.millis); if (strip === it) strip = null } }
+
+    val glass = rememberGlass()
+    val headOverdue = stringResource(R.string.tasks_section_overdue); val headToday = stringResource(R.string.tasks_section_today); val headSomeday = stringResource(R.string.tasks_section_someday)
+    val recording = voice as? VoiceState.Recording
+    val mine = origin == Origin.Tasks
+    TalktoScreen(
+        stringResource(R.string.tasks_title), stringResource(R.string.navigate_back), onBack, Modifier.testTag("tasks-screen"),
+        floating = {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                strip?.let { s -> StripBar(s) { strip = null } }
+                if (mine && recording != null) LivePanel(live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), recording.seconds)
+                else if (status is TaskCapture.Status.Finding || (mine && voice is VoiceState.Transcribing)) FindingPanel()
+                Mic(glass, recording != null && mine, recording?.level ?: 0f, reduced, onMic, vm::stop)
+            }
+        },
+    ) { slot ->
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(slot.source.glassSource(glass).fillMaxSize(), listState, contentPadding = PaddingValues(top = slot.topPad + 8.dp, bottom = 220.dp)) {
+            item(key = "summary") {
+                val o = groups?.openCount ?: 0; val late = groups?.overdue?.size ?: 0
+                Text(
+                    if (late > 0) stringResource(R.string.tasks_summary_overdue, o, late) else stringResource(R.string.tasks_summary, o),
+                    Modifier.padding(horizontal = 20.dp).testTag("tasks-summary"), fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item(key = "field") {
+                OutlinedTextField(
+                    field, { field = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).testTag("task-new-field"), singleLine = true, shape = CircleShape,
+                    placeholder = { Text(stringResource(R.string.tasks_new_hint)) },
+                    trailingIcon = { IconButton({ vm.addTyped(field); field = "" }, Modifier.testTag("task-new-add")) { Icon(Lucide.Plus, stringResource(R.string.tasks_new_add)) } },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { vm.addTyped(field); field = "" }),
+                )
+            }
+            val g = groups
+            if (g != null && g.openCount == 0 && done.isEmpty()) item(key = "empty") {
+                Text(stringResource(R.string.tasks_empty), Modifier.padding(horizontal = 20.dp, vertical = 24.dp).testTag("tasks-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            }
+            if (g != null) {
+                if (g.overdue.isNotEmpty()) section(headOverdue, g.overdue, "overdue", now, zone, highlight, vm, { strip = it }, { editing = it }, inverseCount = true)
+                if (g.today.isNotEmpty()) section(headToday, g.today, "today", now, zone, highlight, vm, { strip = it }, { editing = it })
+                if (g.upcoming.isNotEmpty()) {
+                    item(key = "head-upcoming") { SectionHead(stringResource(R.string.tasks_section_upcoming), g.upcoming.sumOf { it.tasks.size }, "tasks-section-upcoming") }
+                    g.upcoming.forEach { day ->
+                        item(key = "day-${day.date}") { Text(day.date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.getDefault())), Modifier.padding(horizontal = 20.dp, vertical = 6.dp), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        items(day.tasks, key = { "t-${it.id}" }) { t -> TaskRow(t, now, zone, t.id in highlight, true, vm, { strip = it }, { editing = it }) }
+                    }
+                }
+                if (g.someday.isNotEmpty()) section(headSomeday, g.someday, "someday", now, zone, highlight, vm, { strip = it }, { editing = it })
+            }
+            if (done.isNotEmpty()) {
+                item(key = "head-done") { SectionHead(stringResource(R.string.tasks_section_done), done.size, "tasks-section-done", toggle = showDone) { showDone = !showDone } }
+                if (showDone) items(done, key = { "d-${it.id}" }) { t -> TaskRow(t, now, zone, false, false, vm, { strip = it }, { editing = it }) }
+            }
+        }
+    }
+
+    editing?.let { t -> TaskEditSheet(t, vm.exactAlarms, onDismiss = { editing = null }, onSave = { saved -> vm.save(saved) { s -> if (s.remindAt != null && t.remindAt == null) explainReminders() }; editing = null }, onDelete = { vm.delete(t); strip = Strip(context.getString(R.string.tasks_deleted), "tasks-snack", 5_000) { vm.restore(t) }; editing = null }) }
+    if (explain) ReminderPermissionSheet(vm.exactAlarms, onDismiss = { explain = false })
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    title: String, tasks: List<Task>, tag: String, now: Long, zone: ZoneId, highlight: Set<Long>, vm: TasksViewModel, show: (Strip) -> Unit, edit: (Task) -> Unit, inverseCount: Boolean = false,
+) {
+    item(key = "head-$tag") { SectionHead(title, tasks.size, "tasks-section-$tag", inverse = inverseCount) }
+    items(tasks, key = { "t-${it.id}" }) { t -> TaskRow(t, now, zone, t.id in highlight, false, vm, show, edit) }
+}
+
+@Composable
+private fun SectionHead(title: String, count: Int, tag: String, inverse: Boolean = false, toggle: Boolean? = null, onToggle: (() -> Unit)? = null) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(top = 18.dp).then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier).padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 40.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Box(if (inverse) Modifier.clip(RoundedCornerShape(50)).background(scheme.inverseSurface).padding(horizontal = 9.dp, vertical = 2.dp) else Modifier) {
+            Text("$count", fontFamily = TalktoMono, fontSize = 13.sp, color = if (inverse) scheme.inverseOnSurface else scheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.weight(1f))
+        if (toggle != null) Icon(if (toggle) Lucide.ChevronUp else Lucide.ChevronDown, null, tint = scheme.onSurfaceVariant)
+    }
+}
+
+/** One task: a check, the title, and a line of facts (when, bell, repeat, steps, priority), none of them coloured. Swipe right to finish, left to delete. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TaskRow(t: Task, now: Long, zone: ZoneId, highlighted: Boolean, underDay: Boolean, vm: TasksViewModel, show: (Strip) -> Unit, edit: (Task) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val box = rememberSwipeToDismissBoxState()
+    val flash by animateColorAsState(if (highlighted) scheme.surfaceContainerHighest else Color.Transparent, tween(if (LocalReducedMotion.current) 0 else 1_600), label = "task-flash")
+    SwipeToDismissBox(
+        box,
+        backgroundContent = {
+            val toEnd = box.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            Box(Modifier.fillMaxSize().background(scheme.surfaceContainerHighest).padding(horizontal = 24.dp), contentAlignment = if (toEnd) Alignment.CenterStart else Alignment.CenterEnd) {
+                Icon(if (toEnd) Lucide.Check else Lucide.Trash2, null, tint = scheme.onSurface)
+            }
+        },
+        enableDismissFromStartToEnd = !t.done,
+        onDismiss = { dir ->
+            if (dir == SwipeToDismissBoxValue.StartToEnd) {
+                vm.setDone(t, true); show(Strip(context.getString(R.string.tasks_completed), "tasks-snack", 5_000) { vm.setDone(t, false) })
+            } else if (dir == SwipeToDismissBoxValue.EndToStart) {
+                vm.delete(t); show(Strip(context.getString(R.string.tasks_deleted), "tasks-snack", 5_000) { vm.restore(t) })
+            }
+        },
+        modifier = Modifier.testTag("task-${t.id}"),
+    ) {
+        Column(Modifier.fillMaxWidth().background(scheme.background).background(flash)) {
+            Row(Modifier.fillMaxWidth().clickable { edit(t) }.heightIn(min = 56.dp).padding(end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(56.dp).clickable(onClickLabel = stringResource(if (t.done) R.string.tasks_uncheck else R.string.tasks_check)) { vm.toggle(t) }.testTag("task-check-${t.id}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.size(24.dp).clip(CircleShape).then(if (t.done) Modifier.background(scheme.onSurfaceVariant) else Modifier.border(BorderStroke(2.dp, scheme.outline), CircleShape)),
+                        contentAlignment = Alignment.Center,
+                    ) { if (t.done) Icon(Lucide.Check, null, Modifier.size(16.dp), tint = scheme.inverseOnSurface) }
+                }
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Text(
+                        t.title, maxLines = 2, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                        color = if (t.done) scheme.onSurfaceVariant else scheme.onSurface,
+                        textDecoration = if (t.done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                    )
+                    val due = TaskGroups.dueLabel(t, now, zone, underDay)
+                    if (due != null || t.remindAt != null || t.repeat != null || t.steps.isNotEmpty() || t.priority > 0) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (due != null) Text(due, Modifier.testTag("task-due-${t.id}"), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                        if (t.remindAt != null) Icon(Lucide.Bell, stringResource(R.string.tasks_bell), Modifier.size(14.dp).testTag("task-bell-${t.id}"), tint = scheme.onSurfaceVariant)
+                        if (t.repeat != null) Icon(Lucide.Repeat, stringResource(R.string.tasks_repeats), Modifier.size(14.dp).testTag("task-repeat-${t.id}"), tint = scheme.onSurfaceVariant)
+                        if (t.steps.isNotEmpty()) Text("${t.steps.size}", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                        if (t.priority > 0) Text("!".repeat(t.priority.coerceAtMost(3)), fontFamily = TalktoMono, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(start = 56.dp), color = ruleColor())
+        }
+    }
+}
+
+@Composable
+private fun StripBar(s: Strip, onGone: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().testTag(s.tag), shape = MaterialTheme.shapes.medium, color = scheme.inverseSurface) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(s.text, Modifier.weight(1f), color = scheme.inverseOnSurface, style = MaterialTheme.typography.bodyMedium)
+            s.onUndo?.let { undo -> TextButton({ undo(); onGone() }, Modifier.testTag("tasks-undo")) { Text(stringResource(R.string.tasks_undo), color = scheme.inversePrimary) } }
+        }
+    }
+}
+
+/** The words as they are heard, three lines at most, with the running time. The app stays on the Tasks page: this is the whole recording UI. */
+@Composable
+private fun LivePanel(text: String, seconds: Int) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().testTag("tasks-live-panel"), shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainerHigh) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            Text(
+                text.ifBlank { stringResource(R.string.tasks_listening) }, Modifier.weight(1f).testTag("tasks-live-text"), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.StartEllipsis,
+                style = MaterialTheme.typography.bodyLarge, color = if (text.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
+            )
+            Text("%d:%02d".format(seconds / 60, seconds % 60), fontFamily = TalktoMono, fontSize = 13.sp, color = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun FindingPanel() {
+    Surface(Modifier.fillMaxWidth().testTag("tasks-finding"), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Text(stringResource(R.string.tasks_finding) + "…", Modifier.padding(16.dp), fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The page's own microphone, a single orb on a glass pill: tap to start, tap to stop. */
+@Composable
+private fun Mic(glass: dev.chrisbanes.haze.HazeState, recording: Boolean, level: Float, reduced: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
+    Box(
+        Modifier.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).padding(8.dp)
+            .size(64.dp).clip(CircleShape).testTag(if (recording) "tasks-stop" else "tasks-mic")
+            .clickable(onClickLabel = stringResource(if (recording) R.string.tasks_stop else R.string.tasks_mic), onClick = if (recording) onStop else onStart)
+            .semantics { contentDescription = if (recording) "Stop" else "Add tasks by voice" },
+        contentAlignment = Alignment.Center,
+    ) {
+        TalktoOrb(level, Modifier.fillMaxSize(), mode = if (recording) OrbMode.Listening else OrbMode.Idle, animate = recording && !reduced)
+        if (recording) Icon(Lucide.Square, null, Modifier.size(20.dp), tint = Color.White)
+    }
+}
+
+// ---- the two reminder permissions ----------------------------------------------------------------------------------
+
+/** Shown with the first reminder, only when a permission is missing: notifications (Android 13 and up) and exact alarms (Android 12 and up). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReminderPermissionSheet(exactNow: Boolean, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
+    val notifications = remember(tick) { hasNotifications(context) }
+    val exact = remember(tick, exactNow) { Build.VERSION.SDK_INT < 31 || context.getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms() }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    androidx.compose.material3.ModalBottomSheet(onDismiss, Modifier.testTag("reminder-permission-sheet"), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Text(stringResource(R.string.reminder_permission_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+            PermissionRow(stringResource(R.string.reminder_permission_notifications), notifications, "perm-notifications") { if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            PermissionRow(stringResource(R.string.reminder_permission_alarms), exact, "perm-alarms") {
+                if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            Text(stringResource(R.string.reminder_permission_note), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onDismiss, Modifier.padding(top = 8.dp).testTag("perm-later")) { Text(stringResource(R.string.reminder_permission_later)) }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(name: String, allowed: Boolean, tag: String, onAllow: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        HorizontalDivider(color = ruleColor())
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(stringResource(if (allowed) R.string.reminder_permission_allowed else R.string.reminder_permission_needed), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (!allowed) TextButton(onAllow, Modifier.testTag(tag)) { Text(stringResource(R.string.reminder_permission_allow)) }
+        }
+    }
+}

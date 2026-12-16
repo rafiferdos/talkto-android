@@ -65,3 +65,12 @@ Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the
 | 0.7 P7 | Done on a notification | a repeating task is left open (its next time was set when the alarm fired); a one-off is marked done | otherwise Done would finish the next occurrence |
 | 0.7 P7 | tapping the notification opens the task | opens the app (the task id is in the intent extras, unused) | no Tasks page until P8 |
 | 0.7 P7 | the LLM eval uses the cleanup-catalogue models | only `qwen3:0.6b` of the catalogue is in this PC's Ollama; `qwen3:1.7b`, `gemma3:1b`, `llama3.2:1b` were run too and are labelled as not in the catalogue | no other catalogue model was downloaded |
+
+| 0.7 P8 | steps show "2/4" (done of total) | a step count only | a task's steps are plain text with no done state; the plan's schema (`steps` JSON list of strings) has nowhere to keep one |
+| 0.7 P8 | the dock shows the live panel "compact, no navigation" | the page stays, the app does not go to the live page; but if the person leaves the Tasks page while recording, the recording card opens the Tasks page again | one place to stop and see the words |
+| 0.7 P8 | the review strip and the swipe snackbar | one strip component with two tags (`tasks-review` for new tasks, `tasks-snack` for swipes); a new one replaces the old one | one undo at a time keeps the dock uncrowded |
+| 0.7 P8 | typed tasks | read with the plain reader only, not the model | a model call per typed line would make the field wait |
+| 0.7 P8 | notification tap opens the task | `LaunchRequest.OpenTask` opens the Tasks page with that task's edit sheet (fixes the P7 deviation) | |
+| 0.7 P8 | a recording with nothing to do in it | the plain reader turns any sentence into a task, so a chat sentence ("the weather is nice") becomes a task; only an empty reading ("um hmm") says "No task in that" | the model path returns an empty list for it, the plain reader does not judge meaning; Undo is on the strip |
+| 0.7 P8 | priority chips None, !, !!, !!! | 0 to 3; the reader and the model only use 0 to 2 | the third level is for the person |
+| 0.7 P8 | the permission sheet "when the first reminder is created" | once per install (`reminderPermissionAsked`), then the edit sheet only says "may be a few minutes late" | asking again every time is nagging; Settings (P11) gets the fix button |

@@ -77,6 +77,18 @@ Rule: never write `body` and `body_html` apart.
 
 `TalktoImeService.startRecording` pins the model (`pinned`). `stopAndType` hands the recording to `KeyboardDictation.run` (bug H): it uses the pinned model, saves the WAV before the engine hears it (not for password or no-history fields), keeps a `failed` history row when the engine fails, maps `UnsupportedLanguageException` to the language message and any other failure to the engine message (not the microphone). The service then only types the answer.
 
+## 6b. The Tasks page (0.7 P8)
+
+| Step | Symbol | What it does |
+|---|---|---|
+| Mic on the page | `TasksRoute` -> `rememberVoiceStarter` -> `TasksViewModel.start` -> `requestStart(origin = Origin.Tasks)` | Same permission and start path as a note. `VoiceController.originFlow` says the recording is the page's: `AppNav` does not open the live page, `VoiceHost` hides its card (on the Tasks page) and its "saved" message |
+| Saved | `persist` with `from = Tasks` | No AI cleanup, no note: a `tasks` history row and `Done(0, tone, dictationId, origin = Tasks)` |
+| Tasks made | `TaskCapture` (singleton collector of `controller.state`) | Once per `dictationId`: reads the dictation text, `acknowledge()`, `TaskExtractor.extract` (model, else plain reader), `TaskCapture.save` per draft (upsert + `ReminderScheduler.schedule`), `status = Added(ids, reminder)` |
+| Shown | `TasksScreen` | Collects `status`: strip "Added N tasks" with Undo (`TaskCapture.undo` deletes and cancels each alarm), row highlight, and the permission sheet when `reminder` and a permission is missing |
+| Typed | `TasksViewModel.addTyped` -> `TaskCapture.add(plain = true)` | Plain reader only |
+| Make tasks | Refine sheet row / editor menu -> `AppNav` `MakeTasksViewModel.make` | Model path on the note's text, then the Tasks page |
+| Notification tap | `ReminderReceiver` content intent -> `LaunchRequest.OpenTask` | Tasks page with that task's sheet |
+
 ## 7. Known bugs
 
 | Bug | What | Fix (commit) | Test |

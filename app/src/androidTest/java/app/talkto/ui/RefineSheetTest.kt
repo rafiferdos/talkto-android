@@ -88,10 +88,12 @@ class RefineSheetTest {
     private val applied = mutableListOf<Refinement>()
     private var hearAgain = 0
 
-    private fun show(r: Refiner, text: String = "um so i think we should go", audio: String? = null, canRewrite: Boolean = true) {
+    private val madeTasks = mutableListOf<String>()
+
+    private fun show(r: Refiner, text: String = "um so i think we should go", audio: String? = null, canRewrite: Boolean = true, withTasks: Boolean = false) {
         compose.setContent {
             TalktoTheme(ThemeSettings(dynamicColor = false)) {
-                RefineSheet(text, audio, "Title", true, canRewrite, { applied += it }, {}, onHearAgain = { hearAgain++ }, vm = RefineViewModel(r))
+                RefineSheet(text, audio, "Title", true, canRewrite, { applied += it }, {}, onHearAgain = { hearAgain++ }, vm = RefineViewModel(r), onMakeTasks = if (withTasks) ({ madeTasks += it }) else null)
             }
         }
         compose.waitUntil(5_000) { exists("refine-sheet") }
@@ -191,8 +193,16 @@ class RefineSheetTest {
         compose.onNodeWithTag("refine-action-polish").assertIsNotEnabled()
         compose.onNodeWithTag("refine-style-s1").assertIsNotEnabled()
         compose.onNodeWithTag("refine-run").assertIsNotEnabled()
-        assertFalse(exists("refine-action-tasks"))        // hidden until the task extractor exists
+        assertFalse(exists("refine-action-tasks"))        // no Tasks page wired in: the row is not offered
         assertTrue(calls.isEmpty())
+    }
+
+    @Test fun make_tasks_hands_the_text_to_the_tasks_page_and_closes_the_sheet() {   // 0.7 P8
+        show(refiner(), text = "buy milk tomorrow", withTasks = true)
+        tap("refine-action-tasks")
+        compose.waitUntil(3_000) { madeTasks.isNotEmpty() }
+        assertEquals(listOf("buy milk tomorrow"), madeTasks)
+        assertTrue("no rewrite was asked of the model", calls.isEmpty())
     }
 
     @Test fun a_translation_asks_for_room_to_write_bangla_and_goes_to_the_right_language() {

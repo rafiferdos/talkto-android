@@ -278,7 +278,8 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             is VoiceState.Recording -> { session = true; handled = null; timer?.cancel(); enterPhase(Phase.Listening) }
             VoiceState.Transcribing -> { session = true; timer?.cancel(); enterPhase(Phase.Working) }
             is VoiceState.Done -> {
-                if (session && !foreground) {
+                // the Tasks page makes tasks from its words: they are never copied or typed into another app
+                if (session && !foreground && s.origin != app.talkto.voice.Origin.Tasks) {
                     if (handled !== s) {
                         handled = s
                         val said = controller.lastText.ifBlank { controller.live.value.noteText() }

@@ -128,7 +128,7 @@ private val Actions = listOf(
  * The AI button's sheet: tell it what to change (typed or spoken), pick a quick action or one of your styles, then see the words that change
  * before anything is saved. Apply hands the text to [onApply] (the note or dictation being refined) and offers Undo. The text resets formatting;
  * tone is kept because the note's tone tags are untouched and are matched to the new words again.
- * [onHearAgain] closes the sheet and opens the model sheet; [onOpenSettings] opens Settings when no AI is set up; [onMakeTasks] is wired in 0.7 P8 (the extractor is `app.talkto.tasks.TaskExtractor`; it needs the Tasks page to show its result).
+ * [onHearAgain] closes the sheet and opens the model sheet; [onOpenSettings] opens Settings when no AI is set up; [onMakeTasks] receives the text for "Make tasks" (the app reads it with `app.talkto.tasks.TaskCapture` and opens the Tasks page); the row is hidden without it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -129,7 +129,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettings: (() -> Unit)? = null, vm: EditorViewModel = hiltViewModel()) {
+fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettings: (() -> Unit)? = null, vm: EditorViewModel = hiltViewModel(), onMakeTasks: ((String) -> Unit)? = null) {
     val s by vm.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
@@ -177,7 +177,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettin
     if (refine) app.talkto.refine.RefineSheet(
         text = if (s.kind == NoteKind.Text) s.body else s.items.joinToString("\n") { it.text },
         audioPath = s.audioPath, title = s.title, canTitle = true, canRewrite = s.kind == NoteKind.Text,
-        onApply = vm::applyRefinement, onDismiss = { refine = false }, onHearAgain = { modelSheet = true }, onOpenSettings = onSettings,
+        onApply = vm::applyRefinement, onDismiss = { refine = false }, onHearAgain = { modelSheet = true }, onOpenSettings = onSettings, onMakeTasks = onMakeTasks,
     )
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::addImage) }
     var colours by remember { mutableStateOf(false) }
@@ -256,6 +256,11 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettin
                         DropdownMenuItem(
                             text = { Text(stringResource(if (s.kind == NoteKind.Text) R.string.editor_to_list else R.string.editor_to_text)) },
                             onClick = { menu = false; vm.toggleKind() },
+                        )
+                        if (onMakeTasks != null) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.editor_make_tasks)) },
+                            modifier = Modifier.testTag("editor-make-tasks"),
+                            onClick = { menu = false; onMakeTasks(if (s.kind == NoteKind.Text) s.body else s.items.joinToString("\n") { it.text }) },
                         )
                         DropdownMenuItem(text = { Text(stringResource(R.string.action_trash)) }, onClick = { menu = false; vm.trashNote(); onBack() })
                     }

@@ -207,6 +207,48 @@ class LivePipelineTest {
         assertEquals(failed.audioPath, rows.single().audioPath)        // the same file, not a second copy
     }
 
+    // ---- 0.7 P8: a recording for the Tasks page ----
+
+    @Test fun a_recording_for_the_tasks_page_is_a_dictation_only_and_is_never_cleaned() = runBlocking {
+        val seen = mutableListOf<String>()
+        val c = cleaningController("tidied", seen)
+        c.origin = app.talkto.voice.Origin.Tasks
+        c.beginRecording()
+        withTimeout(20_000) { while (c.live.value.segments.size < 2) delay(40) }
+        c.stop()
+        val done = c.untilDone() as VoiceState.Done
+        assertEquals(app.talkto.voice.Origin.Tasks, done.origin)
+        assertEquals("no note is made for the Tasks page", 0, fx.repo.query(NoteFilter()).size)
+        assertEquals(0L, done.noteId)
+        assertTrue("the words were not sent to the cleanup model", seen.isEmpty())
+        val saved = dict.get(done.dictationId)!!
+        assertEquals("tasks", saved.origin)
+        assertEquals("I am so angry about this that is really truly hilarious to me", saved.text)
+    }
+
+    @Test fun a_tasks_recording_that_failed_is_heard_again_for_the_tasks_page_not_as_a_note() = runBlocking {
+        var broken = true
+        val inner = FakeSpeechEngine(script = script, pauseMs = 20)
+        val flaky = object : SpeechEngine {
+            override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult {
+                if (broken) throw EngineException("boom")
+                return inner.transcribe(pcm, modelId, language, partial)
+            }
+            override fun unload() = Unit
+        }
+        val c = controller(flaky)
+        c.origin = app.talkto.voice.Origin.Tasks
+        c.beginRecording(); delay(3200)
+        c.stop()
+        val failed = c.untilDone() as VoiceState.Failed
+        assertEquals("tasks", dict.get(failed.dictationId)!!.origin)
+        broken = false
+        val done = c.retryWith(failed.audioPath!!, "kitten-asr-small-enhanced", null, failed.dictationId) as VoiceState.Done
+        assertEquals(app.talkto.voice.Origin.Tasks, done.origin)
+        assertEquals(0, fx.repo.query(NoteFilter()).size)
+        assertEquals("tasks", dict.get(done.dictationId)!!.origin)
+    }
+
     @Test fun the_language_is_fixed_when_recording_starts() = runBlocking {   // bug F
         val seen = java.util.Collections.synchronizedList(mutableListOf<String?>())
         val inner = FakeSpeechEngine(script = script, pauseMs = 20)
@@ -262,7 +304,7 @@ class LivePipelineTest {
     // ---- AI cleanup ----
 
     private val settings = SettingsRepository(fx.context)
-    @After fun cleanupOff() { settings.language = "en"; settings.cleanupOn = false; settings.cleanupModel = "auto"; settings.cleanupSource = "device" }
+    @After fun cleanupOff() { settings.autoTitle = true; settings.language = "en"; settings.cleanupOn = false; settings.cleanupModel = "auto"; settings.cleanupSource = "device" }
 
     private fun cleaningController(reply: String?, seen: MutableList<String> = mutableListOf(), tidy: ((String) -> String)? = null): VoiceController {
         CleanupHardware.totalMb = 12_000
@@ -445,6 +487,7 @@ class LivePipelineTest {
 
     @Test fun the_edit_is_not_sent_to_cleanup_and_comes_out_exactly_as_typed() = runBlocking {
         val seen = mutableListOf<String>()
+        settings.autoTitle = false   // the title call would also reach the fake model, a moment after the note is saved
         val c = cleaningController(null, seen) { it.replaceFirstChar { c -> c.uppercase() } + "." }   // a light tidy of whatever it is given
         c.recordThenPause()
         assertTrue(c.editHead("  Typed head, no tidy (really)  "))
