@@ -42,3 +42,5 @@ Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the
 | 0.7 P1 | "Try another model" reuses `Refiner.hearAgain` | `VoiceController.retryWith` runs the normal `process` + `persist` on the saved WAV | the result must become a note and a dictation exactly as a live one does; `hearAgain` only returns text |
 | 0.7 P1 | the failed state on the live page offers "Try another model" | `VoiceHost`, behind the live page, shows it | the live page closes at once on `Failed` (it always did); the host draws every result message |
 | 0.7 P1 | no structural change to the IME service | the keyboard's dictation logic moved into `KeyboardDictation` | so bug H is testable on the emulator without an input connection |
+| 0.7 P4 | the format bar has a Quote button | no Quote button | compose-rich-editor 1.3.0 has no quote block (paragraph types are default, lists and code block; `blockquote` is not exported), so a quote would need a workaround the plan forbids |
+| 0.7 P4 | inline code and code-block are not distinguished | one `Code` button toggles an inline code span (`toggleCodeSpan`) | the plan asks for inline code only |

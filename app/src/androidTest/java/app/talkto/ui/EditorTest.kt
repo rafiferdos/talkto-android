@@ -144,7 +144,7 @@ class EditorTest {
         val v = vm(); show(v)
         compose.onNodeWithTag("editor-body").performTextInput("hello ")
         compose.onNodeWithTag("editor-format").performClick()
-        compose.onNodeWithTag("fmt-bold").performClick()
+        compose.onNodeWithTag("format-bold").performClick()
         compose.onNodeWithTag("editor-body").performTextInput("world")
         compose.waitUntil(15_000) { all().isNotEmpty() && all().single().bodyHtml?.contains("world") == true }
         val n = all().single()

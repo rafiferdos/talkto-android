@@ -73,11 +73,6 @@ import app.talkto.model.ToneStyle
 import com.mohamedrejeb.richeditor.ui.BasicRichTextEditor
 import kotlinx.coroutines.flow.drop
 
-/** Colours for text and for the highlighter: mid tones that read on both the dark and the light page. */
-internal val TextColours = listOf(Color(0xFFE5484D), Color(0xFFF76B15), Color(0xFF30A46C), Color(0xFF3E8FE8), Color(0xFF8E4EC6), Color(0xFF8B8D98))
-internal val Highlights = listOf(Color(0xFFFFD43B), Color(0xFF7EE0A0), Color(0xFF7CC4FF), Color(0xFFFF9DC9), Color(0xFFFFB27A))
-
-
 /**
  * The state of the note body's rich editor, loaded from [html] (or the plain [body] when the note was never formatted). It is loaded again only when
  * [rev] changes (Refine or a text/list switch put new words in), and never writes back until the person changes something, so opening a note does not touch it.
@@ -165,73 +160,5 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.paintEmoji(l: TextL
         val a = spanAlpha(t, start / len.coerceAtLeast(1).toFloat())
         val box = l.getBoundingBox(start)
         drawText(measurer, look.emoji, Offset(box.left - size * 0.35f, box.top - size * 0.45f), TextStyle(fontSize = (size / density).sp, color = Color.Black.copy(alpha = a)))
-    }
-}
-
-/** A row of formatting buttons for the body: style, colour, highlight, headings, lists, clear, undo. */
-@Composable
-internal fun FormatBar(state: RichTextState, modifier: Modifier = Modifier) {
-    val tint = MaterialTheme.colorScheme.onSurface
-    val on = MaterialTheme.colorScheme.primary
-    val cur = state.currentSpanStyle
-    val bold = cur.fontWeight == FontWeight.Bold
-    val italic = cur.fontStyle == FontStyle.Italic
-    val under = cur.textDecoration?.contains(TextDecoration.Underline) == true
-    val strike = cur.textDecoration?.contains(TextDecoration.LineThrough) == true
-    var colours by remember { mutableStateOf(false) }
-    var marks by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-        FormatButton(Lucide.Bold, R.string.fmt_bold, bold, "fmt-bold") { state.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold)) }
-        FormatButton(Lucide.Italic, R.string.fmt_italic, italic, "fmt-italic") { state.toggleSpanStyle(SpanStyle(fontStyle = FontStyle.Italic)) }
-        FormatButton(Lucide.Underline, R.string.fmt_underline, under, "fmt-underline") { state.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.Underline)) }
-        FormatButton(Lucide.Strikethrough, R.string.fmt_strike, strike, "fmt-strike") { state.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) }
-        Box {
-            FormatButton(Lucide.Palette, R.string.fmt_colour, cur.color != Color.Unspecified, "fmt-colour") { colours = true }
-            DropdownMenu(colours, { colours = false }) {
-                Swatches(TextColours, none = stringResource(R.string.fmt_none), onNone = { colours = false; clearColour(state) }) { colours = false; state.addSpanStyle(SpanStyle(color = it)) }
-            }
-        }
-        Box {
-            FormatButton(Lucide.Highlighter, R.string.fmt_highlight, cur.background != Color.Unspecified, "fmt-highlight") { marks = true }
-            DropdownMenu(marks, { marks = false }) {
-                Swatches(Highlights, none = stringResource(R.string.fmt_none), onNone = { marks = false; clearHighlight(state) }) { marks = false; state.addSpanStyle(SpanStyle(background = it.copy(alpha = 0.55f))) }
-            }
-        }
-        FormatButton(Lucide.Heading1, R.string.fmt_h1, state.currentParagraphStyle.let { false }, "fmt-h1") { state.setHeadingStyle(HeadingStyle.H1) }
-        FormatButton(Lucide.Heading2, R.string.fmt_h2, false, "fmt-h2") { state.setHeadingStyle(HeadingStyle.H2) }
-        FormatButton(Lucide.List, R.string.fmt_bullets, state.isUnorderedList, "fmt-bullets") { state.toggleUnorderedList() }
-        FormatButton(Lucide.ListOrdered, R.string.fmt_numbers, state.isOrderedList, "fmt-numbers") { state.toggleOrderedList() }
-        FormatButton(Lucide.RemoveFormatting, R.string.fmt_clear, false, "fmt-clear") { clearAll(state) }
-        FormatButton(Lucide.Undo2, R.string.fmt_undo, false, "fmt-undo", enabled = state.history.canUndo) { state.history.undo() }
-        FormatButton(Lucide.Redo2, R.string.fmt_redo, false, "fmt-redo", enabled = state.history.canRedo) { state.history.redo() }
-    }
-}
-
-private fun clearColour(state: RichTextState) { val c = state.currentSpanStyle.color; if (c != Color.Unspecified) state.removeSpanStyle(SpanStyle(color = c)) }
-private fun clearHighlight(state: RichTextState) { val b = state.currentSpanStyle.background; if (b != Color.Unspecified) state.removeSpanStyle(SpanStyle(background = b)) }
-private fun clearAll(state: RichTextState) {
-    clearColour(state); clearHighlight(state)
-    val s = state.currentSpanStyle
-    if (s.fontWeight == FontWeight.Bold) state.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold))
-    if (s.fontStyle == FontStyle.Italic) state.toggleSpanStyle(SpanStyle(fontStyle = FontStyle.Italic))
-    if (s.textDecoration?.contains(TextDecoration.Underline) == true) state.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.Underline))
-    if (s.textDecoration?.contains(TextDecoration.LineThrough) == true) state.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
-    state.setHeadingStyle(HeadingStyle.Normal)
-}
-
-@Composable
-private fun FormatButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, active: Boolean, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(44.dp).testTag(tag), enabled = enabled) {
-        Icon(icon, stringResource(label), Modifier.size(20.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f))
-    }
-}
-
-@Composable
-private fun Swatches(colours: List<Color>, none: String, onNone: () -> Unit, onPick: (Color) -> Unit) {
-    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        colours.forEachIndexed { i, c ->
-            Box(Modifier.size(28.dp).background(c, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).clickable { onPick(c) }.testTag("swatch-$i"))
-        }
-        Text(none, Modifier.clickable(onClick = onNone).padding(8.dp), style = MaterialTheme.typography.labelLarge)
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
@@ -91,9 +92,9 @@ class EditorToneLensTest {
         compose.waitUntil(5_000) { exists("editor-tone-layer") }
         compose.onNodeWithTag("editor-format").performClick()
         compose.onNodeWithTag("editor-body").performTextInputSelection(TextRange(0, 1))
-        compose.onNodeWithTag("fmt-colour").performClick()
-        compose.waitUntil(5_000) { exists("swatch-0") }
-        compose.onNodeWithTag("swatch-0").performClick()
+        compose.onNodeWithTag("format-colour").performScrollTo().performClick()
+        compose.waitUntil(5_000) { exists("format-swatch-red") }
+        compose.onNodeWithTag("format-swatch-red").performClick()
         compose.waitUntil(5_000) { v.state.value.bodyHtml?.contains("color") == true }
         val html = v.state.value.bodyHtml!!
         assertFalse(html, html.contains("background"))

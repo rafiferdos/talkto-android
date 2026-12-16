@@ -267,7 +267,13 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
         // bottom bar
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { bottomPx = it.height }) {
             HorizontalDivider(color = ruleColor())
-            if (format && s.kind == NoteKind.Text) FormatBar(body, Modifier.testTag("format-bar"))
+            val reducedMotion = app.talkto.design.LocalReducedMotion.current
+            val shift = with(density) { 12.dp.roundToPx() }
+            androidx.compose.animation.AnimatedVisibility(
+                (format || !body.selection.collapsed) && s.kind == NoteKind.Text,
+                enter = androidx.compose.animation.fadeIn(tween(220)) + (if (reducedMotion) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInVertically(tween(220)) { shift }),
+                exit = androidx.compose.animation.fadeOut(tween(140)),
+            ) { FormatBar(body, Modifier.testTag("format-bar")) }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     IconButton({ colours = true }) { Icon(Lucide.Palette, stringResource(R.string.action_colour), tint = text) }

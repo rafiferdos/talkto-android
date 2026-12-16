@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,8 +42,19 @@ class EditorShotsTest {
         save("lens-off")
     }
 
-    private fun save(name: String) {
+    @Test fun format_bar_open() {
+        val n = fx.note("Monday, the dentist", "I am so angry about the bill. The weather is fine today.") { copy(bodyHtml = "<p>I am so <b>angry</b> about the <span style=\"color: rgba(38, 117, 209, 1.0);\">bill</span>. The weather is fine today.</p>") }
+        val v = EditorViewModel(fx.repo, fx.files, fx.context, SavedStateHandle(mapOf("id" to n.id, "kind" to "Text", "label" to "")), fx.controller)
+        compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { CompositionLocalProvider(LocalFileStore provides fx.files) { EditorScreen(onBack = {}, vm = v) } } }
+        compose.waitUntil(5_000) { v.state.value.loaded }
+        compose.onNodeWithTag("editor-body").performTextInputSelection(androidx.compose.ui.text.TextRange(8, 13))
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("format-bar")).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(600); compose.waitForIdle()
+        save("format-bar", "p4")
+    }
+
+    private fun save(name: String, phase: String = "p3") {
         val dir = fx.context.getExternalFilesDir(null)!!.also { it.mkdirs() }
-        File(dir, "p3-$name.png").outputStream().use { compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        File(dir, "$phase-$name.png").outputStream().use { compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

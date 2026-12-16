@@ -215,6 +215,16 @@
     <string name="fmt_clear">Clear formatting</string>
     <string name="fmt_undo">Undo</string>
     <string name="fmt_redo">Redo</string>
+    <string name="fmt_h3">Small heading</string>
+    <string name="fmt_size">Text size</string>
+    <string name="fmt_code">Code</string>
+    <string name="fmt_link">Link</string>
+    <string name="fmt_default">Default</string>
+    <string name="fmt_link_add">Add a link</string>
+    <string name="fmt_link_edit">Edit link</string>
+    <string name="fmt_link_url">Address</string>
+    <string name="fmt_link_set">Set</string>
+    <string name="fmt_link_remove">Remove link</string>
     <string name="fmt_open">Formatting</string>
     <string name="editor_lens_show">Show tone</string>
     <string name="editor_lens_hide">Hide tone</string>
