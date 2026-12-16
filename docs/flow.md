@@ -72,7 +72,7 @@ Rule: never write `body` and `body_html` apart.
 
 ## 6. Keyboard (IME)
 
-`TalktoImeService.startRecording` pins the model (`pinned`); `stopAndType` uses it for the check and the transcription (bug H), maps `UnsupportedLanguageException` to the language message and any other failure to the engine message (not the microphone), and saves the WAV with the dictation (not for password or no-history fields).
+`TalktoImeService.startRecording` pins the model (`pinned`). `stopAndType` hands the recording to `KeyboardDictation.run` (bug H): it uses the pinned model, saves the WAV before the engine hears it (not for password or no-history fields), keeps a `failed` history row when the engine fails, maps `UnsupportedLanguageException` to the language message and any other failure to the engine message (not the microphone). The service then only types the answer.
 
 ## 7. Known bugs
 
@@ -80,12 +80,12 @@ Rule: never write `body` and `body_html` apart.
 |---|---|---|---|
 | A | appended words hidden, then lost (`body_html` stale) | `RichHtml`, `appendedTo` writes both (a726144) | `LivePipelineTest.words_dictated_into_a_formatted_note_show_in_its_html_too`, `P1Tests` |
 | B | stale editor overwrote the appended note | `observe`, read-only while recording, save only when dirty (a726144) | `EditorTest` (3 new) |
-| C | mic did nothing when notifications were denied | permission check by `checkSelfPermission` (a726144) | none (Compose permission launcher, reviewed by reading) |
-| D | audio lost when the engine failed | WAV written in `stop()`, `Failed(audioPath)`, `retryWith` (a726144) | `LivePipelineTest.when_the_engine_fails_...` |
+| C | mic did nothing when notifications were denied | permission check after the dialog by `granted(RECORD_AUDIO)`, injectable (a726144, 2a6156d) `VoiceStarterTest` (fake result registry) |
+| D | audio lost when the engine failed | WAV written in `stop()`, `Failed(audioPath, dictationId)`, a `failed` history row, `retryWith` replaces that row (a726144, 2a6156d) | `LivePipelineTest.when_the_engine_fails_...` |
 | E | appended audio dropped | `Wav.concat`, new file per append (a726144) | `LivePipelineTest.the_new_clip_is_added_...`, `P1Tests` |
 | F | language changed mid-recording | pinned in `beginRecording` (a726144) | `LivePipelineTest.the_language_is_fixed_...` |
 | G | live page read the wrong model for tone | `VoiceController.activeModel()` (a726144, ac6c145) | `LivePipelineTest.the_live_page_judges_tone_by_the_model_the_recording_started_with` |
-| H | IME picked the model twice, wrong error, no audio | pinned model, error mapping, WAV saved (a726144) | none (service; needs the phone, see phone-checklist) |
+| H | IME picked the model twice, wrong error, no audio | pinned model, error mapping, WAV saved, failed clip kept in history; moved into `KeyboardDictation` (a726144, 2a6156d) `KeyboardDictationTest` (the keyboard's logic is `KeyboardDictation`, the service only types its answer) |
 | I | Bangla sent to Kitten as English | `UnsupportedLanguageException`, `ModelStore.active` never returns a model that cannot speak the language ("" if none) (a726144, ac6c145) | `RoutingEngineTest`, `ModelStoreTest` |
 | J | a fast restart lost its target | locals in `stop()`, `appendTo` cleared before the result is published (a726144) | `LivePipelineTest.the_target_note_is_cleared_...` |
 | K | two engines stayed loaded | `RoutingSpeechEngine.route` unloads the other (a726144) | `RoutingEngineTest` |
@@ -94,7 +94,7 @@ Also fixed in the follow-up (ac6c145): dictation rows exported by `Interchange` 
 
 Also fixed in the follow-up: `EditorViewModel.save` could store a new note twice when a keystroke cancelled a save that had already inserted (now `NonCancellable`).
 
-Not fixed here (found while mapping, for later phases):
-- A keystroke typed in the few milliseconds between `Done` being published and the editor receiving the appended row sets `dirty`, which blocks the reload, and the next save writes the old body over the new words. Narrow (the live page opens the note on `Done`); the editor stays read-only only while the controller is Recording or Transcribing.
-- A failed append retried with another model goes to the target note again only if the failure carried it (`Failed.noteId`); the history row is created by `persist`, as for any dictation.
-- List notes appended by voice add the cleaned sentence as an item; tone for the item is not shown.
+Nothing is left open from the mapping:
+- The gap between "saved" and "shown" in the editor is closed: `EditorViewModel` stays locked (`recording`) from the start of a recording into the note until the stored note (new `rev`) is loaded, or the recording ended without saving. `EditorTest.the_editor_stays_locked_until_the_recorded_words_are_shown` records every state and fails (3 of 3) when the lock is released early.
+- After an engine failure the recording is a `failed` history row, so the bubble and the keyboard need no retry button of their own: History > Refine > Hear again reaches it.
+- A list note gets the dictated sentence as a new item; lists have no tone display by design (the tone lens in P3 is for text notes), so there is no tone to show for the item.
