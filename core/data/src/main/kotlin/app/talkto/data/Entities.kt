@@ -32,6 +32,9 @@ data class NoteRow(
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     val rev: Long = 0,
     @ColumnInfo(name = "body_html") val bodyHtml: String? = null,
+    /** The speech model that made the tone marks in [enrichText]; null for a typed note. */
+    val model: String? = null,
+    val language: String? = null,
 )
 
 @Entity(
@@ -103,6 +106,26 @@ data class WordRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(collate = ColumnInfo.NOCASE) val find: String,
     val replace: String,
+)
+
+@Entity(tableName = "tasks", indices = [Index(value = ["done_at", "due_at"], name = "idx_tasks_state")])
+data class TaskRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    @ColumnInfo(defaultValue = "") val detail: String = "",
+    /** A JSON list of strings. */
+    @ColumnInfo(defaultValue = "[]") val steps: String = "[]",
+    @ColumnInfo(name = "due_at") val dueAt: Long? = null,
+    @ColumnInfo(name = "due_has_time", defaultValue = "0") val dueHasTime: Boolean = false,
+    @ColumnInfo(name = "remind_at") val remindAt: Long? = null,
+    /** daily, weekdays, weekly or monthly. */
+    val repeat: String? = null,
+    @ColumnInfo(defaultValue = "0") val priority: Int = 0,
+    @ColumnInfo(name = "done_at") val doneAt: Long? = null,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "source_dictation_id") val sourceDictationId: Long? = null,
+    @ColumnInfo(defaultValue = "0") val sort: Int = 0,
 )
 
 /** A (note, label name) pair read back for a batch of notes. */

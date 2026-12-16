@@ -63,6 +63,19 @@ interface NoteDao {
 }
 
 @Dao
+interface TaskDao {
+    @Insert suspend fun insert(row: TaskRow): Long
+    @Update suspend fun update(row: TaskRow): Int
+    @Query("SELECT * FROM tasks WHERE id = :id") suspend fun get(id: Long): TaskRow?
+    @Query("SELECT * FROM tasks WHERE done_at IS NULL ORDER BY CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at, sort, id") suspend fun open(): List<TaskRow>
+    @Query("SELECT * FROM tasks WHERE done_at IS NOT NULL ORDER BY done_at DESC LIMIT :limit") suspend fun done(limit: Int): List<TaskRow>
+    @Query("SELECT * FROM tasks ORDER BY id") suspend fun all(): List<TaskRow>
+    @Query("SELECT * FROM tasks WHERE remind_at IS NOT NULL AND done_at IS NULL ORDER BY remind_at") suspend fun reminders(): List<TaskRow>
+    @Query("DELETE FROM tasks WHERE id = :id") suspend fun delete(id: Long): Int
+    @Query("SELECT COUNT(*) FROM tasks WHERE title = :title AND created_at = :createdAt") suspend fun sameCount(title: String, createdAt: Long): Int
+}
+
+@Dao
 interface DictationDao {
     @Insert suspend fun insert(row: DictationRow): Long
     @Query("SELECT * FROM dictations WHERE id = :id") suspend fun get(id: Long): DictationRow?

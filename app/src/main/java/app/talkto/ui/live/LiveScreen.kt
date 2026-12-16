@@ -107,7 +107,7 @@ class LiveViewModel @Inject constructor(
     val palette get() = OrbLook.paletteOf(settings.orbPalette)
 
     /** The demo engine writes toned sentences; a real model that does not sense tone (Tiny) gets a hint about it. */
-    val sensesTone get() = engine.isDemo(store.active(settings.language)) || ModelCatalog.find(store.active(settings.language))?.tones != false   // the model this recording uses, which Auto may have chosen
+    val sensesTone get() = controller.activeModel().let { m -> engine.isDemo(m) || ModelCatalog.find(m)?.tones != false }   // the model this recording uses (pinned when it started), not what Auto would pick now
 
     fun changeTextSp(v: Float) { textSp = v.coerceIn(28f, 64f); settings.liveTextSp = textSp }
     fun stop() = controller.stop()

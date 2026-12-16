@@ -18,6 +18,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import app.talkto.voice.VoiceState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -48,6 +54,8 @@ data class EditorState(
     val enrichText: String? = null,
     /** Key of the checklist row that should take the keyboard focus next. */
     val focusKey: Long? = null,
+    /** A voice recording is adding words to this note: it is read-only until they are saved. */
+    val recording: Boolean = false,
 ) {
     val isEmpty get() = title.isBlank() && body.isBlank() && items.all { it.text.isBlank() } && images.isEmpty()
 }
@@ -56,13 +64,14 @@ data class EditorState(
  * Edits one note. Every change is saved 600 ms after the last one (and at once on [flush]). A new note that is still empty is never
  * stored; an existing note emptied by the user goes to the trash. Rules carried over from the desktop editor.
  */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     private val notes: NoteRepository,
     private val files: FileStore,
     @ApplicationContext private val context: Context,
     saved: SavedStateHandle,
+    private val voice: app.talkto.voice.VoiceController,
 ) : ViewModel() {
     private val argId: Long = saved["id"] ?: 0L
     private val argKind: String = saved["kind"] ?: "Text"
@@ -78,6 +87,10 @@ class EditorViewModel @Inject constructor(
     /** True once the user left with an emptied existing note and it was trashed (the screen shows the message). */
     val trashedEmpty = MutableStateFlow(false)
 
+    /** Something the person did is not saved yet. A change that came from the database (a voice recording added words) is not one. */
+    @Volatile private var dirty = false
+    private var edits = 0
+
     init {
         viewModelScope.launch {
             val existing = if (argId != 0L) notes.get(argId) else null
@@ -89,11 +102,27 @@ class EditorViewModel @Inject constructor(
                 color = existing?.color ?: "Default", labels = existing?.labels ?: listOfNotNull(argLabel.ifBlank { null }),
                 images = existing?.images.orEmpty(), audioPath = existing?.audioPath, enrichText = existing?.enrichText, pinned = existing?.pinned ?: false, archived = existing?.archived ?: false,
             )
-            notes.observeLabels().collect { l -> _state.value = _state.value.copy(allLabels = l) }
+            launch { notes.observeLabels().collect { l -> _state.value = _state.value.copy(allLabels = l) } }
+            // Follow the stored note: while a voice recording adds to it the editor is read-only, and when it has saved the new words they are shown here
+            // (otherwise the next keystroke here would write the old text over them).
+            _state.map { it.id }.distinctUntilChanged().filter { it != 0L }.flatMapLatest { id ->
+                combine(notes.observe(id), voice.appendingTo, voice.state) { n, target, vs -> n to (target == id && (vs is VoiceState.Recording || vs is VoiceState.Transcribing)) }
+            }.collect { (n, recording) ->
+                if (_state.value.recording != recording) _state.value = _state.value.copy(recording = recording)
+                val have = original
+                if (n != null && have != null && n.rev != have.rev && !dirty && saveJob?.isActive != true) { original = n; _state.value = fromNote(n, _state.value) }
+            }
         }
     }
 
-    private fun change(f: (EditorState) -> EditorState) { _state.value = f(_state.value); scheduleSave() }
+    /** The editor's state for [n] as stored; the rich editor is told to reload. */
+    private fun fromNote(n: Note, old: EditorState) = old.copy(
+        kind = n.kind, title = n.title, body = n.body, bodyHtml = n.bodyHtml, bodyRev = old.bodyRev + 1,
+        items = n.items.map { EditItem(nextKey++, it.text, it.checked) }, color = n.color, labels = n.labels, images = n.images,
+        audioPath = n.audioPath, enrichText = n.enrichText, pinned = n.pinned, archived = n.archived, focusKey = null,
+    )
+
+    private fun change(f: (EditorState) -> EditorState) { if (_state.value.recording) return; dirty = true; edits++; _state.value = f(_state.value); scheduleSave() }
 
     fun setTitle(t: String) = change { it.copy(title = t) }
     fun setBody(t: String) = change { it.copy(body = t, bodyHtml = null) }
@@ -174,7 +203,8 @@ class EditorViewModel @Inject constructor(
 
     private suspend fun save(final: Boolean = false): Unit = lock.withLock {
         val s = _state.value
-        if (!s.loaded || deleted) return@withLock
+        if (!s.loaded || deleted || !dirty) return@withLock   // nothing changed here: leaving or pausing must not write the old text over a newer stored note
+        val seen = edits
         if (s.isEmpty) {
             if (s.id != 0L && final) { notes.trash(s.id); trashedEmpty.value = true }
             return@withLock
@@ -188,6 +218,7 @@ class EditorViewModel @Inject constructor(
             ),
         )
         original = saved
+        if (edits == seen) dirty = false
         if (s.id == 0L) _state.value = _state.value.copy(id = saved.id)
     }
 

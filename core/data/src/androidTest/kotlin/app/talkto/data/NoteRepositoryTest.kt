@@ -31,6 +31,26 @@ class NoteRepositoryTest {
     private fun note(title: String, body: String = "", kind: NoteKind = NoteKind.Text) = n(title, body, kind, clock)
     private suspend fun titles(f: NoteFilter = NoteFilter()) = s.query(f).map { it.title }
 
+    @Test fun observing_one_note_emits_again_when_it_changes_and_null_once_it_is_gone() = runTest {
+        val saved = s.upsert(note("Diary", "Monday"))
+        s.observe(saved.id).test {
+            assertEquals("Monday", awaitItem()!!.body)
+            clock.advance(Duration.ofMinutes(1))
+            s.upsert(saved.copy(body = "Monday\nTuesday"))
+            assertEquals("Monday\nTuesday", awaitItem()!!.body)
+            s.deletePermanently(saved.id)
+            assertNull(awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test fun a_notes_model_and_language_are_stored_and_updated() = runTest {
+        val saved = s.upsert(note("Voice").copy(model = "dolphin-small", language = "bn"))
+        assertEquals("dolphin-small", s.get(saved.id)!!.model)
+        s.upsert(saved.copy(model = "kitten-asr-small-enhanced", language = "en"))
+        assertEquals("en", s.get(saved.id)!!.language)
+    }
+
     @Test fun a_note_round_trips_with_items_labels_images_and_flags() = runTest {
         val saved = s.upsert(
             note("Groceries", kind = NoteKind.List).copy(

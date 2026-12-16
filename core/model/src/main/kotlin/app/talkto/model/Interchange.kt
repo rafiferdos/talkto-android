@@ -18,12 +18,12 @@ import java.util.UUID
 object Interchange {
     const val FORMAT = "talkto-export-v1"
 
-    class Snapshot(val notes: List<Note>, val dictations: List<DictationRecord>, val words: List<WordEntry>)
+    class Snapshot(val notes: List<Note>, val dictations: List<DictationRecord>, val words: List<WordEntry>, val tasks: List<Task> = emptyList())
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun encode(s: Snapshot, exportedAt: Instant, app: String): String = json.encodeToString(
-        File(FORMAT, exportedAt.toString(), app, s.notes.map(::noteDto), s.dictations.map(::dictationDto), s.words.map { WordDto(it.find, it.replace) }),
+        File(FORMAT, exportedAt.toString(), app, s.notes.map(::noteDto), s.dictations.map(::dictationDto), s.words.map { WordDto(it.find, it.replace) }, s.tasks.map(::taskDto)),
     )
 
     /** Reads an export. Every failure (not JSON, wrong format, a missing or malformed field, a bad date) is an IllegalArgumentException. */
@@ -33,7 +33,7 @@ object Interchange {
         val format = (root["format"] as? JsonPrimitive)?.contentOrNull
         require(format == FORMAT) { "unsupported export format: $format" }
         val f = json.decodeFromJsonElement<File>(root)
-        Snapshot(f.notes.map(::note), f.dictations.map(::dictation), f.words.map { WordEntry(it.find, it.replace) })
+        Snapshot(f.notes.map(::note), f.dictations.map(::dictation), f.words.map { WordEntry(it.find, it.replace) }, f.tasks.map(::task))
     } catch (e: IllegalArgumentException) {
         throw e                                  // includes SerializationException, which extends it, and the require above
     } catch (e: DateTimeException) {
@@ -43,6 +43,7 @@ object Interchange {
     @Serializable private class File(
         val format: String, val exportedUtc: String, val app: String,
         val notes: List<NoteDto> = emptyList(), val dictations: List<DictationDto> = emptyList(), val words: List<WordDto> = emptyList(),
+        val tasks: List<TaskDto> = emptyList(),
     )
 
     // Every field that an older or foreign writer might leave out has a default: the desktop has no uid, sortOrder or rev.
@@ -52,7 +53,13 @@ object Interchange {
         val sourceDictationId: Long? = null, val audioPath: String? = null, val enrichText: String? = null, val tone: String? = null,
         val sortOrder: Int = 0, val rev: Long = 0,
         val items: List<ItemDto> = emptyList(), val labels: List<String> = emptyList(), val images: List<String> = emptyList(),
-        val bodyHtml: String? = null,
+        val bodyHtml: String? = null, val model: String? = null, val language: String? = null,
+    )
+
+    @Serializable private class TaskDto(
+        val title: String, val detail: String = "", val steps: List<String> = emptyList(), val dueAt: Long? = null, val dueHasTime: Boolean = false,
+        val remindAt: Long? = null, val repeat: String? = null, val priority: Int = 0, val doneAt: Long? = null, val createdAt: Long = 0, val updatedAt: Long = 0,
+        val sourceDictationId: Long? = null, val sort: Int = 0,
     )
 
     @Serializable private class ItemDto(val text: String, val checked: Boolean)
@@ -66,8 +73,12 @@ object Interchange {
     private fun noteDto(n: Note) = NoteDto(
         n.uid, n.title, n.body, if (n.kind == NoteKind.List) "list" else "text", n.color, n.pinned, n.archived,
         n.trashedAt?.toString(), n.createdAt.toString(), n.updatedAt.toString(), n.sourceDictationId, n.audioPath, n.enrichText, n.tone,
-        n.sortOrder, n.rev, n.items.map { ItemDto(it.text, it.checked) }, n.labels, n.images, n.bodyHtml,
+        n.sortOrder, n.rev, n.items.map { ItemDto(it.text, it.checked) }, n.labels, n.images, n.bodyHtml, n.model, n.language,
     )
+
+    private fun taskDto(t: Task) = TaskDto(t.title, t.detail, t.steps, t.dueAt, t.dueHasTime, t.remindAt, t.repeat, t.priority, t.doneAt, t.createdAt, t.updatedAt, t.sourceDictationId, t.sort)
+
+    private fun task(d: TaskDto) = Task(0, d.title, d.detail, d.steps, d.dueAt, d.dueHasTime, d.remindAt, d.repeat, d.priority, d.doneAt, d.createdAt, d.updatedAt, d.sourceDictationId, d.sort)
 
     private fun note(d: NoteDto) = Note(
         id = 0, title = d.title, body = d.body, kind = if (d.kind == "list") NoteKind.List else NoteKind.Text,
@@ -76,7 +87,7 @@ object Interchange {
         // A path from a file is untrusted: one that could leave the storage folder would crash every later open of the note.
         sourceDictationId = d.sourceDictationId, audioPath = d.audioPath?.takeIf(FileStore::isSafeRelative), enrichText = d.enrichText, tone = d.tone,
         items = d.items.map { NoteItem(0, it.text, it.checked) }, labels = d.labels, images = d.images.filter(FileStore::isSafeRelative),
-        uid = d.uid.ifBlank { UUID.randomUUID().toString() }, sortOrder = d.sortOrder, rev = d.rev, bodyHtml = d.bodyHtml,
+        uid = d.uid.ifBlank { UUID.randomUUID().toString() }, sortOrder = d.sortOrder, rev = d.rev, bodyHtml = d.bodyHtml, model = d.model, language = d.language,
     )
 
     private fun dictationDto(r: DictationRecord) = DictationDto(

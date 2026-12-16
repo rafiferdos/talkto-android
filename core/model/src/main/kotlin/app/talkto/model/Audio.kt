@@ -54,6 +54,18 @@ object Wav {
 
     fun durationMs(pcmBytes: Int, sampleRate: Int = SAMPLE_RATE): Int = (pcmBytes * 1000L / (sampleRate * 2)).toInt()
 
+    /** A WAV file holding [wav] followed by the 16-bit [pcm] (both 16 kHz mono): a note's recording with a newly dictated clip added. */
+    fun concat(wav: ByteArray, pcm: ByteArray): ByteArray = toWavBytes(pcmOf(wav) + pcm)
+
+    /** The 16-bit little-endian samples of a 16 kHz mono WAV, as [toWavBytes] takes them. */
+    fun pcmOf(wav: ByteArray): ByteArray {
+        val old = parse(wav)
+        require(old.sampleRate == SAMPLE_RATE) { "The recording is not 16 kHz." }
+        val out = ByteBuffer.allocate(old.samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        for (f in old.samples) out.putShort((f * 32768f).toInt().coerceIn(-32768, 32767).toShort())   // exact: parse divided a 16-bit value by 32768
+        return out.array()
+    }
+
     /** Reads a 16-bit mono PCM WAV into floats in -1..1. Anything else is refused: the engine takes nothing else. */
     fun parse(bytes: ByteArray): ParsedWav {
         require(bytes.size >= 12 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" && String(bytes, 8, 4, Charsets.US_ASCII) == "WAVE") { "not a WAV file" }

@@ -52,6 +52,19 @@ class ModelStoreTest {
     private var server: TestServer? = null
     @After fun tearDown() { server?.close(); root.deleteRecursively() }
 
+    @Test fun the_active_model_always_speaks_the_language_and_is_empty_when_none_does() {   // 0.7 P1 bug I
+        val bangla = Pack("bangla-vosk", "bn", mapOf("m.bin" to "x"))
+        val store = ModelStore(context, root, listOf(bangla))
+        store.selected = "kitten-asr-small-enhanced"; store.autoProfile = "manual"
+        assertEquals("kitten-asr-small-enhanced", store.active("en"))
+        assertEquals("", store.active("bn"))                         // Kitten cannot, and no Bangla model is downloaded
+        File(root, "bn").mkdirs(); File(root, "bn/m.bin").writeText("x")
+        assertEquals("bangla-vosk", store.active("bn"))              // the downloaded Bangla model takes over
+        assertEquals("kitten-asr-small-enhanced", store.active("en"))
+        store.selected = "bangla-vosk"
+        assertEquals("", store.active("en"))                         // a Bangla-only choice cannot do English either
+    }
+
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
     private val big = ByteArray(3_000_000) { (it * 31).toByte() }
     private val small = "{\"format\":\"x\"}".toByteArray()

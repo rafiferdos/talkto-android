@@ -157,6 +157,10 @@
     <string name="voice_error_silent">Didn\'t hear anything. Check your microphone.</string>
     <string name="voice_error_empty">No speech detected.</string>
     <string name="voice_error_mic">The microphone is not available.</string>
+    <string name="voice_error_engine">The speech model failed. Your recording is kept.</string>
+    <string name="voice_error_language">This model cannot hear the language you chose. Pick a model that can, in Models.</string>
+    <string name="voice_try_model">Try another model</string>
+    <string name="editor_recording_into">Recording into this note…</string>
     <string name="voice_permission">talkto needs the microphone to record voice notes.</string>
     <string name="voice_unsupported">Speech recognition needs an ARM64 phone with dot-product support; this build uses a demo transcript instead.</string>
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -25,6 +26,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,8 +52,11 @@ import kotlinx.coroutines.delay
 import javax.inject.Inject
 
 @HiltViewModel
-class VoiceViewModel @Inject constructor(private val controller: VoiceController) : ViewModel() {
+class VoiceViewModel @Inject constructor(private val controller: VoiceController, private val refiner: app.talkto.refine.Refiner) : ViewModel() {
     val state = controller.state
+    /** Downloaded models that can hear the current language, for "Try another model". */
+    fun models() = refiner.models()
+    fun retry(audioPath: String, modelId: String, noteId: Long?) { viewModelScope.launch { controller.retryWith(audioPath, modelId, noteId) } }
     fun start(appendTo: Long? = null) = controller.requestStart(appendTo)
     fun stop() = controller.stop()
     fun acknowledge() = controller.acknowledge()
@@ -63,10 +71,11 @@ class VoiceStarter(private val go: (Long?) -> Unit) {
 @Composable
 fun rememberVoiceStarter(vm: VoiceViewModel = hiltViewModel()): VoiceStarter {
     var target by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.RECORD_AUDIO] == true) vm.start(target)
-    }
     val context = LocalContext.current
+    // Ask the system again, not the result map: when only the notification permission was missing, the map has no microphone entry at all.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) vm.start(target)
+    }
     return VoiceStarter { appendTo ->
         target = appendTo
         val needed = buildList {
@@ -99,10 +108,15 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
                 if (s.tone != null) stringResource(R.string.voice_saved_tone, s.tone) else stringResource(R.string.voice_saved),
                 stringResource(R.string.voice_open), { vm.acknowledge(); onOpenNote(s.noteId) }, vm::acknowledge,
             )
-            is VoiceState.Failed -> Message(
-                stringResource(when (s.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Microphone -> R.string.voice_error_mic; Failure.Engine -> R.string.voice_error_mic }),
-                stringResource(R.string.voice_dismiss), vm::acknowledge, vm::acknowledge,
-            )
+            is VoiceState.Failed -> {
+                var pick by remember { mutableStateOf(false) }
+                val retryable = s.kind == Failure.Engine && s.audioPath != null
+                Message(
+                    stringResource(when (s.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Microphone -> R.string.voice_error_mic; Failure.Engine -> R.string.voice_error_engine; Failure.Language -> R.string.voice_error_language }),
+                    stringResource(if (retryable) R.string.voice_try_model else R.string.voice_dismiss), if (retryable) ({ pick = true }) else vm::acknowledge, vm::acknowledge, autoDismiss = !retryable,
+                )
+                if (pick && s.audioPath != null) ModelPicker(vm.models(), { pick = false }) { vm.retry(s.audioPath, it, s.noteId); pick = false }
+            }
             VoiceState.NoModel -> Message(stringResource(R.string.voice_no_model), stringResource(R.string.voice_no_model_action), { vm.acknowledge(); onOpenModels() }, vm::acknowledge)
             VoiceState.Idle -> Unit
         }
@@ -115,8 +129,15 @@ private fun Card(onClick: () -> Unit, content: @Composable androidx.compose.foun
 ) { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp), content = content) }
 
 @Composable
-private fun Message(text: String, action: String, onAction: () -> Unit, onDismiss: () -> Unit) {
-    LaunchedEffect(text) { delay(6_000); onDismiss() }
+private fun ModelPicker(models: List<app.talkto.model.ModelInfo>, onDismiss: () -> Unit, onPick: (String) -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss, confirmButton = {}, dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.voice_dismiss)) } },
+    title = { Text(stringResource(R.string.voice_try_model)) },
+    text = { Column { models.forEach { m -> Text(m.name, Modifier.fillMaxWidth().clickable { onPick(m.id) }.padding(vertical = 12.dp).testTag("retry-${m.id}"), style = MaterialTheme.typography.bodyLarge) } } },
+)
+
+@Composable
+private fun Message(text: String, action: String, onAction: () -> Unit, onDismiss: () -> Unit, autoDismiss: Boolean = true) {
+    LaunchedEffect(text) { if (autoDismiss) { delay(6_000); onDismiss() } }
     Surface(Modifier.fillMaxWidth().testTag("voice-message"), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.inverseSurface) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyMedium)

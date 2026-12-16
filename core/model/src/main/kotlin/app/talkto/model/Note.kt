@@ -37,6 +37,10 @@ data class Note(
     val rev: Long = 0,
     /** The body with its formatting (colour, highlight, bold...) as HTML; [body] is always the same words as plain text, so search, export and cleanup never read this. Null for a note never formatted. */
     val bodyHtml: String? = null,
+    /** The speech model whose tone marks [enrichText] holds (null for a typed note); the editor shows the tone lens only when that model senses tone. */
+    val model: String? = null,
+    /** The language the note was spoken in ("en", "bn"...). */
+    val language: String? = null,
 ) {
     val isEmpty: Boolean
         get() = title.isBlank() && body.isBlank() && items.all { it.text.isBlank() } && images.isEmpty() && audioPath == null

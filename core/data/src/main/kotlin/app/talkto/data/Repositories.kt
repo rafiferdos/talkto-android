@@ -54,6 +54,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
                             title = n.title, body = n.body, kind = kindText(n.kind), color = color, pinned = n.pinned, archived = n.archived,
                             trashedUtc = n.trashedAt?.let(Iso::format), updatedUtc = now, sourceDictationId = n.sourceDictationId,
                             audioPath = n.audioPath, enrichText = n.enrichText, tone = n.tone, rev = old.rev + 1, bodyHtml = n.bodyHtml,
+                            model = n.model, language = n.language,
                         ),
                     )
                 }
@@ -64,7 +65,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
                         title = n.title, body = n.body, kind = kindText(n.kind), color = color, pinned = n.pinned, archived = n.archived,
                         trashedUtc = n.trashedAt?.let(Iso::format), createdUtc = if (n.id == 0L) now else Iso.format(n.createdAt), updatedUtc = now,
                         sourceDictationId = n.sourceDictationId, audioPath = n.audioPath, enrichText = n.enrichText, tone = n.tone,
-                        uid = n.uid, sortOrder = n.sortOrder, rev = n.rev + 1, bodyHtml = n.bodyHtml,
+                        uid = n.uid, sortOrder = n.sortOrder, rev = n.rev + 1, bodyHtml = n.bodyHtml, model = n.model, language = n.language,
                     ),
                 )
             }
@@ -130,7 +131,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
                 title = n.title, body = n.body, kind = kindText(n.kind), color = n.color, pinned = n.pinned, archived = n.archived,
                 trashedUtc = n.trashedAt?.let(Iso::format), createdUtc = Iso.format(n.createdAt), updatedUtc = Iso.format(n.updatedAt),
                 sourceDictationId = sourceDictationId, audioPath = n.audioPath, enrichText = n.enrichText, tone = n.tone,
-                uid = n.uid, sortOrder = n.sortOrder, rev = n.rev, bodyHtml = n.bodyHtml,
+                uid = n.uid, sortOrder = n.sortOrder, rev = n.rev, bodyHtml = n.bodyHtml, model = n.model, language = n.language,
             ),
         )
         replaceChildren(id, n)
@@ -143,6 +144,9 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
     suspend fun all(): List<Note> = load(dao.rows(RoomRawQuery("SELECT * FROM notes ORDER BY id")))
 
     suspend fun get(id: Long): Note? = dao.row(id)?.let { load(listOf(it)).firstOrNull() }
+
+    /** One note, again whenever anything about it changes (the editor reloads when a voice recording adds words to it). Null once it is gone. */
+    fun observe(id: Long): Flow<Note?> = db.invalidationTracker.createFlow("notes", "note_items", "labels", "note_labels", "note_images").map { get(id) }
 
     /** Notes for a view, pinned first, then manual order, then most recently edited. Search terms must all match title, body, an item or a label. */
     suspend fun query(f: NoteFilter, limit: Int = 2000): List<Note> {
@@ -225,7 +229,7 @@ class NoteRepository(private val db: TalktoDatabase, private val clock: Clock = 
                 audioPath = r.audioPath, enrichText = r.enrichText, tone = r.tone,
                 items = items[r.id].orEmpty().map { NoteItem(it.id, it.text, it.checked) },
                 labels = labels[r.id].orEmpty(), images = images[r.id].orEmpty(),
-                uid = r.uid, sortOrder = r.sortOrder, rev = r.rev, bodyHtml = r.bodyHtml,
+                uid = r.uid, sortOrder = r.sortOrder, rev = r.rev, bodyHtml = r.bodyHtml, model = r.model, language = r.language,
             )
         }
     }
@@ -317,11 +321,11 @@ class DictationRepository(private val db: TalktoDatabase) {
     )
 }
 
-class ImportResult(val notesAdded: Int, val notesSkipped: Int, val dictationsAdded: Int, val wordsAdded: Int)
+class ImportResult(val notesAdded: Int, val notesSkipped: Int, val dictationsAdded: Int, val wordsAdded: Int, val tasksAdded: Int = 0)
 
 /** Reads and writes `talkto-export-v1.json` (see docs/interchange.md). Importing never changes or deletes anything already here. */
-class BackupRepository(private val db: TalktoDatabase, private val notes: NoteRepository, private val dictations: DictationRepository) {
-    suspend fun snapshot(): Interchange.Snapshot = Interchange.Snapshot(notes.all(), dictations.all(), dictations.words())
+class BackupRepository(private val db: TalktoDatabase, private val notes: NoteRepository, private val dictations: DictationRepository, private val tasks: TaskRepository = TaskRepository(db)) {
+    suspend fun snapshot(): Interchange.Snapshot = Interchange.Snapshot(notes.all(), dictations.all(), dictations.words(), tasks.all())
 
     suspend fun export(app: String, now: Instant = Instant.now()): String = Interchange.encode(snapshot(), now, app)
 
@@ -338,10 +342,12 @@ class BackupRepository(private val db: TalktoDatabase, private val notes: NoteRe
             }
             var added = 0
             for (n in s.notes) if (notes.importNote(n, n.sourceDictationId?.let(idMap::get))) added++
+            var tasksAdded = 0
+            for (t in s.tasks) if (tasks.importTask(t.copy(sourceDictationId = t.sourceDictationId?.let(idMap::get)))) tasksAdded++
             val have = dictations.words().map { it.find.lowercase() }.toMutableSet()
             var words = 0
             for (w in s.words) if (w.find.isNotBlank() && have.add(w.find.lowercase())) { dictations.addWord(w.find, w.replace); words++ }
-            ImportResult(added, s.notes.size - added, dictationsAdded, words)
+            ImportResult(added, s.notes.size - added, dictationsAdded, words, tasksAdded)
         }
     }
 }

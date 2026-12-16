@@ -3,6 +3,8 @@ package app.talkto.ui
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.data.DictationRepository
 import app.talkto.model.EngineException
+import app.talkto.model.Wav
+import kotlinx.coroutines.launch
 import app.talkto.model.NoteFilter
 import app.talkto.model.TranscriptionResult
 import app.talkto.speech.DemoSource
@@ -153,6 +155,85 @@ class LivePipelineTest {
         assertEquals(1, fx.repo.query(NoteFilter()).size)   // no second note
     }
 
+    @Test fun words_dictated_into_a_formatted_note_show_in_its_html_too() = runBlocking {   // 0.7 P1 bug A: the editor loads the HTML first, so the new words were invisible and then lost
+        val note = fx.note("Diary", "Monday was fine.") { copy(bodyHtml = "<p><b>Monday</b> was fine.</p>") }
+        speakInto(note.id)
+        val after = fx.repo.get(note.id)!!
+        assertEquals("<p><b>Monday</b> was fine.</p><p>I am so angry about this</p>", after.bodyHtml)
+        assertEquals("Monday was fine.\nI am so angry about this", after.body)
+    }
+
+    @Test fun the_new_clip_is_added_to_the_notes_recording_and_the_old_file_goes() = runBlocking {   // bug E
+        val oldPath = fx.files.voiceNoteAudioPath("diary").also { fx.files.file(it).writeBytes(Wav.toWavBytes(ByteArray(Wav.BYTES_PER_SECOND))) }   // one second
+        val note = fx.note("Diary", "Monday was fine.") { copy(audioPath = oldPath) }
+        speakInto(note.id)
+        val after = fx.repo.get(note.id)!!
+        assertTrue("the note points at a new file", after.audioPath != oldPath)
+        assertTrue("one second before plus what was just said", Wav.parse(fx.files.resolve(after.audioPath!!).readBytes()).samples.size > Wav.SAMPLE_RATE * 2)
+        assertTrue("the old file is deleted", !fx.files.file(oldPath).exists())
+    }
+
+    @Test fun a_new_voice_note_records_its_model_and_language_and_an_appended_one_keeps_them() = runBlocking {
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
+        c.beginRecording()
+        withTimeout(20_000) { while (c.live.value.segments.isEmpty()) delay(40) }
+        c.stop()
+        val note = fx.repo.get((c.untilDone() as VoiceState.Done).noteId)!!
+        assertEquals("en", note.language); assertTrue(note.model!!.isNotEmpty())
+    }
+
+    @Test fun when_the_engine_fails_the_recording_is_kept_and_another_model_can_hear_it() = runBlocking {   // bug D
+        var broken = true
+        val inner = FakeSpeechEngine(script = script, pauseMs = 20)
+        val flaky = object : SpeechEngine {
+            override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult {
+                if (broken) throw EngineException("boom")
+                return inner.transcribe(pcm, modelId, language, partial)
+            }
+            override fun unload() = Unit
+        }
+        val c = controller(flaky)
+        c.beginRecording(); delay(3200)
+        c.stop()
+        val failed = c.untilDone() as VoiceState.Failed
+        assertEquals(app.talkto.voice.Failure.Engine, failed.kind)
+        assertTrue("the recording is on disk", failed.audioPath != null && fx.files.file(failed.audioPath!!).length() > Wav.HEADER_SIZE)
+        broken = false
+        val done = c.retryWith(failed.audioPath!!, "kitten-asr-small-enhanced") as VoiceState.Done
+        assertTrue(fx.repo.get(done.noteId)!!.body.isNotBlank())
+        assertEquals(failed.audioPath, dict.search(null).single().audioPath)   // the same file, not a second copy
+    }
+
+    @Test fun the_language_is_fixed_when_recording_starts() = runBlocking {   // bug F
+        val seen = java.util.Collections.synchronizedList(mutableListOf<String?>())
+        val inner = FakeSpeechEngine(script = script, pauseMs = 20)
+        val spy = object : SpeechEngine {
+            override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult { seen += language; return inner.transcribe(pcm, modelId, language, partial) }
+            override fun unload() = Unit
+            override fun isDemo(modelId: String) = true
+        }
+        settings.language = "en"
+        val c = VoiceController(fx.context, fx.repo, dict, fx.files, spy, ModelStore(fx.context), settings).also { it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) } }
+        c.beginRecording(); delay(300)
+        settings.language = "bn"   // changed in Settings while talking
+        withTimeout(20_000) { while (c.live.value.segments.isEmpty()) delay(40) }
+        c.stop(); c.untilDone()
+        assertTrue("$seen", seen.isNotEmpty() && seen.all { it == "en" })
+    }
+
+    @Test fun the_target_note_is_cleared_before_the_result_is_visible_so_a_quick_restart_keeps_its_own() = runBlocking {   // bug J
+        val note = fx.note("Diary", "Monday was fine.")
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 30))
+        c.appendTo = note.id
+        var targetWhenDone: Long? = -1
+        val watcher = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { c.state.collect { if (it is VoiceState.Done) targetWhenDone = c.appendingTo.value } }
+        c.beginRecording()
+        withTimeout(20_000) { while (c.live.value.segments.isEmpty()) delay(40) }
+        c.stop(); c.untilDone()
+        watcher.cancel()
+        assertEquals(null, targetWhenDone)
+    }
+
     @Test fun continuing_a_list_by_voice_adds_an_item() = runBlocking {
         val list = fx.list("Shopping", "milk")
         speakInto(list.id)
@@ -163,7 +244,7 @@ class LivePipelineTest {
     // ---- AI cleanup ----
 
     private val settings = SettingsRepository(fx.context)
-    @After fun cleanupOff() { settings.cleanupOn = false; settings.cleanupModel = "auto"; settings.cleanupSource = "device" }
+    @After fun cleanupOff() { settings.language = "en"; settings.cleanupOn = false; settings.cleanupModel = "auto"; settings.cleanupSource = "device" }
 
     private fun cleaningController(reply: String?): VoiceController {
         CleanupHardware.totalMb = 12_000

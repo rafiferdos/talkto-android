@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.talkto.R
+import app.talkto.model.RichHtml
 import com.composables.icons.lucide.Bold
 import com.composables.icons.lucide.Heading1
 import com.composables.icons.lucide.Heading2
@@ -60,8 +61,6 @@ import kotlinx.coroutines.flow.drop
 internal val TextColours = listOf(Color(0xFFE5484D), Color(0xFFF76B15), Color(0xFF30A46C), Color(0xFF3E8FE8), Color(0xFF8E4EC6), Color(0xFF8B8D98))
 internal val Highlights = listOf(Color(0xFFFFD43B), Color(0xFF7EE0A0), Color(0xFF7CC4FF), Color(0xFFFF9DC9), Color(0xFFFFB27A))
 
-/** The words of the plain body for a note that was never formatted: escaped, one paragraph per line. */
-internal fun htmlOfPlain(text: String): String = text.split('\n').joinToString("") { "<p>" + it.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</p>" }
 
 /**
  * The state of the note body's rich editor, loaded from [html] (or the plain [body] when the note was never formatted). It is loaded again only when
@@ -73,7 +72,7 @@ internal fun rememberBodyState(loaded: Boolean, html: String?, body: String, rev
     var baseline by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(loaded, rev) {   // not the note id: a new note gets its id on the first save, and that must not reload what is being typed
         if (!loaded) return@LaunchedEffect
-        state.setHtml(html ?: htmlOfPlain(body))
+        state.setHtml(html ?: RichHtml.ofPlain(body))
         baseline = state.toHtml()
     }
     LaunchedEffect(state) {
@@ -87,11 +86,11 @@ internal fun rememberBodyState(loaded: Boolean, html: String?, body: String, rev
 
 /** The editable body: a rich text field with a hint while empty. Its test tag is "editor-body". */
 @Composable
-internal fun RichBody(state: RichTextState, hint: String, text: Color, hintColor: Color, modifier: Modifier = Modifier) {
+internal fun RichBody(state: RichTextState, hint: String, text: Color, hintColor: Color, modifier: Modifier = Modifier, readOnly: Boolean = false) {
     val style = MaterialTheme.typography.bodyLarge
     Box(modifier.padding(vertical = 4.dp)) {
         if (state.annotatedString.text.isEmpty()) Text(hint, style = style, color = hintColor)
-        BasicRichTextEditor(state, Modifier.fillMaxWidth().testTag("editor-body"), textStyle = style.copy(color = text), cursorBrush = SolidColor(text))
+        BasicRichTextEditor(state, Modifier.fillMaxWidth().testTag("editor-body"), textStyle = style.copy(color = text), cursorBrush = SolidColor(text), readOnly = readOnly)
     }
 }
 

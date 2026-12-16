@@ -135,7 +135,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
         val (plain, html) = when {
             showTones -> CopyText.tonesPlain(runs, toneTheme) to CopyText.tonesHtml(runs, toneTheme)
             s.kind == NoteKind.Text -> body.annotatedString.text to body.toHtml()
-            else -> s.items.filter { it.text.isNotBlank() }.joinToString("\n") { (if (it.checked) "[x] " else "[ ] ") + it.text }.let { t -> t to htmlOfPlain(t) }
+            else -> s.items.filter { it.text.isNotBlank() }.joinToString("\n") { (if (it.checked) "[x] " else "[ ] ") + it.text }.let { t -> t to app.talkto.model.RichHtml.ofPlain(t) }
         }
         CopyText.put(context, plain, html)
         android.widget.Toast.makeText(context, R.string.editor_copied, android.widget.Toast.LENGTH_SHORT).show()
@@ -170,10 +170,13 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
                     }
                 }
             }
+            if (s.recording) item(key = "recording") {
+                Text(stringResource(R.string.editor_recording_into), Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("editor-recording"), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+            }
             item(key = "title") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (s.color != "Default") { Box(Modifier.width(5.dp).height(34.dp).background(tape, RoundedCornerShape(3.dp))); Spacer(Modifier.width(14.dp)) }
-                    Field(s.title, vm::setTitle, stringResource(R.string.editor_title_hint), MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), text, secondary, Modifier.weight(1f), tag = "editor-title")
+                    Field(s.title, vm::setTitle, stringResource(R.string.editor_title_hint), MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), text, secondary, Modifier.weight(1f), tag = "editor-title", readOnly = s.recording)
                 }
             }
             if (s.audioPath != null || s.enrichText != null) item(key = "voice") { Box(Modifier.padding(top = 12.dp)) { VoiceNotePanel(s.audioPath, s.enrichText) } }
@@ -187,7 +190,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
                 if (showTones) androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp).clickable { tonesChosen = false }.testTag("tone-runs")) {
                     app.talkto.design.ToneRunList(runs, 18.sp, text)
                 }
-                else RichBody(body, stringResource(R.string.editor_body_hint), text, secondary, Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp))
+                else RichBody(body, stringResource(R.string.editor_body_hint), text, secondary, Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp), readOnly = s.recording)
             } else {
                 items(s.items.filter { !it.checked }, key = { it.key }) { item -> Row(item, vm, s.focusKey, text, secondary) }
                 item(key = "add") {
@@ -235,7 +238,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
                 }
                 if (s.kind == NoteKind.Text && !showTones) IconButton({ format = !format }, Modifier.testTag("editor-format")) { Icon(Lucide.Type, stringResource(R.string.fmt_open), tint = if (format) scheme.primary else text) }
                 IconButton({ refine = true }, Modifier.testTag("editor-refine")) { Icon(Lucide.Sparkles, stringResource(R.string.refine_open), tint = text) }
-                if (onVoice != null && s.id != 0L) IconButton({ scope.launch { vm.flush(); onVoice(s.id) } }, Modifier.testTag("editor-voice")) { Icon(Lucide.Mic, stringResource(R.string.editor_continue_voice), tint = text) }
+                if (onVoice != null && s.id != 0L) IconButton({ scope.launch { vm.flush(); onVoice(s.id) } }, Modifier.testTag("editor-voice"), enabled = !s.recording) { Icon(Lucide.Mic, stringResource(R.string.editor_continue_voice), tint = text) }
                 IconButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Icon(Lucide.Image, stringResource(R.string.editor_add_image), tint = text) }
                 Box {
                     IconButton({ labels = true }) { Icon(Lucide.Tag, stringResource(R.string.editor_labels), tint = text) }
@@ -255,10 +258,10 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, vm: Edit
 }
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, hint: String, style: androidx.compose.ui.text.TextStyle, text: androidx.compose.ui.graphics.Color, hintColor: androidx.compose.ui.graphics.Color, modifier: Modifier, tag: String, singleLine: Boolean = false) {
+private fun Field(value: String, onChange: (String) -> Unit, hint: String, style: androidx.compose.ui.text.TextStyle, text: androidx.compose.ui.graphics.Color, hintColor: androidx.compose.ui.graphics.Color, modifier: Modifier, tag: String, singleLine: Boolean = false, readOnly: Boolean = false) {
     Box(modifier.padding(vertical = 4.dp)) {
         if (value.isEmpty()) Text(hint, style = style, color = hintColor)
-        BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag(tag), textStyle = style.copy(color = text), cursorBrush = SolidColor(text), singleLine = singleLine)
+        BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag(tag), textStyle = style.copy(color = text), cursorBrush = SolidColor(text), singleLine = singleLine, readOnly = readOnly)
     }
 }
 

@@ -28,7 +28,7 @@ class EditorTest {
     private val fx = HomeFixture()
 
     private fun vm(id: Long = 0, kind: String = "Text", label: String = "") =
-        EditorViewModel(fx.repo, fx.files, fx.context, SavedStateHandle(mapOf("id" to id, "kind" to kind, "label" to label)))
+        EditorViewModel(fx.repo, fx.files, fx.context, SavedStateHandle(mapOf("id" to id, "kind" to kind, "label" to label)), fx.controller)
 
     private fun show(vm: EditorViewModel) = compose.setContent {
         TalktoTheme(ThemeSettings(dynamicColor = false)) { CompositionLocalProvider(LocalFileStore provides fx.files) { EditorScreen(onBack = {}, vm = vm) } }
@@ -43,6 +43,40 @@ class EditorTest {
         compose.waitUntil(15_000) { all().size == 1 }
         val n = all().single()
         assertEquals("Plan", n.title); assertEquals("buy milk", n.body)
+    }
+
+    @Test fun words_a_voice_recording_added_are_shown_and_not_written_over() {   // 0.7 P1 bug B
+        val n = fx.note("Diary", "Monday")
+        val v = vm(n.id); show(v)
+        compose.waitUntil(3_000) { v.state.value.loaded }
+        runBlocking { fx.repo.upsert(fx.repo.get(n.id)!!.copy(body = "Monday\nTuesday", bodyHtml = "<p>Monday</p><p>Tuesday</p>")) }   // what the controller does after a recording
+        compose.waitUntil(5_000) { v.state.value.body == "Monday\nTuesday" }
+        runBlocking { v.flush() }
+        assertEquals("Monday\nTuesday", all().single().body)
+    }
+
+    @Test fun leaving_a_note_that_was_not_changed_writes_nothing() {
+        val n = fx.note("Same", "text")
+        val v = vm(n.id); show(v)
+        compose.waitUntil(3_000) { v.state.value.loaded }
+        val rev = all().single().rev
+        runBlocking { v.flush() }
+        assertEquals(rev, all().single().rev)
+    }
+
+    @Test fun while_a_recording_adds_to_the_note_it_is_read_only() {
+        val n = fx.note("Diary", "Monday")
+        val v = vm(n.id); show(v)
+        compose.waitUntil(3_000) { v.state.value.loaded }
+        fx.controller.appendTo = n.id
+        fx.controller.beginRecording()
+        try {
+            compose.waitUntil(5_000) { v.state.value.recording }
+            compose.onNodeWithTag("editor-recording").assertExists()
+            compose.runOnUiThread { v.setTitle("changed") }
+            assertEquals("Diary", v.state.value.title)
+        } finally { fx.controller.discard() }
+        compose.waitUntil(5_000) { !v.state.value.recording }
     }
 
     @Test fun a_new_note_left_empty_is_never_stored() {

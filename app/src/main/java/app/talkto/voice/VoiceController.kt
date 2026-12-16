@@ -17,6 +17,9 @@ import app.talkto.model.Segmenter
 import app.talkto.model.Span
 import app.talkto.model.Titles
 import app.talkto.model.Note
+import app.talkto.model.ModelCatalog
+import app.talkto.model.RichHtml
+import app.talkto.model.UnsupportedLanguageException
 import app.talkto.model.Wav
 import app.talkto.model.WordList
 import app.talkto.speech.DemoSource
@@ -53,11 +56,12 @@ sealed interface VoiceState {
      * A dictation made outside the app is kept only in the history: [noteId] is 0 and [dictationId] says which one.
      */
     data class Done(val noteId: Long, val tone: String?, val appended: Boolean = false, val cleanupNote: String? = null, val dictationId: Long = 0) : VoiceState
-    data class Failed(val kind: Failure) : VoiceState
+    /** [audioPath] is the recording when it was saved before the engine failed (so another model can hear it); [noteId] the note it was meant for. */
+    data class Failed(val kind: Failure, val audioPath: String? = null, val noteId: Long? = null) : VoiceState
     data object NoModel : VoiceState
 }
 
-enum class Failure { TooShort, Silent, Empty, Microphone, Engine }
+enum class Failure { TooShort, Silent, Empty, Microphone, Engine, Language }
 
 /** Where a dictation was started. Inside the app it makes a note; from the bubble, the keyboard or the tile it goes to the history only. */
 enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile"), BubbleNote("app") }   // BubbleNote: recorded in the bubble but kept as a note, so its history row is a plain app dictation
@@ -95,8 +99,13 @@ class VoiceController @Inject constructor(
     private var segmenter = Segmenter()
     private val lock = Any()
     @Volatile private var liveFailed = false
+    private val _appendTo = MutableStateFlow<Long?>(null)
+    /** The note this recording adds to, from the start until its words are saved: the editor of that note is read-only meanwhile. */
+    val appendingTo: StateFlow<Long?> = _appendTo
     /** Set when the recording continues an existing note: the words are added to it instead of making a new note. */
-    @Volatile internal var appendTo: Long? = null
+    internal var appendTo: Long?
+        get() = _appendTo.value
+        set(v) { _appendTo.value = v }
     /** Who asked for the next (or current) recording; read when it is saved. */
     @Volatile internal var origin: Origin = Origin.App
     private val partialQueued = AtomicBoolean(false)
@@ -109,7 +118,22 @@ class VoiceController @Inject constructor(
 
     /** The speech model this recording uses, fixed when it starts so the live previews and the final text come from one model (Auto may change its mind between recordings). */
     @Volatile private var model = ""
-    private fun modelNow() = model.ifBlank { store.active(settings?.language ?: "en") }
+    /** The language, fixed with the model: changing it in Settings mid-recording must not change how the rest is heard. */
+    @Volatile private var language = ""
+    private fun langSetting() = settings?.language ?: "en"
+    /** The speech model of the recording in progress (or the one the next would use). */
+    fun activeModel() = modelNow()
+    private fun modelNow() = model.ifBlank { store.active(langSetting()) }
+    private fun langNow() = language.ifBlank { langSetting() }
+    /** The model the next recording would use, or the reason it cannot start (null when it can). */
+    private fun cannotStart(): VoiceState? {
+        val m = store.active(langSetting())
+        return when {
+            m.isEmpty() -> VoiceState.Failed(Failure.Language)
+            needsModel(m) && !store.isInstalled(m) -> VoiceState.NoModel
+            else -> null
+        }
+    }
 
     private sealed interface Event {
         data class Final(val span: Span) : Event
@@ -120,7 +144,7 @@ class VoiceController @Inject constructor(
     /** Called from the UI (the activity is visible, so the service may start). False if it cannot, with the reason in [state]. */
     fun requestStart(appendTo: Long? = null, origin: Origin = Origin.App): Boolean {
         if (_state.value is VoiceState.Recording || _state.value is VoiceState.Transcribing) return false
-        store.active(settings?.language ?: "en").let { m -> if (needsModel(m) && !store.isInstalled(m)) { _state.value = VoiceState.NoModel; return false } }
+        cannotStart()?.let { _state.value = it; return false }
         this.appendTo = appendTo; this.origin = origin
         ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
         return true
@@ -132,7 +156,7 @@ class VoiceController @Inject constructor(
      */
     fun startHere(appendTo: Long? = null, origin: Origin = Origin.Bubble): Boolean {
         if (_state.value is VoiceState.Recording || _state.value is VoiceState.Transcribing) return false
-        store.active(settings?.language ?: "en").let { m -> if (needsModel(m) && !store.isInstalled(m)) { _state.value = VoiceState.NoModel; return false } }
+        cannotStart()?.let { _state.value = it; return false }
         this.appendTo = appendTo; this.origin = origin
         beginRecording()
         return _state.value is VoiceState.Recording
@@ -167,7 +191,7 @@ class VoiceController @Inject constructor(
 
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
-        events = Channel(Channel.UNLIMITED); segmenter = Segmenter(); liveFailed = false; partialQueued.set(false); finalsPending.set(0); model = store.active(settings?.language ?: "en")
+        events = Channel(Channel.UNLIMITED); segmenter = Segmenter(); liveFailed = false; partialQueued.set(false); finalsPending.set(0); language = langSetting(); model = store.active(language)
         _live.value = LiveTranscript()
         val r = Recorder({ level = it }, ::onChunk, sourceFactory())
         try { r.start() } catch (e: Exception) { _state.value = VoiceState.Failed(Failure.Microphone); return }
@@ -198,7 +222,7 @@ class VoiceController @Inject constructor(
                 partialQueued.set(false)
                 val open = synchronized(lock) { segmenter.openSpan() } ?: return
                 if (open.end - open.start < MIN_PARTIAL_BYTES) return
-                val text = runCatching { engine.transcribe(toFloats(r.slice(open.start, open.end)), modelNow(), settings?.language ?: "en", partial = true).text }.getOrNull()?.trim()
+                val text = runCatching { engine.transcribe(toFloats(r.slice(open.start, open.end)), modelNow(), langNow(), partial = true).text }.getOrNull()?.trim()
                 // Only show it if that sentence is still the one being spoken.
                 if (!text.isNullOrEmpty() && synchronized(lock) { segmenter.openSpan()?.start } == open.start) _live.value = _live.value.copy(partial = text)
             }
@@ -210,7 +234,7 @@ class VoiceController @Inject constructor(
         val pcm = r.slice(span.start, span.end)
         if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < Gain.NOISE_PEAK) { _live.value = _live.value.copy(partial = ""); return }
         try {
-            val res = engine.transcribe(toFloats(pcm), modelNow(), settings?.language ?: "en")
+            val res = engine.transcribe(toFloats(pcm), modelNow(), langNow())
             val words = dictations.words()
             val text = WordList.apply(res.text, words).replace(Regex("""\s+"""), " ").trim()
             if (text.isEmpty()) { _live.value = _live.value.copy(partial = ""); return }
@@ -238,15 +262,32 @@ class VoiceController @Inject constructor(
     fun stop() {
         val r = recorder ?: return
         recorder = null; ticker?.cancel()
+        val target = appendTo; val from = origin   // read once: the result is saved for these, whatever starts next
         scope.launch {
             val pcm = r.stop()
             _state.value = VoiceState.Transcribing
+            // The recording is on disk before the engine hears it: if the engine fails, nothing said is lost and another model can try.
+            val audio = if (precheck(pcm) == null) runCatching { files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) } }.getOrNull() else null
             synchronized(lock) { segmenter.finish() }?.let { finalsPending.incrementAndGet(); events.trySend(Event.Final(it)) }
             val done = CompletableDeferred<Unit>()
             events.trySend(Event.Finish(done)); done.await(); events.close()
-            _state.value = try { finishLive(pcm) } catch (e: Exception) { VoiceState.Failed(Failure.Engine) }
-            appendTo = null
+            val result = try { finishLive(pcm, audio, target, from) } catch (e: Exception) {
+                VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audio, target)
+            }
+            appendTo = null   // after the note is saved and before the result is shown: nothing can start in between, so a quick restart keeps its own target
+            _state.value = result
         }
+    }
+
+    /** Hears a recording that failed in the engine again with [modelId] and saves it the way a normal one is saved. */
+    suspend fun retryWith(audioPath: String, modelId: String, noteId: Long? = null): VoiceState {
+        _state.value = VoiceState.Transcribing
+        model = modelId
+        val result = try { process(Wav.pcmOf(files.resolve(audioPath).readBytes()), audioPath, noteId, Origin.App) } catch (e: Exception) {
+            VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audioPath, noteId)
+        }
+        _state.value = result
+        return result
     }
 
     fun acknowledge() { if (_state.value !is VoiceState.Recording && _state.value !is VoiceState.Transcribing) _state.value = VoiceState.Idle }
@@ -258,24 +299,24 @@ class VoiceController @Inject constructor(
     }
 
     /** Saves the sentences gathered live; if any of them failed, or none came out, transcribes the whole clip instead. */
-    private suspend fun finishLive(pcm: ByteArray): VoiceState {
+    private suspend fun finishLive(pcm: ByteArray, audio: String?, target: Long?, from: Origin): VoiceState {
         precheck(pcm)?.let { return it }
         val t = _live.value
-        if (liveFailed || t.isEmpty) return process(pcm)
-        return persist(pcm, t.segments.joinToString(" ") { it.raw }, t.noteText(), t.noteEnrich(), t.segments.flatMap { it.tags }.distinct(), System.currentTimeMillis())
+        if (liveFailed || t.isEmpty) return process(pcm, audio, target, from)
+        return persist(pcm, t.segments.joinToString(" ") { it.raw }, t.noteText(), t.noteEnrich(), t.segments.flatMap { it.tags }.distinct(), System.currentTimeMillis(), audio, target, from)
     }
 
-    internal suspend fun process(pcm: ByteArray): VoiceState {
+    internal suspend fun process(pcm: ByteArray, audio: String? = null, target: Long? = appendTo, from: Origin = origin): VoiceState {
         precheck(pcm)?.let { return it }
         val started = System.currentTimeMillis()
-        val result = engine.transcribe(toFloats(pcm), modelNow(), settings?.language ?: "en")
+        val result = engine.transcribe(toFloats(pcm), modelNow(), langNow())
         val words = dictations.words()
         val text = WordList.apply(result.text, words).replace(Regex("""\s+"""), " ").trim()
         if (text.isEmpty()) return VoiceState.Failed(Failure.Empty)
-        return persist(pcm, result.text, text, WordList.apply(result.enrichText, words), result.tags, started)
+        return persist(pcm, result.text, text, WordList.apply(result.enrichText, words), result.tags, started, audio, target, from)
     }
 
-    private suspend fun persist(pcm: ByteArray, rawText: String, spoken: String, enrich: String, tags: List<String>, started: Long): VoiceState {
+    private suspend fun persist(pcm: ByteArray, rawText: String, spoken: String, enrich: String, tags: List<String>, started: Long, savedAudio: String?, target: Long?, from: Origin): VoiceState {
         val ms = Wav.durationMs(pcm.size)
         // Optional AI cleanup: any failure keeps the words as they were said, and says so.
         val vocabulary = dictations.words().map { it.replace }.filter { it.isNotBlank() }
@@ -283,23 +324,30 @@ class VoiceController @Inject constructor(
         val text = cleaned?.takeIf { it.error == null }?.text ?: spoken
         val cleanupNote = cleaned?.error
         lastText = text
-        val audio = files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) }
+        val audio = savedAudio ?: files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) }
         val tone = AnnotatedTranscript.parse(enrich).dominantTone
         val dictId = dictations.insert(
-            DictationRecord(0, Instant.now(), ms.toLong(), rawText, text, tags, modelNow(), audio, System.currentTimeMillis() - started, "ok", null, enrich, origin.key),
+            DictationRecord(0, Instant.now(), ms.toLong(), rawText, text, tags, modelNow(), audio, System.currentTimeMillis() - started, "ok", null, enrich, from.key),
         )
-        val existing = appendTo?.let { notes.get(it) }
+        val existing = target?.let { notes.get(it) }
         // From the bubble, the keyboard or the tile the words go to the history only (and the clipboard); only the app makes notes.
-        if (existing == null && origin != Origin.App && origin != Origin.BubbleNote) return VoiceState.Done(0, tone, cleanupNote = cleanupNote, dictationId = dictId)
-        val noteAudio = files.voiceNoteAudioPath(text.take(30)).also { files.file(it).writeBytes(files.resolve(audio).readBytes()) }
+        if (existing == null && from != Origin.App && from != Origin.BubbleNote) return VoiceState.Done(0, tone, cleanupNote = cleanupNote, dictationId = dictId)
+        val noteAudio = files.voiceNoteAudioPath(text.take(30))
+        val info = ModelCatalog.find(modelNow())
         if (existing != null) {
-            val merged = appendedTo(existing, text, enrich)
+            // The note's recording grows by the new clip, in a new file, so "Hear again" covers the whole note; the old file goes once nothing uses it.
+            files.file(noteAudio).writeBytes(existing.audioPath?.let { old -> runCatching { Wav.concat(files.resolve(old).readBytes(), pcm) }.getOrNull() } ?: Wav.toWavBytes(pcm))
+            val merged = appendedTo(existing, text, enrich).copy(
+                audioPath = noteAudio, language = existing.language ?: langNow(),
+                model = if (existing.model == null || info?.tones == true) modelNow() else existing.model,
+            )
             notes.upsert(merged)
-            files.file(noteAudio).delete()   // the note keeps the recording it already had; the new one is in the history
+            existing.audioPath?.let { dropAudioIfUnused(it) }
             return VoiceState.Done(existing.id, merged.tone, appended = true, cleanupNote = cleanupNote)
         }
+        files.file(noteAudio).writeBytes(Wav.toWavBytes(pcm))
         val quick = if (settings?.autoTitle != false) Titles.heuristic(text) else ""
-        val note = notes.upsert(Note.blank().copy(title = quick, body = text, enrichText = enrich, tone = tone, audioPath = noteAudio, sourceDictationId = dictId))
+        val note = notes.upsert(Note.blank().copy(title = quick, body = text, enrichText = enrich, tone = tone, audioPath = noteAudio, sourceDictationId = dictId, model = modelNow(), language = langNow()))
         // A model, when one is set up, may write a better title a moment later; it only replaces the quick one if the user has not touched it.
         if (quick.isNotEmpty() && cleanup?.aiReady == true && settings?.cleanupOn == true) scope.launch {
             val better = cleanup.aiTitle(text) ?: return@launch
@@ -313,7 +361,8 @@ class VoiceController @Inject constructor(
         val enriched = listOfNotNull(n.enrichText?.takeIf { it.isNotBlank() }, enrich).joinToString("\n")
         val tone = AnnotatedTranscript.parse(enriched).dominantTone
         return if (n.kind == app.talkto.model.NoteKind.List) n.copy(items = n.items + app.talkto.model.NoteItem(0, text, false), enrichText = enriched, tone = tone)
-        else n.copy(body = (n.body.trimEnd() + "\n" + text).trimStart(), enrichText = enriched, tone = tone)
+        // body and body_html move together: the editor loads the HTML first, so words added to the plain body alone would stay hidden and then be written over
+        else n.copy(body = (n.body.trimEnd() + "\n" + text).trimStart(), bodyHtml = n.bodyHtml?.let { RichHtml.appendPlain(it, text) }, enrichText = enriched, tone = tone)
     }
 
     /** The samples as floats, with a quiet voice brought up first (see [Gain]): the saved recording itself is not changed. */

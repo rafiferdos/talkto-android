@@ -4,6 +4,7 @@ import android.content.Context
 import app.talkto.model.EngineException
 import app.talkto.model.ModelCatalog
 import app.talkto.model.TranscriptionResult
+import app.talkto.model.UnsupportedLanguageException
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineDolphinModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -185,10 +186,20 @@ class SherpaSpeechEngine(private val context: Context, private val store: ModelS
  */
 class RoutingSpeechEngine(private val kitten: SpeechEngine, private val sherpa: SpeechEngine) : SpeechEngine {
     private fun engineFor(modelId: String) = if (ModelCatalog.find(modelId)?.runner == "sherpa") sherpa else kitten
+    @Volatile private var last: SpeechEngine? = null
+
+    /** The engine for [modelId]; when it is not the one used last, the other is unloaded so two big models never stay in memory together. */
+    private fun route(modelId: String): SpeechEngine {
+        val e = engineFor(modelId)
+        last?.takeIf { it !== e }?.unload()
+        last = e
+        return e
+    }
+
     override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult {
-        val sherpaModel = ModelCatalog.find(modelId)?.runner == "sherpa"
-        // Kitten has no Bangla: whatever the setting, it is told English (the Settings screen warns that the model does not fit the language).
-        return engineFor(modelId).transcribe(pcm, modelId, if (!sherpaModel && language == "bn") "en" else language, partial)
+        // Kitten has no Bangla: say so, instead of quietly hearing English.
+        if (language == "bn" && ModelCatalog.find(modelId)?.runner != "sherpa") throw UnsupportedLanguageException(modelId, language)
+        return route(modelId).transcribe(pcm, modelId, language, partial)
     }
     override fun isDemo(modelId: String) = engineFor(modelId).isDemo(modelId)
     override fun unload() { kitten.unload(); sherpa.unload() }

@@ -95,6 +95,7 @@ import javax.inject.Inject
 class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
     @Inject lateinit var engine: SpeechEngine
     @Inject lateinit var store: ModelStore
+    @Inject lateinit var files: app.talkto.model.FileStore
     @Inject lateinit var dictations: DictationRepository
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var cleanup: app.talkto.cleanup.CleanupService
@@ -169,15 +170,18 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
         }
-        if (!engine.isDemo(store.active(settings.language)) && !store.isInstalled(store.active(settings.language))) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
+        val model = store.active(settings.language)
+        if (model.isEmpty()) { phase = Phase.Error; message = getString(R.string.voice_error_language); return }
+        if (!engine.isDemo(model) && !store.isInstalled(model)) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
         val r = Recorder(onLevel = { level = it }, source = app.talkto.speech.MicSource(app.talkto.speech.MicDevices.find(this, settings.micDeviceId), settings.micBoost))
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
-        recorder = r; phase = Phase.Listening; message = ""
+        recorder = r; pinned = model; phase = Phase.Listening; message = ""
         scope.launch { while (phase == Phase.Listening) { levelUi = level; kotlinx.coroutines.delay(50) } }
     }
 
     @Volatile private var started = 0
+    @Volatile private var pinned = ""
     /** The last result with each tone's colour behind its words, when the setting is on and the words were not rewritten; fields that keep no styling show plain text. */
     @Volatile private var typed: CharSequence? = null
     @Volatile private var lastRuns: List<app.talkto.model.ToneRun> = emptyList()
@@ -214,7 +218,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 if (AudioLevel.peak(pcm) < app.talkto.model.Gain.NOISE_PEAK) { fail(R.string.voice_error_silent); return@launch }
                 val f = app.talkto.model.Gain.apply(FloatArray(pcm.size / 2).also { a -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in a.indices) a[i] = b.getShort(i * 2) / 32768f })
                 val t0 = System.currentTimeMillis()
-                val model = store.active(settings.language)
+                val model = pinned.ifEmpty { store.active(settings.language) }   // the model chosen when recording started: one answer for the check and the transcription
                 val res = engine.transcribe(f, model, settings.language)
                 val words = dictations.words()
                 val spoken = WordList.apply(res.text, words).trim()
@@ -222,11 +226,13 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 // Optional AI cleanup (never for password fields); any failure types the words as they were said.
                 val cleaned = if (hidden || !cleanup.enabled) null else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(target), voiceNote = false, vocabulary = words.map { it.replace }).takeIf { it.error == null }
                 val out = cleaned?.text ?: spoken
-                if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, model, null, System.currentTimeMillis() - t0, "ok", null, res.enrichText, "keyboard"))
+                val audio = if (hidden) null else runCatching { files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) } }.getOrNull()
+                if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, model, audio, System.currentTimeMillis() - t0, "ok", null, res.enrichText, "keyboard"))
                 lastRuns = if (cleaned == null) app.talkto.model.ToneRuns.of(WordList.apply(res.enrichText, words)) else emptyList()
                 typed = if (cleaned == null && settings.imeColour) toneSpanned(WordList.apply(res.enrichText, words), out) else null
                 out
-            } catch (e: Exception) { fail(R.string.voice_error_mic); return@launch }
+            } catch (e: app.talkto.model.UnsupportedLanguageException) { fail(R.string.voice_error_language); return@launch
+            } catch (e: Exception) { fail(R.string.voice_error_engine); return@launch }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 if (mine != session || inPassword) { phase = Phase.Idle; return@withContext }   // the field changed while transcribing: never type into another app
                 currentInputConnection?.commitText(typed?.let { android.text.SpannableStringBuilder(it).append(" ") } ?: "$text ", 1)

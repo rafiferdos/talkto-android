@@ -498,7 +498,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             is VoiceState.Recording -> stringResource(if (s.paused) R.string.live_paused else R.string.bubble_listening)
             VoiceState.Transcribing -> stringResource(R.string.bubble_working)
             is VoiceState.Done -> stringResource(resultNote ?: R.string.bubble_saved)
-            is VoiceState.Failed -> stringResource(when (s.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; else -> R.string.voice_error_mic })
+            is VoiceState.Failed -> stringResource(when (s.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Engine -> R.string.voice_error_engine; Failure.Language -> R.string.voice_error_language; else -> R.string.voice_error_mic })
             VoiceState.NoModel -> stringResource(R.string.bubble_no_model)
             VoiceState.Idle -> ""
         }

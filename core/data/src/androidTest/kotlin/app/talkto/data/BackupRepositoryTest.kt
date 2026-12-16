@@ -26,7 +26,24 @@ class BackupRepositoryTest {
     @Before fun open() { a = inMemoryDb(); b = inMemoryDb() }
     @After fun close() { a.close(); b.close() }
 
-    private fun backup(db: TalktoDatabase) = BackupRepository(db, NoteRepository(db, clock), DictationRepository(db))
+    private fun backup(db: TalktoDatabase) = BackupRepository(db, NoteRepository(db, clock), DictationRepository(db), TaskRepository(db, clock))
+
+    @Test fun tasks_and_a_notes_model_and_language_survive_an_export_and_import_once() = runTest {
+        val dictA = DictationRepository(a)
+        val dictId = dictA.insert(DictationRecord(0, clock.instant(), 1, "r", "t", emptyList(), "m", null, 1, "ok", null))
+        NoteRepository(a, clock).upsert(n("Voice", "hi", clock = clock).copy(model = "kitten-asr-small-enhanced", language = "bn"))
+        TaskRepository(a, clock).upsert(app.talkto.model.Task(title = "Call mom", detail = "evening", steps = listOf("number"), dueAt = 9_000, dueHasTime = true, remindAt = 9_000, repeat = "daily", priority = 1, sourceDictationId = dictId))
+        val json = backup(a).export("test")
+        val first = backup(b).import(json)
+        assertEquals(1, first.tasksAdded)
+        val t = TaskRepository(b, clock).all().single()
+        assertEquals("Call mom", t.title); assertEquals(listOf("number"), t.steps); assertEquals("daily", t.repeat); assertEquals(9_000L, t.remindAt)
+        assertEquals(DictationRepository(b).search(null).single().id, t.sourceDictationId)   // remapped like a note's
+        val n = NoteRepository(b, clock).all().single()
+        assertEquals("kitten-asr-small-enhanced", n.model); assertEquals("bn", n.language)
+        assertEquals(0, backup(b).import(json).tasksAdded)   // importing again adds nothing
+        assertEquals(1, TaskRepository(b, clock).all().size)
+    }
 
     @Test fun an_export_imported_into_an_empty_database_gives_the_same_notes_words_and_dictations() = runTest {
         val notesA = NoteRepository(a, clock); val dictA = DictationRepository(a)

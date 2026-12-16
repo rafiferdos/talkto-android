@@ -81,12 +81,19 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
         return app.talkto.model.HardwareProfile((info.totalMem / 1_048_576).toInt(), (info.availMem / 1_048_576).toInt())
     }
 
-    /** The model to use for the next recording: the Auto pick for the chosen profile, else the user's choice. */
+    /**
+     * The model to use for the next recording: the Auto pick for the chosen profile, else the user's choice. It always speaks [language]: when the
+     * choice does not (Kitten for Bangla), the best downloaded model that does is used instead, and "" says there is none.
+     */
     fun active(language: String = "en"): String {
         val profile = app.talkto.model.AutoProfile.of(autoProfile)
-        if (profile == app.talkto.model.AutoProfile.Manual) return selected
         val installed = app.talkto.model.ModelCatalog.all.map { it.id }.filter { isInstalled(it) }.toSet()
-        return app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed) ?: selected
+        val auto = app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed)   // null for Manual
+        // only English and Bangla are enforced: a model's language list for the others is a rough count, and "auto" lets any model try
+        val speaks = { id: String -> language !in setOf("en", "bn") || app.talkto.model.ModelCatalog.find(id)?.speaks(language) != false }
+        return listOfNotNull(auto, selected).firstOrNull(speaks)
+            ?: app.talkto.model.AutoProfiles.pick(app.talkto.model.AutoProfile.Quality, hardware(), language, installed)
+            ?: ""
     }
 
     /** What "Measure on this phone" found, by model id. */

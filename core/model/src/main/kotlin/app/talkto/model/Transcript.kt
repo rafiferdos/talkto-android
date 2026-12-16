@@ -100,7 +100,10 @@ class AnnotatedTranscript private constructor(
     }
 }
 
-class EngineException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class EngineException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** The chosen model cannot hear the language that was asked for (Kitten has no Bangla). Nothing was sent to the engine. */
+class UnsupportedLanguageException(val modelId: String, val language: String) : EngineException("$modelId cannot hear $language")
 
 data class TranscriptionResult(
     val text: String,
