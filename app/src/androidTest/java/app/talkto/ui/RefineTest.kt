@@ -4,7 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.cleanup.CleanupService
 import app.talkto.cleanup.UnavailableLocalCleanup
 import app.talkto.data.DictationRepository
-import app.talkto.model.CleanupStyle
+import app.talkto.model.RefineAction
 import app.talkto.model.Wav
 import app.talkto.refine.Refiner
 import app.talkto.speech.FakeSpeechEngine
@@ -24,9 +24,9 @@ class RefineTest {
     private val fx = HomeFixture()
     private val settings = SettingsRepository(fx.context)
     private val store = ModelStore(fx.context)
-    private val refiner = Refiner(FakeSpeechEngine(script = listOf("[Angry]I am so angry about this[/Angry]"), pauseMs = 0), store, fx.files, DictationRepository(fx.db), CleanupService(settings, store, UnavailableLocalCleanup), settings)
+    private val refiner = Refiner(FakeSpeechEngine(script = listOf("[Angry]I am so angry about this[/Angry]"), pauseMs = 0), store, fx.files, DictationRepository(fx.db), CleanupService(settings, store, UnavailableLocalCleanup), settings, fx.context)
 
-    @After fun reset() { settings.cleanupSource = "device" }
+    @After fun reset() { settings.cleanupSource = "device"; settings.refineStyles = emptyList() }
 
     @Test fun a_saved_recording_is_heard_again_with_its_tone() = runBlocking {
         val path = fx.files.dictationAudioPath().also { fx.files.file(it).writeBytes(Wav.toWavBytes(ByteArray(Wav.BYTES_PER_SECOND * 2))) }
@@ -43,6 +43,7 @@ class RefineTest {
         settings.cleanupSource = "device"
         assertFalse(refiner.cleanup.aiReady)
         assertEquals("Call the dentist about Tuesday", refiner.title("um so call the dentist about Tuesday. Then buy milk."))
-        assertTrue(refiner.tidy("hello there", CleanupStyle.Polish).error != null)
+        assertTrue(refiner.run(RefineAction.Polish, "hello there").error != null)
+        assertTrue(refiner.custom("make it rhyme", "hello there").error != null)
     }
 }

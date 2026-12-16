@@ -21,3 +21,10 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Live page on the X200 with Kitten Small: pause after two spoken sentences; the pencil shows a ring for the real time Kitten needs to finish the last sentence, then turns into the pencil. Measure that wait (it was not measurable on the emulator, which has a fake engine).
 - Edit a word, resume, speak, finish: the note is the edit plus the new words, the tones of the untouched sentences are still painted in the editor.
 - Pause, edit, press the back arrow (minimise) and come back: the edit is still there. Stop the recording from the notification while the keyboard is open: the edit is saved.
+
+## P6
+- Refine sheet on the X200 with a downloaded cleanup model: each quick action (Polish, Shorter, Organize, Fix grammar, Message, Summarize, Translate) on an English and a Bangla note; note the real time and whether the Translate output is cut off (output budget `len*3+128`).
+- Free prompt: tap the mic, say "make it shorter", tap again; the words land in the field and Run works. Check the microphone is free after Stop.
+- Create a style, use it, reorder it by long-pressing the handle, edit it, delete it; the same list shows in Settings > AI.
+- Apply, then Undo: the old text and its formatting come back; the tone colours still sit on the right sentences after Apply.
+

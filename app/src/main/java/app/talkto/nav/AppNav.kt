@@ -105,7 +105,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
             )
         }
         composable(Routes.LABELS) { EditLabelsScreen(onBack = { nav.popBackStack() }) }
-        composable(Routes.HISTORY) { HistoryScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.HISTORY) { HistoryScreen(onBack = { nav.popBackStack() }, onSettings = { nav.navigate(Routes.SETTINGS) }) }
         composable(Routes.WORDS) { WordListScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }, onModels = { nav.navigate(Routes.MODELS) }) }
         composable(Routes.MODELS) { ModelsScreen(onBack = { nav.popBackStack() }) }
@@ -117,7 +117,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 navArgument("label") { type = NavType.StringType; defaultValue = "" },
             ),
         ) {
-            EditorScreen(onBack = { nav.popBackStack() }, onVoice = { id -> startVoice.append(id) })
+            EditorScreen(onBack = { nav.popBackStack() }, onVoice = { id -> startVoice.append(id) }, onSettings = { nav.navigate(Routes.SETTINGS) })
         }
     }
     VoiceHost(onOpenNote = { nav.navigate(Routes.note(it)) }, onOpenModels = { nav.navigate(Routes.MODELS) }, modifier = Modifier.align(Alignment.BottomCenter), onLivePage = onLive, onOpenLive = { nav.navigate(Routes.LIVE) { launchSingleTop = true } })

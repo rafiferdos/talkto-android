@@ -41,13 +41,13 @@ class LiteRtCleanup(private val context: Context, private val useGpu: () -> Bool
     @Volatile var backendName: String? = null
         private set
 
-    override suspend fun run(model: CleanupModel, modelFile: File, prompt: String, text: String): String? = mutex.withLock {
+    override suspend fun run(model: CleanupModel, modelFile: File, prompt: String, text: String, outputBudget: Int?): String? = mutex.withLock {
         idle?.cancel()
         try {
             withContext(Dispatchers.Default) {
                 val e = ensureLoaded(modelFile)
                 // About two output tokens per word is generous for a cleanup; the cap stops a model that rambles.
-                val limit = (text.length / 2 + 96).coerceIn(128, 2048)
+                val limit = outputBudget ?: (text.length / 2 + 96).coerceIn(128, 2048)
                 val conversation = e.createConversation(ConversationConfig(
                     systemInstruction = Contents.of(prompt),
                     samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.1),

@@ -22,13 +22,14 @@ import javax.inject.Singleton
 /** Runs a cleanup model over text on the phone (llama.cpp). Returns the model's raw reply, or null when it cannot. */
 interface LocalCleanup {
     val available: Boolean
-    suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String): String?
+    /** [outputBudget] is the most output tokens to allow; null leaves it to the engine (about half the text's length plus a margin). */
+    suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String, outputBudget: Int? = null): String?
 }
 
 /** Used until the on-device engine is built into the app. */
 object UnavailableLocalCleanup : LocalCleanup {
     override val available = false
-    override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String): String? = null
+    override suspend fun run(model: CleanupModel, modelFile: java.io.File, prompt: String, text: String, outputBudget: Int?): String? = null
 }
 
 /**
@@ -63,15 +64,15 @@ class CleanupService @Inject constructor(private val settings: SettingsRepositor
         return run(CleanupStyles.prompt(style, settings.cleanupCustom, CleanupStyles.Context(vocabulary, settings.language, before)), text, totalMb)
     }
 
-    private suspend fun run(prompt: String, text: String, totalMb: Int): CleanupResult =
-        if (settings.cleanupSource == "server") server(prompt, text) else onPhone(prompt, text, totalMb)
+    private suspend fun run(prompt: String, text: String, totalMb: Int, outputBudget: Int? = null): CleanupResult =
+        if (settings.cleanupSource == "server") server(prompt, text) else onPhone(prompt, text, totalMb, outputBudget)
 
-    /** The Refine button: clean [text] in [style] with the chosen engine, even when automatic cleanup is switched off. */
-    suspend fun refine(text: String, style: app.talkto.model.CleanupStyle, totalMb: Int = CleanupHardware.totalMb, vocabulary: List<String> = emptyList()): CleanupResult {
-        if (text.isBlank()) return CleanupResult(text, null)
-        val resolved = if (style == app.talkto.model.CleanupStyle.Smart) app.talkto.model.CleanupStyle.Polish else style
-        return run(CleanupStyles.prompt(resolved, settings.cleanupCustom, CleanupStyles.Context(vocabulary, settings.language)), text, totalMb)
-    }
+    /**
+     * Runs [prompt] over [text] with the chosen engine, even when automatic cleanup is switched off (the Refine sheet: quick actions, the free prompt, the user's presets).
+     * A prompt without the dictation tag may rewrite freely. Never throws; on any failure the result is [text] with the reason.
+     */
+    suspend fun custom(prompt: String, text: String, totalMb: Int = CleanupHardware.totalMb, outputBudget: Int? = null): CleanupResult =
+        if (text.isBlank() || prompt.isBlank()) CleanupResult(text, null) else run(prompt, text, totalMb, outputBudget)
 
     /** Whether a model is set up to write titles and clean text: a server address, or a downloaded model on a build that can run it. */
     val aiReady: Boolean get() = if (settings.cleanupSource == "server") settings.cleanupUrl.isNotBlank() else local.available && store.isInstalled(CleanupPacks.idOf(model(CleanupHardware.totalMb)))
@@ -90,14 +91,14 @@ class CleanupService @Inject constructor(private val settings: SettingsRepositor
         RemoteCleanup.clean(CleanupOptions(settings.cleanupUrl, settings.cleanupServerModel, SecretBox.open(settings.cleanupKeySealed), prompt, 10_000), text)
     }
 
-    private suspend fun onPhone(prompt: String, text: String, totalMb: Int): CleanupResult {
+    private suspend fun onPhone(prompt: String, text: String, totalMb: Int, outputBudget: Int?): CleanupResult {
         if (!local.available) return CleanupResult(text, "AI cleanup on this phone is not available in this build yet.")
         val m = model(totalMb)
         val dir = store.packDir(CleanupPacks.idOf(m)) ?: return CleanupResult(text, "This cleanup model is not downloaded.")
         val file = java.io.File(dir, m.file)
         if (!store.isInstalled(CleanupPacks.idOf(m)) || !file.isFile) return CleanupResult(text, "This cleanup model is not downloaded.")
         // The first call also loads the model (a few seconds on the GPU, longer on the CPU), so it gets more time than a call on a warm model.
-        val reply = withTimeoutOrNull(90_000) { withContext(Dispatchers.Default) { runCatching { local.run(m, file, prompt, text) } } }
+        val reply = withTimeoutOrNull(90_000) { withContext(Dispatchers.Default) { runCatching { local.run(m, file, prompt, text, outputBudget) } } }
             ?: return CleanupResult(text, "AI cleanup timed out.")
         val ok = reply.getOrElse { return CleanupResult(text, "AI cleanup failed: ${it.message ?: it::class.simpleName}") } ?: return CleanupResult(text, "AI cleanup did not answer.")
         return Cleanup.finish(ok, text, prompt)

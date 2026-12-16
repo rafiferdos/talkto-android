@@ -98,6 +98,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     var cleanupCustom: String
         get() = prefs.getString("cleanup_custom", "") ?: ""
         set(v) { prefs.edit().putString("cleanup_custom", v).apply() }
+    /** The Refine presets the user made, in their order (JSON under "refineStyles"). */
+    var refineStyles: List<app.talkto.model.RefineStyle>
+        get() = app.talkto.model.RefineStyles.parse(prefs.getString("refineStyles", null))
+        set(v) { prefs.edit().putString("refineStyles", app.talkto.model.RefineStyles.encode(v.take(app.talkto.model.RefineStyles.MAX))).apply() }
     /** "auto" (the best that fits this phone) or a cleanup model id such as "qwen2.5:0.5b". */
     var cleanupModel: String
         get() = prefs.getString("cleanup_model", "auto") ?: "auto"

@@ -106,7 +106,7 @@ private class Day(val date: LocalDate, val rows: List<DictationRecord>)
 /** Dictations: everything said into the bubble, the keyboard or the app, by day, with how it sounded and the recording. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
+fun HistoryScreen(onBack: () -> Unit, onSettings: (() -> Unit)? = null, vm: HistoryViewModel = hiltViewModel()) {
     val items by vm.items.collectAsStateWithLifecycle()
     val q by vm.query.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
@@ -116,11 +116,16 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
     val days = remember(items) { items.groupBy { it.createdAt.atZone(zone).toLocalDate() }.map { Day(it.key, it.value) } }
     var open by remember { mutableStateOf<Long?>(null) }
     var refining by remember { mutableStateOf<DictationRecord?>(null) }
+    var hearing by remember { mutableStateOf<DictationRecord?>(null) }
     // Read the live row, so the sheet shows the text as it is after an Apply or an Undo.
     refining?.let { r ->
         val now = items.firstOrNull { it.id == r.id } ?: r
-        app.talkto.refine.RefineSheet(text = now.text, audioPath = now.audioPath, enrich = now.enrichText, title = null, canTitle = false, canRewrite = true,
-            onApply = { vm.refine(now, it) }, onDismiss = { refining = null })
+        app.talkto.refine.RefineSheet(text = now.text, audioPath = now.audioPath, title = null, canTitle = false, canRewrite = true,
+            onApply = { vm.refine(now, it) }, onDismiss = { refining = null }, onHearAgain = { hearing = now }, onOpenSettings = onSettings)
+    }
+    hearing?.let { r ->
+        val now = items.firstOrNull { it.id == r.id } ?: r
+        now.audioPath?.let { app.talkto.ui.editor.ModelSheet(it, null, now.model, onApply = { id, heard -> vm.refine(now, app.talkto.refine.Refinement(heard.text, heard.enrich, model = id)) }, onDismiss = { hearing = null }) }
     }
     TalktoScreen(stringResource(R.string.history_title), stringResource(R.string.navigate_back), onBack) { slot ->
         LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {

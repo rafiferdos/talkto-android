@@ -53,6 +53,7 @@ fun CleanupGroup(settings: SettingsRepository, service: CleanupService, store: M
     var key by remember { mutableStateOf(SecretBox.open(settings.cleanupKeySealed)) }
     var result by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
+    var refineStyles by remember { mutableStateOf(settings.refineStyles) }
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.cleanup_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -103,5 +104,8 @@ fun CleanupGroup(settings: SettingsRepository, service: CleanupService, store: M
                 Text(stringResource(R.string.cleanup_test_out, it), Modifier.testTag("cleanup-result"), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        Text(stringResource(R.string.refine_styles), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.refine_styles_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        app.talkto.refine.RefineStyleList(refineStyles, { refineStyles = it; settings.refineStyles = it }, onRun = null, modifier = Modifier.testTag("settings-refine-styles"))
     }
 }

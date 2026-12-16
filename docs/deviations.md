@@ -44,3 +44,11 @@ Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the
 | 0.7 P1 | no structural change to the IME service | the keyboard's dictation logic moved into `KeyboardDictation` | so bug H is testable on the emulator without an input connection |
 | 0.7 P4 | the format bar has a Quote button | no Quote button | compose-rich-editor 1.3.0 has no quote block (paragraph types are default, lists and code block; `blockquote` is not exported), so a quote would need a workaround the plan forbids |
 | 0.7 P4 | inline code and code-block are not distinguished | one `Code` button toggles an inline code span (`toggleCodeSpan`) | the plan asks for inline code only |
+| 0.7 P6 | after Apply a snackbar offers Undo | the snackbar is drawn inside the Refine sheet (a sheet is modal, so a screen snackbar would sit under its scrim); Undo is lost when the sheet is closed | the sheet stays open after Apply so the person sees the result and Undo; the editor's undo restores the old text and its formatting (`refineBefore`) |
+| 0.7 P6 | insertion = 2 dp underline | a `TextDecoration.Underline` (the platform thickness) on a `surfaceContainerHighest` fill | Compose text spans cannot set the underline thickness |
+| 0.7 P6 | free prompt dictation uses `startHere`-style capture | `Refiner.startDictation` records with `Recorder` in the sheet and hears it with the active speech model; nothing is saved to the history | `VoiceController` would save a dictation and show the voice card over the sheet; an instruction is not a note |
+| 0.7 P6 | "Hear again" in the sheet | a link row that closes the sheet and opens the model sheet; the History screen opens the same `ModelSheet` | the old in-sheet hear-again flow is gone, one flow remains |
+| 0.7 P6 | Make tasks in the sheet | row hidden by `Refiner.MAKE_TASKS_READY = false`; `onMakeTasks` is wired in P7 | the extractor does not exist yet |
+| 0.7 P6 | "Not ready" dims every row but the prompt | the prompt field stays typeable and its mic works, but Run is off until an AI is set up | the instruction cannot run without a model |
+| 0.7 P6 | a custom instruction is checked by the dictation guard | not checked: a prompt without the dictation tag may rewrite freely (`Cleanup.finish`) | Summarize and Translate legitimately change most words |
+

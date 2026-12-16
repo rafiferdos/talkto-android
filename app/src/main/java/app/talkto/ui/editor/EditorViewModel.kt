@@ -142,21 +142,37 @@ class EditorViewModel @Inject constructor(
     fun setBody(t: String) { dropModelUndo(); change { it.copy(body = t, bodyHtml = null) } }
     /** The rich editor changed: the words as plain text (what search, export and cleanup read) and with their formatting. */
     fun setRichBody(plain: String, html: String) { dropModelUndo(); change { it.copy(body = plain, bodyHtml = html) } }
-    /** Applies what the Refine sheet gave (or undid). Text goes to the body of a text note; a checklist keeps its rows. */
-    fun applyRefinement(r: app.talkto.refine.Refinement) = change { s ->
-        s.copy(
-            title = r.title ?: s.title,
-            body = if (r.text != null && s.kind == NoteKind.Text) r.text else s.body,
-            bodyHtml = if (r.text != null && s.kind == NoteKind.Text) null else s.bodyHtml,
-            bodyRev = if (r.text != null && s.kind == NoteKind.Text) s.bodyRev + 1 else s.bodyRev,
-            enrichText = r.enrich?.takeIf { it.isNotEmpty() } ?: s.enrichText,
-            model = r.model ?: s.model,
-        )
+    private var refineBefore: EditorState? = null
+
+    /**
+     * Applies what the Refine sheet gave. Text goes to the body of a text note (plain, formatting reset: `body` and `body_html` always change together);
+     * a checklist keeps its rows. The note's tone tags are untouched, so the tone lens matches them to the new words again. An undo puts back the whole
+     * earlier text, formatting included.
+     */
+    fun applyRefinement(r: app.talkto.refine.Refinement) {
+        if (r.undo) {
+            val b = refineBefore ?: return
+            refineBefore = null
+            change { it.copy(title = b.title, body = b.body, bodyHtml = b.bodyHtml, bodyRev = it.bodyRev + 1) }
+            return
+        }
+        refineBefore = _state.value
+        change { s ->
+            val text = r.text?.takeIf { s.kind == NoteKind.Text }
+            s.copy(
+                title = r.title ?: s.title,
+                body = text ?: s.body,
+                bodyHtml = if (text != null) app.talkto.model.RichHtml.ofPlain(text) else s.bodyHtml,
+                bodyRev = if (text != null) s.bodyRev + 1 else s.bodyRev,
+                enrichText = r.enrich?.takeIf { it.isNotEmpty() } ?: s.enrichText,
+                model = r.model ?: s.model,
+            )
+        }
     }
 
     private var modelBefore: EditorState? = null
     /** Typing after a "hear again" makes its undo unsafe (it would erase the typing), so the undo is gone. */
-    private fun dropModelUndo() { modelBefore = null; modelUndoable.value = false }
+    private fun dropModelUndo() { modelBefore = null; refineBefore = null; modelUndoable.value = false }
     /** True while the last "hear again with another model" can be taken back. */
     val modelUndoable = MutableStateFlow(false)
 

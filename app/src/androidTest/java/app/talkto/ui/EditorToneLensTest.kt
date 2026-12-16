@@ -173,7 +173,7 @@ class EditorToneLensTest {
         val store = ModelStore(fx.context, root)
         for (id in listOf("kitten-asr-small-enhanced", "kitten-asr-tiny")) KittenPacks.all.first { it.engineId == id }.let { p -> File(root, p.folder).also { it.mkdirs() }.let { d -> p.sha256.keys.forEach { f -> File(d, f).writeText("x") } } }
         val settings = SettingsRepository(fx.context)
-        val refiner = Refiner(FakeSpeechEngine(script = listOf("[Sad]I miss the old days[/Sad]"), pauseMs = 0), store, fx.files, DictationRepository(fx.db), CleanupService(settings, store, UnavailableLocalCleanup), settings)
+        val refiner = Refiner(FakeSpeechEngine(script = listOf("[Sad]I miss the old days[/Sad]"), pauseMs = 0), store, fx.files, DictationRepository(fx.db), CleanupService(settings, store, UnavailableLocalCleanup), settings, fx.context)
         val audio = fx.files.dictationAudioPath().also { fx.files.file(it).writeBytes(Wav.toWavBytes(ByteArray(Wav.BYTES_PER_SECOND * 2))) }
         var applied: Pair<String, Heard>? = null
         compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { ModelSheet(audio, "en", "kitten-asr-small-enhanced", { id, h -> applied = id to h }, {}, vm = RefineViewModel(refiner)) } }

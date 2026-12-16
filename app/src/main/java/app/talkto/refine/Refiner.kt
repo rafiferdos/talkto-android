@@ -5,16 +5,26 @@ import app.talkto.data.DictationRepository
 import app.talkto.model.AutoProfile
 import app.talkto.model.AutoProfiles
 import app.talkto.model.CleanupResult
-import app.talkto.model.CleanupStyle
+import app.talkto.model.CleanupStyles
+import app.talkto.model.RefineAction
+import app.talkto.model.RefineActions
+import app.talkto.model.RefineStyle
+import app.talkto.model.AudioLevel
 import app.talkto.model.FileStore
 import app.talkto.model.Gain
 import app.talkto.model.ModelCatalog
 import app.talkto.model.ModelInfo
 import app.talkto.model.Wav
 import app.talkto.model.WordList
+import app.talkto.speech.MicDevices
+import app.talkto.speech.MicSource
 import app.talkto.speech.ModelStore
+import app.talkto.speech.PcmSource
+import app.talkto.speech.Recorder
 import app.talkto.speech.SpeechEngine
 import app.talkto.ui.settings.SettingsRepository
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -35,7 +45,12 @@ class Refiner @Inject constructor(
     private val dictations: DictationRepository,
     val cleanup: CleanupService,
     private val settings: SettingsRepository,
+    @ApplicationContext private val context: Context,
 ) {
+    /** The microphone for dictating an instruction; tests swap in a pretend one. */
+    var micSource: () -> PcmSource = { MicSource(MicDevices.find(context, settings.micDeviceId), settings.micBoost) }
+    private var recorder: Recorder? = null
+
     /** Downloaded speech models this build can run. */
     fun models(): List<ModelInfo> = ModelCatalog.all.filter { ModelCatalog.isSupported(it) && store.isInstalled(it.id) }
 
@@ -59,7 +74,51 @@ class Refiner @Inject constructor(
         Heard(text, WordList.apply(res.enrichText, words), res.text)
     }
 
-    suspend fun tidy(text: String, style: CleanupStyle): CleanupResult = cleanup.refine(text, style, vocabulary = dictations.words().map { it.replace }.filter { it.isNotBlank() })
+    /** The user's presets, in their order. */
+    var styles: List<RefineStyle>
+        get() = settings.refineStyles
+        set(v) { settings.refineStyles = v }
+
+    /** Runs a quick action over [text]. Tasks has no text result and is handled by the caller. */
+    suspend fun run(action: RefineAction, text: String): CleanupResult {
+        val prompt = RefineActions.prompt(action, text, CleanupStyles.Context(vocabulary(), settings.language)) ?: return CleanupResult(text, null)
+        return cleanup.custom(prompt, text, outputBudget = RefineActions.budget(action, text))
+    }
+
+    /** Does what [instruction] says to [text]: the free prompt, or a preset's instruction. */
+    suspend fun custom(instruction: String, text: String): CleanupResult =
+        if (instruction.isBlank()) CleanupResult(text, null) else cleanup.custom(RefineActions.custom(instruction), text)
+
+    private suspend fun vocabulary() = dictations.words().map { it.replace }.filter { it.isNotBlank() }
+
+    /** Starts listening for a spoken instruction. False when it is already listening or the microphone cannot open. */
+    fun startDictation(): Boolean {
+        if (recorder != null) return false
+        val r = Recorder(onLevel = {}, source = micSource())
+        return runCatching { r.start() }.isSuccess.also { if (it) recorder = r }
+    }
+
+    val dictating: Boolean get() = recorder != null
+
+    /** Stops listening and returns what was said, written as the speech model heard it (no tone marks, nothing is saved). */
+    suspend fun finishDictation(): Result<String> = runCatching {
+        val pcm = (recorder ?: error("Not listening.")).also { recorder = null }.stop()
+        check(Wav.durationMs(pcm.size) >= 300) { "That was too short." }
+        check(AudioLevel.peak(pcm) >= Gain.NOISE_PEAK) { "Nothing was heard." }
+        val model = store.active(settings.language).ifEmpty { error("No speech model is downloaded.") }
+        val samples = Wav.parse(Wav.toWavBytes(pcm)).samples
+        val text = WordList.apply(engine.transcribe(Gain.apply(samples), model, settings.language).text, dictations.words()).replace(Regex("""\s+"""), " ").trim()
+        check(text.isNotEmpty()) { "Nothing was heard." }
+        text
+    }
+
+    /** Drops a recording in progress. */
+    fun cancelDictation() { recorder?.stop(); recorder = null }
+
+    /** Set to true when the task extractor (0.7 P7) is built: it shows "Make tasks" in the sheet. */
+    val makeTasksReady: Boolean get() = MAKE_TASKS_READY
 
     suspend fun title(text: String): String = cleanup.title(text)
+
+    companion object { const val MAKE_TASKS_READY = false }
 }
