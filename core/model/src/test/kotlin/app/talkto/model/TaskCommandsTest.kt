@@ -53,7 +53,7 @@ class TaskCommandsTest {
             // done
             c("mark buy milk done", "complete:1"), c("Mark Buy Milk as done.", "complete:1"), c("I finished the report", "complete:3"), c("buy milk is done", "complete:1"),
             c("tick off pay the rent", "complete:4"), c("mark water the plants as complete", "complete:7"), c("check off the dentist", "complete:2"),
-            c("complete the dentist", "complete:2"), c("finish the report", "complete:3"), c("please mark pay the rent done", "complete:4"),
+            c("complete the dentist", "complete:2"), c("complete the report", "complete:3"), c("finish the report", "add:Finish the report"), c("please mark pay the rent done", "complete:4"),
             // an edit verb that is also a thing to do is a new task when it names none
             c("finish the garden", "add:Finish the garden"), c("cancel my gym membership", "add:Cancel my gym membership"), c("complete the form", "add:Complete the form"),
             // delete
@@ -86,6 +86,7 @@ class TaskCommandsTest {
             c("দুধ কিনতে জরুরি", "priority:6:2"), c("দুধ কিনতে এর নাম চিনি কেনা করো", "rename:6:চিনি কেনা"), c("দুধ কিনতে প্রতিদিন করো", "repeat:6:daily"),
             c("দুধ কিনতে মনে করিয়ে দিও", "remind:6"), c("কাল সকাল ১০টায় ডাক্তারের কাছে যেতে হবে", "add:ডাক্তারের কাছে যেতে"),
             // new tasks stay new tasks
+            c("cancel the dentist", "delete:2"), c("check the mail", "add:Check the mail"),
             c("call the bank tomorrow", "add:Call the bank"), c("remind me to call mom at 6 pm", "add:Call mom"),
         )
     }
@@ -195,6 +196,20 @@ class TaskCommandsTest {
         assertNull(TaskCommands.fromReply(move, "move buy milk to friday", now, tasks))
         assertNull(TaskCommands.fromReply("not json", "x", now, tasks))
         assertNull(TaskCommands.fromReply("""{"ops":[{"op":"explode","id":1}]}""", "x", now, tasks))
+    }
+
+    @Test fun `saying a task's own words again is a new task, not its deletion or completion`() {
+        val list = listOf(Task(21, "Cancel my gym membership"), Task(22, "Check the mail"))
+        assertEquals("add:Cancel my gym membership", TaskCommands.plain("cancel my gym membership", now, list).joinToString("|", transform = ::show))
+        assertEquals("add:Check the mail", TaskCommands.plain("Check the mail.", now, list).joinToString("|", transform = ::show))
+        assertEquals("delete:21", TaskCommands.plain("cancel the gym", now, list).joinToString("|", transform = ::show))   // a part of the title is still a change
+    }
+
+    @Test fun `a new task next to an edit does not borrow the date of the edit`() {
+        val reply = """{"ops":[{"op":"reschedule","id":2,"when_phrase":"friday"},{"op":"add","title":"Call the bank","when_phrase":"","remind_phrase":"","repeat":"","priority":0}]}"""
+        val cmds = TaskCommands.fromReply(reply, "move the dentist to friday and call the bank", now, tasks)!!
+        assertEquals("move:2:2026-12-18|add:Call the bank", cmds.joinToString("|", transform = ::show))
+        assertNull((cmds[1] as Command.Add).draft.dueAt)
     }
 
     @Test fun `the model's task list in the prompt is capped at 60`() {

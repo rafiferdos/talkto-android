@@ -378,13 +378,13 @@ private fun BoxScope.RecordingStage(
     val fly = if (reduced) 0f else p
     Box(Modifier.matchParentSize().onGloballyPositioned { origin = it.positionInRoot(); box = it.size }) {
         if (p > 0.001f) Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = p.coerceIn(0f, 1f) }.glass(glass, strength = 0.35f, blur = 28).background(scheme.surface.copy(alpha = 0.55f))
+            Modifier.fillMaxSize().graphicsLayer { alpha = p.coerceIn(0f, 1f) }.glass(glass, strength = 0.35f, blur = 28).background(scheme.surface.copy(alpha = 0.72f))
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}).testTag("tasks-recording-scrim"),
         )
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             below()
             Box(
-                Modifier.size(80.dp).clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).onGloballyPositioned { slot = it.boundsInRoot().center },
+                Modifier.size(80.dp).graphicsLayer { alpha = 1f - p }.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).onGloballyPositioned { slot = it.boundsInRoot().center },
             )
         }
         slot?.let { c ->

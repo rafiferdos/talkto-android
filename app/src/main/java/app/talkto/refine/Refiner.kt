@@ -105,7 +105,9 @@ class Refiner @Inject constructor(
         val pcm = (recorder ?: error("Not listening.")).also { recorder = null }.stop()
         check(Wav.durationMs(pcm.size) >= 300) { "That was too short." }
         check(AudioLevel.peak(pcm) >= Gain.NOISE_PEAK) { "Nothing was heard." }
-        val model = store.active(settings.language).ifEmpty { error("No speech model is downloaded.") }
+        val pick = store.resolve(settings.language)
+        // the demo engine (emulator) needs no model; anywhere else nothing chosen, a deleted pick or a language no downloaded model hears is an error
+        val model = pick.id.ifEmpty { if (engine.isDemo("")) "" else error(if ((pick as? app.talkto.speech.ModelStore.Pick.None)?.reason == app.talkto.speech.ModelStore.Pick.Reason.Language) "No downloaded speech model hears this language." else "No speech model is chosen. Pick one on the Models page.") }
         val samples = Wav.parse(Wav.toWavBytes(pcm)).samples
         val text = WordList.apply(engine.transcribe(Gain.apply(samples), model, settings.language).text, dictations.words()).replace(Regex("""\s+"""), " ").trim()
         check(text.isNotEmpty()) { "Nothing was heard." }

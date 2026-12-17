@@ -114,7 +114,8 @@ class TasksShotsTest {
         compose.mainClock.advanceTimeBy(1_000)
         shot("moment-1-idle")
         compose.onNodeWithTag("tasks-mic").performClick()
-        compose.mainClock.advanceTimeBy(150)
+        repeat(4) { compose.mainClock.advanceTimeByFrame() }   // the Recording state reaches the screen
+        compose.mainClock.advanceTimeBy(90)                    // then the spring has run for a moment
         shot("moment-2-flight")
         compose.mainClock.advanceTimeBy(1_500)
         shot("moment-3-listening")

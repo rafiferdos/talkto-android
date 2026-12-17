@@ -24,6 +24,13 @@ class TaskExtractionTest {
         return out!!.getOrThrow()
     }
 
+    @Test fun `an ordinal and a full stop end a sentence but a time or title does not`() {
+        assertEquals(listOf("Pay the rent on the 1st", "Call mom"), TaskExtraction.clauses("Pay the rent on the 1st. Call mom."))
+        assertEquals(listOf("Pay on the 21st", "Call mom"), TaskExtraction.clauses("Pay on the 21st. Call mom."))
+        assertEquals(listOf("Meet Dr. Rahman at 5 p.m. tomorrow"), TaskExtraction.clauses("Meet Dr. Rahman at 5 p.m. tomorrow."))
+        assertEquals(listOf("Buy 2.5 kg of rice"), TaskExtraction.clauses("Buy 2.5 kg of rice."))
+    }
+
     private val p8 = "buy milk tomorrow and remind me to call mom at 6 pm"
     private val good = """{"tasks":[{"title":"Buy milk","when_phrase":"tomorrow","remind_phrase":"","repeat":"","priority":0,"steps":[]},{"title":"Call mom","when_phrase":"at 6 pm","remind_phrase":"remind me","repeat":"","priority":0,"steps":[]}]}"""
 

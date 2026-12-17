@@ -96,7 +96,8 @@ fun MicControls(settings: SettingsRepository) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SpeedControls(settings: SettingsRepository, store: app.talkto.speech.ModelStore) {
-    var profile by remember { mutableStateOf(store.autoProfile) }
+    val tick by store.changes.collectAsStateWithLifecycle()   // Use on the Models page turns Auto off while this is open
+    var profile by remember(tick) { mutableStateOf(store.autoProfile) }
     var autoTitle by remember { mutableStateOf(settings.autoTitle) }
     Text(stringResource(R.string.settings_speed_body), style = MaterialTheme.typography.bodyMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

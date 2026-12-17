@@ -249,9 +249,13 @@ private fun Page(cat: Cat, vm: SettingsViewModel, onModels: () -> Unit) {
                     }
                 }
                 val tick by vm.store.changes.collectAsStateWithLifecycle()
-                val speaksIt = remember(tick, language) { vm.store.active(language) }.let { id -> id.isNotEmpty() && app.talkto.model.ModelCatalog.find(id)?.speaks(language) != false }   // "" = no downloaded model can hear it
-                if (!speaksIt) {
-                    Text(stringResource(if (language == "bn") R.string.language_bn_note else R.string.language_other_note), Modifier.testTag("language-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                val pick = remember(tick, language) { vm.store.resolve(language) }
+                val none = pick as? app.talkto.speech.ModelStore.Pick.None
+                val cannotHear = none?.reason == app.talkto.speech.ModelStore.Pick.Reason.Language || (none == null && app.talkto.model.ModelCatalog.find(pick.id)?.speaks(language) == false)
+                if (none != null || cannotHear) {
+                    // nothing chosen or a deleted pick is not "cannot hear this language": it asks for a choice
+                    val text = if (none != null && !cannotHear) R.string.voice_no_model else if (language == "bn") R.string.language_bn_note else R.string.language_other_note
+                    Text(stringResource(text), Modifier.testTag("language-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onModels, Modifier.fillMaxWidth()) { Text(stringResource(R.string.language_choose_model)) }
                 }
             } }
