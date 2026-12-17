@@ -325,7 +325,7 @@ class ImportResult(val notesAdded: Int, val notesSkipped: Int, val dictationsAdd
 
 /** Reads and writes `talkto-export-v1.json` (see docs/interchange.md). Importing never changes or deletes anything already here. */
 class BackupRepository(private val db: TalktoDatabase, private val notes: NoteRepository, private val dictations: DictationRepository, private val tasks: TaskRepository = TaskRepository(db)) {
-    suspend fun snapshot(): Interchange.Snapshot = Interchange.Snapshot(notes.all(), dictations.all(), dictations.words(), tasks.all())
+    suspend fun snapshot(): Interchange.Snapshot = Interchange.Snapshot(notes.all(), dictations.all(), dictations.words(), tasks.board())
 
     suspend fun export(app: String, now: Instant = Instant.now()): String = Interchange.encode(snapshot(), now, app)
 
@@ -342,8 +342,7 @@ class BackupRepository(private val db: TalktoDatabase, private val notes: NoteRe
             }
             var added = 0
             for (n in s.notes) if (notes.importNote(n, n.sourceDictationId?.let(idMap::get))) added++
-            var tasksAdded = 0
-            for (t in s.tasks) if (tasks.importTask(t.copy(sourceDictationId = t.sourceDictationId?.let(idMap::get)))) tasksAdded++
+            val tasksAdded = tasks.importBoard(s.board.copy(tasks = s.board.tasks.map { it.copy(sourceDictationId = it.sourceDictationId?.let(idMap::get)) }))
             val have = dictations.words().map { it.find.lowercase() }.toMutableSet()
             var words = 0
             for (w in s.words) if (w.find.isNotBlank() && have.add(w.find.lowercase())) { dictations.addWord(w.find, w.replace); words++ }

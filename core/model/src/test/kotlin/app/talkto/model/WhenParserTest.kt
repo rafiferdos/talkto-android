@@ -130,7 +130,7 @@ class WhenParserTest {
         assertEquals(LocalDate.of(2026, 12, 19), java.time.Instant.ofEpochMilli(Repeats.next(fri, "daily", zone, fri)!!).atZone(zone).toLocalDate())
         // a long-missed task jumps to the first one still ahead, not to the next day after its old date
         assertEquals(LocalDate.of(2026, 12, 20), java.time.Instant.ofEpochMilli(Repeats.next(fri, "daily", zone, fri + 36 * 3_600_000L)!!).atZone(zone).toLocalDate())
-        assertNull(Repeats.next(fri, "yearly", zone, fri))
+        assertNull(Repeats.next(fri, "fortnightly", zone, fri))
     }
 
     @Test fun `an all-day task alerts at nine`() {

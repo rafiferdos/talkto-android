@@ -46,22 +46,29 @@ class ReminderReceiver : BroadcastReceiver() {
                 val task = runCatching { tasks.get(id) }.getOrNull()
                 if (task?.done == true) return
                 notify(context, nm, id, task?.title ?: intent.getStringExtra(EXTRA_TITLE).orEmpty(), settings.snoozeShort, settings.snoozeLong)
-                val due = task?.dueAt
-                if (task?.repeat != null && due != null) {
+                if (task == null) return
+                val now = System.currentTimeMillis()
+                val minute = settings.allDayMinute
+                val due = task.dueAt
+                // a later alert of the same task (another reminder, or the next occurrence's after a snooze) takes the alarm
+                if (scheduler.nextAlert(task, now + 1_000, minute) != null) scheduler.schedule(task, minute)
+                else if (task.repeat != null && due != null) {
                     // the next time is worked out now, so a repeating reminder never depends on the person opening the app
-                    val now = System.currentTimeMillis()
-                    if (task.remindAt != null && task.remindAt!! > now) scheduler.schedule(task)   // a snoozed ring: the next occurrence's alarm was replaced by the snooze, put it back
-                    else {
-                        val next = Repeats.next(due, task.repeat!!, ZoneId.systemDefault(), now)
-                        if (next != null) scheduler.schedule(tasks.upsert(task.copy(dueAt = next, remindAt = task.remindAt?.let { Repeats.alertAt(next, task.dueHasTime, ZoneId.systemDefault(), settings.allDayMinute) })))
-                    }
+                    val next = Repeats.next(due, task.repeat!!, ZoneId.systemDefault(), now) ?: return
+                    val moved = task.copy(dueAt = next, remindAt = task.remindAt?.let { Repeats.alertAt(next, task.dueHasTime, ZoneId.systemDefault(), minute) })
+                    // the task itself only moves once it is due; an alert ahead of the due time just books the next one
+                    if (task.remindAt != null || due <= now) scheduler.schedule(tasks.upsert(moved), minute) else scheduler.schedule(moved, minute)
                 }
             }
             ACTION_DONE -> {
                 nm.cancel(id.toInt())
-                // a repeating task has already moved on to its next time; checking it off for today leaves it open
-                val task = tasks.get(id)
-                if (task != null && task.repeat == null) { tasks.setDone(id, true); scheduler.cancel(id) }
+                // a repeating task has already moved on to its next time; checking it off for today leaves it open, and counts
+                val board = tasks.board()
+                val task = board.task(id) ?: return
+                val now = java.time.ZonedDateTime.now()
+                val after = if (task.repeat == null) app.talkto.model.TaskEngine.setDone(board, id, true, now, settings.allDayMinute)
+                else board.copy(activity = board.activity + app.talkto.model.Activity(-1, "completed", id, task.title, now.toInstant().toEpochMilli(), task.priority, task.projectId))
+                scheduler.sync(board, tasks.commit(board, after), settings.allDayMinute)
             }
             ACTION_SNOOZE -> {
                 nm.cancel(id.toInt())

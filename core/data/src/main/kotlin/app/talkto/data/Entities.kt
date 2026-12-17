@@ -126,6 +126,62 @@ data class TaskRow(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "source_dictation_id") val sourceDictationId: Long? = null,
     @ColumnInfo(defaultValue = "0") val sort: Int = 0,
+    @ColumnInfo(name = "project_id", defaultValue = "1") val projectId: Long = 1,
+    @ColumnInfo(name = "section_id") val sectionId: Long? = null,
+    @ColumnInfo(name = "parent_id") val parentId: Long? = null,
+    @ColumnInfo(name = "deadline_at") val deadlineAt: Long? = null,
+    @ColumnInfo(name = "duration_min") val durationMin: Int? = null,
+    @ColumnInfo(name = "repeat_from_done", defaultValue = "0") val repeatFromDone: Boolean = false,
+)
+
+@Entity(tableName = "projects")
+data class ProjectRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val color: String,
+    val favorite: Boolean,
+    val archived: Boolean,
+    @ColumnInfo(name = "parent_id") val parentId: Long?,
+    val view: String,
+    val sort: Int,
+)
+
+@Entity(tableName = "sections")
+data class SectionRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, @ColumnInfo(name = "project_id") val projectId: Long, val name: String, val sort: Int)
+
+/** A label of the Tasks area (notes have their own `labels` table). */
+@Entity(tableName = "labels_t")
+data class TaskLabelRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String, val color: String, val favorite: Boolean)
+
+@Entity(tableName = "task_labels", primaryKeys = ["task_id", "label_id"])
+data class TaskLabelLink(@ColumnInfo(name = "task_id") val taskId: Long, @ColumnInfo(name = "label_id") val labelId: Long)
+
+@Entity(tableName = "comments")
+data class CommentRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "task_id") val taskId: Long,
+    val text: String,
+    @ColumnInfo(name = "audio_path") val audioPath: String?,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+@Entity(tableName = "reminders", indices = [Index(value = ["task_id"], name = "idx_reminders_task")])
+data class ReminderRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "task_id") val taskId: Long,
+    val at: Long?,
+    @ColumnInfo(name = "offset_min") val offsetMin: Int?,
+)
+
+@Entity(tableName = "activity")
+data class ActivityRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: String,
+    @ColumnInfo(name = "task_id") val taskId: Long,
+    val title: String,
+    val at: Long,
+    val priority: Int,
+    @ColumnInfo(name = "project_id") val projectId: Long,
 )
 
 /** A (note, label name) pair read back for a batch of notes. */

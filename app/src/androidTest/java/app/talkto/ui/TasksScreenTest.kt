@@ -273,9 +273,9 @@ class TasksScreenTest {
         scrolled("task-repeat-weekly"); compose.onNodeWithTag("task-repeat-weekly").performClick()
         scrolled("task-priority-2"); compose.onNodeWithTag("task-priority-2").performClick()
         scrolled("task-edit-save"); compose.onNodeWithTag("task-edit-save").performClick()
-        compose.waitUntil(5_000) { open().single().title != "Call mom" }
-        val s = open().single()
-        assertEquals("Call mom today", s.title); assertEquals("her new number", s.detail); assertEquals(listOf("find the number"), s.steps)
+        compose.waitUntil(5_000) { open().single { it.parentId == null }.title != "Call mom" && open().any { it.parentId != null } }
+        val s = open().single { it.parentId == null }
+        assertEquals("Call mom today", s.title); assertEquals("her new number", s.detail); assertEquals(listOf("find the number"), runBlocking { tasks.all() }.filter { it.parentId == s.id }.map { it.title })
         assertTrue(s.dueHasTime); assertEquals("weekly", s.repeat); assertEquals(2, s.priority)
         assertEquals(LocalDate.now().plusDays(1).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), s.dueAt)
         assertEquals("a timed task alerts at its time", s.dueAt, s.remindAt)

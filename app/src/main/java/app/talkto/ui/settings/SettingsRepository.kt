@@ -137,6 +137,19 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         set(v) { prefs.edit().putBoolean("reminder_permission_asked", v).apply() }
 
     // ---- tasks and reminders ----
+    // ---- the Tasks area: goals, templates, sort and group per view (one JSON string), and the calendar opt-in ----
+    private val _taskPrefs = MutableStateFlow(readTaskPrefs())
+    val taskPrefsFlow: kotlinx.coroutines.flow.StateFlow<app.talkto.model.TaskPrefs> get() = _taskPrefs
+    var taskPrefs: app.talkto.model.TaskPrefs
+        get() = readTaskPrefs()
+        set(v) { prefs.edit().putString("task_prefs", v.toJson()).apply(); _taskPrefs.value = v }
+    private fun readTaskPrefs() = app.talkto.model.TaskPrefs.of(prefs.getString("task_prefs", null))
+
+    /** Upcoming shows the phone's calendar events (needs READ_CALENDAR; off until asked for). */
+    var taskCalendar: Boolean
+        get() = prefs.getBoolean("task_calendar", false)
+        set(v) { prefs.edit().putBoolean("task_calendar", v).apply() }
+
     /** When an all-day task alerts, in minutes after midnight (default 9:00). */
     var allDayMinute: Int
         get() = prefs.getInt("all_day_minute", app.talkto.model.Repeats.ALL_DAY_MINUTE).coerceIn(0, 1439)

@@ -32,17 +32,20 @@ class BackupRepositoryTest {
         val dictA = DictationRepository(a)
         val dictId = dictA.insert(DictationRecord(0, clock.instant(), 1, "r", "t", emptyList(), "m", null, 1, "ok", null))
         NoteRepository(a, clock).upsert(n("Voice", "hi", clock = clock).copy(model = "kitten-asr-small-enhanced", language = "bn"))
-        TaskRepository(a, clock).upsert(app.talkto.model.Task(title = "Call mom", detail = "evening", steps = listOf("number"), dueAt = 9_000, dueHasTime = true, remindAt = 9_000, repeat = "daily", priority = 1, sourceDictationId = dictId))
+        TaskRepository(a, clock).upsert(app.talkto.model.Task(title = "Call mom", detail = "evening", labels = listOf("family"), dueAt = 9_000, dueHasTime = true, remindAt = 9_000, repeat = "daily", priority = 2, sourceDictationId = dictId))
+        TaskRepository(a, clock).let { r -> val parent = r.all().single(); r.upsert(app.talkto.model.Task(title = "number", parentId = parent.id)) }
         val json = backup(a).export("test")
         val first = backup(b).import(json)
-        assertEquals(1, first.tasksAdded)
-        val t = TaskRepository(b, clock).all().single()
-        assertEquals("Call mom", t.title); assertEquals(listOf("number"), t.steps); assertEquals("daily", t.repeat); assertEquals(9_000L, t.remindAt)
+        assertEquals(2, first.tasksAdded)
+        val all = TaskRepository(b, clock).all()
+        val t = all.single { it.parentId == null }
+        assertEquals(t.id, all.single { it.title == "number" }.parentId); assertEquals(listOf("family"), t.labels); assertEquals(2, t.priority)
+        assertEquals("Call mom", t.title); assertEquals("daily", t.repeat); assertEquals(9_000L, t.remindAt)
         assertEquals(DictationRepository(b).search(null).single().id, t.sourceDictationId)   // remapped like a note's
         val n = NoteRepository(b, clock).all().single()
         assertEquals("kitten-asr-small-enhanced", n.model); assertEquals("bn", n.language)
         assertEquals(0, backup(b).import(json).tasksAdded)   // importing again adds nothing
-        assertEquals(1, TaskRepository(b, clock).all().size)
+        assertEquals(2, TaskRepository(b, clock).all().size)
     }
 
     @Test fun an_export_imported_into_an_empty_database_gives_the_same_notes_words_and_dictations() = runTest {

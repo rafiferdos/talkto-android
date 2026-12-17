@@ -25,5 +25,6 @@ class TaskExtractor @Inject constructor(private val cleanup: CleanupService) {
     suspend fun extract(transcript: String, now: ZonedDateTime = ZonedDateTime.now()): Extraction = TaskExtraction.extract(transcript, now, ask())
 
     /** What to do with [transcript] given the [open] tasks: add new ones and change existing ones ("mark X done"). [last] is the task touched last ("it"). */
-    suspend fun plan(transcript: String, now: ZonedDateTime, open: List<Task>, last: Long?): CommandPlan = TaskCommands.extract(transcript, now, open, last, ask())
+    suspend fun plan(transcript: String, now: ZonedDateTime, open: List<Task>, last: Long?, names: app.talkto.model.Names = app.talkto.model.Names()): CommandPlan =
+        TaskCommands.extract(transcript, now, open, last, names, ask())
 }

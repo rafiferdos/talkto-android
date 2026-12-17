@@ -27,8 +27,8 @@ class P1Tests {
     @Test fun the_export_carries_a_notes_model_and_language_and_the_tasks() {
         val at = Instant.parse("2026-12-16T10:00:00Z")
         val note = Note.blank(now = at).copy(title = "t", body = "b", model = "kitten-asr-small-enhanced", language = "en", uid = "u1")
-        val task = Task(0, "Buy milk", "2 litres", listOf("shop", "pay"), 1_800_000_000_000, true, 1_800_000_000_000, "weekly", 2, null, 5, 6, null, 3)
-        val back = Interchange.decode(Interchange.encode(Interchange.Snapshot(listOf(note), emptyList(), emptyList(), listOf(task)), at, "x"))
+        val task = Task(-1, "Buy milk", "2 litres", 1_800_000_000_000, true, 1_800_000_000_000, "weekly", 2, null, 5, 6, null, 3, labels = listOf("errands"), reminders = listOf(Reminder(offsetMin = 30)))
+        val back = Interchange.decode(Interchange.encode(Interchange.Snapshot(listOf(note), emptyList(), emptyList(), TaskBoard(listOf(task))), at, "x"))
         assertEquals("kitten-asr-small-enhanced", back.notes.single().model)
         assertEquals("en", back.notes.single().language)
         assertEquals(task, back.tasks.single())

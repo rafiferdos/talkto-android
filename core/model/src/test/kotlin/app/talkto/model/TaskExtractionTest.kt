@@ -124,7 +124,7 @@ class TaskExtractionTest {
     @Test fun `a when phrase that is not in the transcript gives no date`() {
         val reply = """[{"title":"Buy milk","when_phrase":"next Tuesday at noon","remind_phrase":"","repeat":"weekly","priority":3,"steps":[]}]"""
         val t = TaskExtraction.fromReply(reply, "buy milk", now)!!.single()
-        assertNull(t.dueAt); assertNull(t.repeat); assertEquals(2, t.priority)
+        assertNull(t.dueAt); assertNull(t.repeat); assertEquals(3, t.priority)
     }
 
     @Test fun `a model's date arithmetic is ignored, the parser decides`() {

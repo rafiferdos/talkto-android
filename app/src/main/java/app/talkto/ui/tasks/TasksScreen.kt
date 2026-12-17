@@ -25,9 +25,7 @@ import androidx.compose.ui.unit.IntSize
 import app.talkto.design.Motion
 import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +55,6 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.launch
@@ -122,7 +119,7 @@ fun TasksRoute(onBack: () -> Unit, openTask: Long = 0, vm: TasksViewModel = hilt
 }
 
 /** What the strip above the dock says for a few seconds: a batch of new tasks or a finished one, with Undo when there is something to take back. */
-private data class Strip(val text: String, val tag: String, val millis: Long, val onUndo: (() -> Unit)? = null)
+internal data class Strip(val text: String, val tag: String, val millis: Long, val onUndo: (() -> Unit)? = null)
 
 private fun hasNotifications(context: android.content.Context) =
     Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -133,6 +130,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
     val open by vm.open.collectAsStateWithLifecycle()
+    val board by vm.board.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val voice by vm.voice.collectAsStateWithLifecycle()
@@ -140,8 +138,10 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     val origin by vm.origin.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
-    val groups = remember(open, now) { open?.let { TaskGroups.of(it, now, zone) } }
+    val archived = board.projects.filter { it.archived }.map { it.id }.toSet()
+    val groups = remember(open, now, archived) { open?.let { list -> TaskGroups.of(list.filter { (it.parentId == null || it.dueAt != null) && it.projectId !in archived }, now, zone) } }
 
+    val view by vm.view.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Task?>(null) }
     var strip by remember { mutableStateOf<Strip?>(null) }
     var which by remember { mutableStateOf<TaskCapture.Pending?>(null) }
@@ -173,10 +173,12 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
                 if (n > 0) strip = Strip(context.getString(R.string.tasks_changed, st.added.size, st.changed.size), "tasks-review", 6_000) { vm.undo(st) }
                 highlight = (st.added + st.changed).toSet()
                 which = st.pending
+                st.answer?.let { strip = Strip(it, "tasks-answer", 8_000) }
                 vm.dismissStatus()
                 if (st.reminder) explainReminders()
             }
             is TaskCapture.Status.Nothing -> { strip = Strip(context.getString(R.string.tasks_nothing), "tasks-review", 4_000); vm.dismissStatus() }
+            is TaskCapture.Status.Said -> { st.text?.let { strip = Strip(it, "tasks-answer", 8_000) }; vm.dismissStatus() }
             else -> Unit
         }
     }
@@ -201,6 +203,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     ) { slot ->
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(slot.source.glassSource(glass).fillMaxSize(), listState, contentPadding = PaddingValues(top = slot.topPad + 8.dp, bottom = 220.dp)) {
+            item(key = "views") { ViewChips(view, vm::go) }
             item(key = "summary") {
                 val o = groups?.openCount ?: 0; val late = groups?.overdue?.size ?: 0
                 Text(
@@ -209,12 +212,13 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
                 )
             }
             item(key = "field") {
-                OutlinedTextField(
-                    field, { field = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).testTag("task-new-field"), singleLine = true, shape = CircleShape,
-                    placeholder = { Text(stringResource(R.string.tasks_new_hint)) },
-                    trailingIcon = { IconButton({ vm.addTyped(field); field = "" }, Modifier.testTag("task-new-add")) { Icon(Lucide.Plus, stringResource(R.string.tasks_new_add)) } },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { vm.addTyped(field); field = "" }),
-                )
+                QuickAddField(field, { field = it }, board) { vm.addTyped(field); field = "" }
+            }
+            if (view != app.talkto.model.TaskView.All) {
+                page(view, PageScope(board, java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone), vm) { t, underDay ->
+                    TaskRow(t, now, zone, t.id in highlight, underDay, vm, { strip = it }, { editing = it })
+                })
+                return@LazyColumn
             }
             val g = groups
             if (g != null && g.openCount == 0 && done.isEmpty()) item(key = "empty") {
@@ -239,7 +243,24 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
         }
     }
 
-    editing?.let { t -> TaskEditSheet(t, vm.exactAlarms, onDismiss = { editing = null }, onSave = { saved -> vm.save(saved) { s -> if (s.remindAt != null && t.remindAt == null) explainReminders() }; editing = null }, onDelete = { vm.delete(t); strip = Strip(context.getString(R.string.tasks_deleted), "tasks-snack", 5_000) { vm.restore(t) }; editing = null }) }
+    editing?.let { t ->
+        fun save(saved: Task, subs: List<Task>, then: () -> Unit = {}) {
+            editing = null
+            vm.saveWithSubtasks(saved, subs) { s -> if (s.hasReminder && !t.hasReminder) explainReminders(); then() }
+        }
+        TaskEditSheet(
+            t, board, vm.exactAlarms,
+            TaskSheetActions(
+                onDismiss = { editing = null },
+                onSave = { saved, subs -> save(saved, subs) },
+                onDelete = { editing = null; vm.delete(t) { change -> strip = Strip(context.getString(R.string.tasks_deleted), "tasks-snack", 5_000) { vm.revert(change) } } },
+                onDuplicate = { editing = null; vm.duplicate(t) },
+                onComment = { vm.comment(t.id, it) },
+                onSpokenComment = { saved, subs -> save(saved, subs) { vm.commentNextRecording(saved.id); onMic() } },
+                onDeleteComment = vm::deleteComment,
+            ),
+        )
+    }
     if (explain) ReminderPermissionSheet(vm.exactAlarms, onDismiss = { explain = false })
 }
 
@@ -269,9 +290,11 @@ private fun SectionHead(title: String, count: Int, tag: String, inverse: Boolean
 /** One task: a check, the title, and a line of facts (when, bell, repeat, steps, priority), none of them coloured. Swipe right to finish, left to delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TaskRow(t: Task, now: Long, zone: ZoneId, highlighted: Boolean, underDay: Boolean, vm: TasksViewModel, show: (Strip) -> Unit, edit: (Task) -> Unit) {
+internal fun TaskRow(t: Task, now: Long, zone: ZoneId, highlighted: Boolean, underDay: Boolean, vm: TasksViewModel, show: (Strip) -> Unit, edit: (Task) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val board by vm.board.collectAsStateWithLifecycle()
+    val subs = board.subtasks(t.id)
     val box = rememberSwipeToDismissBoxState()
     val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
     // one swipe is one action: the box keeps reporting its dismissed value until it has slid back (a quick Undo brings the task back under the same box),
@@ -297,11 +320,10 @@ private fun TaskRow(t: Task, now: Long, zone: ZoneId, highlighted: Boolean, unde
             if (armed && !handled) {
                 handled = true
                 if (dir == SwipeToDismissBoxValue.StartToEnd) {
-                    vm.setDone(t, true)
-                    // a repeating task only moved to its next time: Undo puts the whole task back as it was
-                    show(Strip(context.getString(R.string.tasks_completed), "tasks-snack", 5_000) { if (t.repeat != null) vm.save(t) else vm.setDone(t, false) })
+                    // a repeating task only moved to its next time: Undo puts back everything the check changed
+                    vm.setDone(t, true) { change -> show(Strip(context.getString(R.string.tasks_completed), "tasks-snack", 5_000) { vm.revert(change) }) }
                 } else if (dir == SwipeToDismissBoxValue.EndToStart) {
-                    vm.delete(t); show(Strip(context.getString(R.string.tasks_deleted), "tasks-snack", 5_000) { vm.restore(t) })
+                    vm.delete(t) { change -> show(Strip(context.getString(R.string.tasks_deleted), "tasks-snack", 5_000) { vm.revert(change) }) }
                 }
             }
             swipeScope.launch { box.reset() }   // a row that stays (a repeating task) must slide back
@@ -326,12 +348,14 @@ private fun TaskRow(t: Task, now: Long, zone: ZoneId, highlighted: Boolean, unde
                         textDecoration = if (t.done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                     )
                     val due = TaskGroups.dueLabel(t, now, zone, underDay)
-                    if (due != null || t.remindAt != null || t.repeat != null || t.steps.isNotEmpty() || t.priority > 0) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (due != null || t.hasReminder || t.repeat != null || subs.isNotEmpty() || t.priority > 0 || t.labels.isNotEmpty() || t.deadlineAt != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (due != null) Text(due, Modifier.testTag("task-due-${t.id}"), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                        if (t.remindAt != null) Icon(Lucide.Bell, stringResource(R.string.tasks_bell), Modifier.size(14.dp).testTag("task-bell-${t.id}"), tint = scheme.onSurfaceVariant)
+                        if (t.hasReminder) Icon(Lucide.Bell, stringResource(R.string.tasks_bell), Modifier.size(14.dp).testTag("task-bell-${t.id}"), tint = scheme.onSurfaceVariant)
                         if (t.repeat != null) Icon(Lucide.Repeat, stringResource(R.string.tasks_repeats), Modifier.size(14.dp).testTag("task-repeat-${t.id}"), tint = scheme.onSurfaceVariant)
-                        if (t.steps.isNotEmpty()) Text("${t.steps.size}", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                        if (t.priority > 0) Text("!".repeat(t.priority.coerceAtMost(3)), fontFamily = TalktoMono, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+                        if (subs.isNotEmpty()) Text("${subs.count { it.done }}/${subs.size}", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                        if (t.priority > 0) Text("p${4 - t.priority.coerceAtMost(3)}", fontFamily = TalktoMono, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+                        t.deadlineAt?.let { Text("{" + java.time.Instant.ofEpochMilli(it).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("d MMM")) + "}", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant) }
+                        t.labels.forEach { Text("@$it", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1) }
                     }
                 }
             }

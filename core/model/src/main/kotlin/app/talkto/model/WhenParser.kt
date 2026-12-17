@@ -14,7 +14,7 @@ import java.time.temporal.TemporalAdjusters
  * A time phrase, resolved. [at] is epoch ms (the start of the day when [hasTime] is false). [spans] are the pieces of the text that were read,
  * as indexes into [WhenParser.fold] of that text; [phrase] covers them from the first to the last.
  */
-data class Due(val at: Long, val hasTime: Boolean, val repeat: String?, val phrase: String, val spans: List<IntRange>)
+data class Due(val at: Long, val hasTime: Boolean, val repeat: String?, val phrase: String, val spans: List<IntRange>, val fromDone: Boolean = false)
 
 /**
  * Reads when something should happen from English, Bangla and romanised Bangla ("kal", "porshu", "bikel"). Pure: it needs only the current time and zone.
@@ -46,6 +46,17 @@ object WhenParser {
     private val bnDays = mapOf("সোমবার" to DayOfWeek.MONDAY, "মঙ্গলবার" to DayOfWeek.TUESDAY, "বুধবার" to DayOfWeek.WEDNESDAY, "বৃহস্পতিবার" to DayOfWeek.THURSDAY, "শুক্রবার" to DayOfWeek.FRIDAY, "শনিবার" to DayOfWeek.SATURDAY, "রবিবার" to DayOfWeek.SUNDAY).mapKeys { nfc(it.key) }
     private val months = Month.entries.associateBy { it.name.lowercase().take(3) }
     private val numberWords = mapOf("a" to 1, "an" to 1, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "ten" to 10, "fifteen" to 15, "twenty" to 20, "thirty" to 30)
+
+    private const val NTH = "1st|2nd|3rd|4th|5th|first|second|third|fourth|fifth|last"
+    private val rEveryN = r("""${BS}every(!)?\s+(\d{1,3}|other|two|three|four|five|six)\s+(day|week|month|year)s?$BE""")
+    private val rEveryNth = r("""${BS}every(!)?\s+($NTH)\s+($EN_DAYS|day)(?:\s+of\s+(?:the|each)\s+month)?$BE""")
+    private val rEveryDom = r("""${BS}every(!)?\s+(\d{1,2})(?:st|nd|rd|th)(?:\s+of\s+(?:the|each)\s+month)?$BE""")
+    private val rEveryUnit = r("""${BS}every!\s*(day|week|month|year)$BE""")
+    private val rEveryList = r("""${BS}every\s+((?:$EN_DAYS)(?:\s*(?:,|and)\s*(?:$EN_DAYS))+)$BE""")
+    private val rYearly = r("""$BS(?:every\s+year|yearly|annually)$BE""")
+    private val rUntil = r("""${BS}(?:until|ending(?:\s+on)?)\s+""")
+    private val rStarting = r("""${BS}(?:starting(?:\s+on|\s+from)?|beginning)\s+""")
+    private val nthWords = mapOf("first" to 1, "second" to 2, "third" to 3, "fourth" to 4, "fifth" to 5, "last" to -1)
 
     private enum class Period(val hour: Int) { Morning(9), Afternoon(14), Dupur(14), Bikel(16), Evening(18), Night(21) }
 
@@ -123,18 +134,59 @@ object WhenParser {
 
         var repeat: String? = null
         var repeatDay: DayOfWeek? = null
-        val everyEn = find(rEveryDayEn)
-        val everyBn = if (everyEn == null) find(rEveryDayBn) else null
-        if (everyEn != null) { repeat = "weekly"; repeatDay = enDays[everyEn.groupValues[1]] }
+        var fromDone = false
+        /** The first day of a rule that names one ("every last friday", "every 3rd"). */
+        var repeatStart: LocalDate? = null
+        val today = now.toLocalDate()
+        val long = find(rEveryList)?.let { m -> "every " + Regex(EN_DAYS).findAll(m.groupValues[1]).map { it.value }.joinToString(",") }
+            ?: find(rEveryN)?.let { m ->
+                fromDone = m.groupValues[1] == "!"
+                val n = m.groupValues[2].toIntOrNull() ?: if (m.groupValues[2] == "other") 2 else numberWords[m.groupValues[2]]!!
+                val unit = m.groupValues[3]
+                if (n <= 1) mapOf("day" to "daily", "week" to "weekly", "month" to "monthly", "year" to "yearly")[unit] else "every $n ${unit}s"
+            }
+            ?: find(rEveryNth)?.let { m ->
+                fromDone = m.groupValues[1] == "!"
+                val n = nthWords[m.groupValues[2]] ?: m.groupValues[2].dropLast(2).toInt()
+                val rule = "every ${if (n < 0) "last" else ordinal(n)} ${m.groupValues[3]}"
+                repeatStart = Repeats.monthly(rule, today)
+                rule
+            }
+            ?: find(rEveryDom)?.let { m ->
+                val n = m.groupValues[2].toInt()
+                if (n !in 1..31) null else { fromDone = m.groupValues[1] == "!"; val rule = "every ${ordinal(n)}"; repeatStart = Repeats.monthly(rule, today); rule }
+            }
+            ?: find(rEveryUnit)?.let { m -> fromDone = true; mapOf("day" to "daily", "week" to "weekly", "month" to "monthly", "year" to "yearly")[m.groupValues[1]] }
+            ?: find(rYearly)?.let { "yearly" }
+        val everyEn = if (long == null) find(rEveryDayEn) else null
+        val everyBn = if (long == null && everyEn == null) find(rEveryDayBn) else null
+        if (long != null) repeat = long
+        else if (everyEn != null) { repeat = "weekly"; repeatDay = enDays[everyEn.groupValues[1]] }
         else if (everyBn != null) { repeat = "weekly"; repeatDay = bnDays[nfc(everyBn.groupValues[1])] }
         else if (find(rDailyEn) != null || find(rDailyBn) != null) repeat = "daily"
         else if (find(rWeekdays) != null) repeat = "weekdays"
         else if (find(rWeeklyEn) != null || find(rWeeklyBn) != null) repeat = "weekly"
         else if (find(rMonthlyEn) != null || find(rMonthlyBn) != null) repeat = "monthly"
 
-        val today = now.toLocalDate()
         val zone = now.zone
-        var date: LocalDate? = null
+        // "until June 30" ends the series, "starting Monday" begins it: the date after the word belongs to the repeat, not to the task
+        var until: LocalDate? = null
+        var start: LocalDate? = null
+        fun tail(re: Regex): LocalDate? {
+            val m = re.findAll(s).firstOrNull { x -> claimed.none { clash(it, x.range) } } ?: return null
+            val rest = s.substring(m.range.last + 1)
+            val words = Regex("""\S+""").findAll(rest).take(4).toList()
+            for (k in words.size downTo 1) {
+                val part = rest.substring(0, words[k - 1].range.last + 1)
+                val due = parse(part, now) ?: continue
+                if (due.spans.first().first != 0 || due.spans.last().last != part.length - 1) continue
+                claimed += m.range.first..(m.range.last + part.length)
+                return java.time.Instant.ofEpochMilli(due.at).atZone(zone).toLocalDate()
+            }
+            return null
+        }
+        if (repeat != null) { until = tail(rUntil); start = tail(rStarting) }
+        var date: LocalDate? = start
         var forceToday = false
         var kal = false
 
@@ -238,6 +290,9 @@ object WhenParser {
         if (kal && rPast.containsMatchIn(s)) return null
 
         if (repeatDay != null && date == null) date = today.with(TemporalAdjusters.nextOrSame(repeatDay!!))
+        if (repeat != null && repeatStart != null && date == null) date = repeatStart
+        val listed = Repeats.days(repeat)
+        if (listed.isNotEmpty() && date == null) date = generateSequence(today) { it.plusDays(1) }.first { it.dayOfWeek in listed }
 
         fun at(d: LocalDate, t: LocalTime) = d.atTime(t).atZone(zone).toInstant().toEpochMilli()
         fun future(d: LocalDate, t: LocalTime) = at(d, t) > now.toInstant().toEpochMilli()
@@ -279,12 +334,15 @@ object WhenParser {
         var ldt: LocalDateTime = d!!.atTime(time ?: LocalTime.MIDNIGHT)
         if (repeat == "weekdays") while (ldt.dayOfWeek >= DayOfWeek.SATURDAY) ldt = ldt.plusDays(1)
         if (repeatDay != null && hasTime && ldt.atZone(zone).toInstant().toEpochMilli() <= now.toInstant().toEpochMilli()) ldt = ldt.plusWeeks(1)
-        return finish(ldt.atZone(zone).toInstant().toEpochMilli(), hasTime, repeat, s, claimed)
+        val rule = if (until != null && repeat != null) "$repeat until $until" else repeat
+        return finish(ldt.atZone(zone).toInstant().toEpochMilli(), hasTime, rule, s, claimed, fromDone)
     }
 
-    private fun finish(at: Long, hasTime: Boolean, repeat: String?, s: String, claimed: List<IntRange>): Due {
+    private fun ordinal(n: Int) = "$n" + when { n % 100 in 11..13 -> "th"; n % 10 == 1 -> "st"; n % 10 == 2 -> "nd"; n % 10 == 3 -> "rd"; else -> "th" }
+
+    private fun finish(at: Long, hasTime: Boolean, repeat: String?, s: String, claimed: List<IntRange>, fromDone: Boolean = false): Due {
         val spans = claimed.sortedBy { it.first }
-        return Due(at, hasTime, repeat, s.substring(spans.first().first, spans.last().last + 1), spans)
+        return Due(at, hasTime, repeat, s.substring(spans.first().first, spans.last().last + 1), spans, fromDone)
     }
 
     private fun monthDay(m: Month, day: Int, today: LocalDate): LocalDate? {
@@ -307,27 +365,91 @@ object WhenParser {
     }
 }
 
-/** What a repeating task does next. */
+/**
+ * What a repeating task does next. A rule is `daily`, `weekdays`, `weekly`, `monthly`, `yearly`, `every 3 days|weeks|months|years`,
+ * `every monday,friday`, `every last friday`, `every 2nd monday`, `every last day`, or `every 3rd` (of the month), each optionally ` until 2027-06-30`.
+ */
 object Repeats {
     val kinds = listOf("daily", "weekdays", "weekly", "monthly")
 
-    /** The first occurrence of [repeat] after [after] (all in epoch ms), keeping the local time of day; null for an unknown kind. */
+    private val everyN = Regex("""every (\d+) (day|week|month|year)s""")
+    private val nth = Regex("""every (\d+(?:st|nd|rd|th)|last)(?: (monday|tuesday|wednesday|thursday|friday|saturday|sunday|day))?""")
+
+    /** The weekdays of an `every monday,friday` rule; empty for any other rule. */
+    fun days(rule: String?): Set<DayOfWeek> {
+        val body = rule?.substringBefore(" until ")?.removePrefix("every ") ?: return emptySet()
+        val names = body.split(",")
+        if (names.size < 2) return emptySet()
+        return names.mapNotNull { n -> DayOfWeek.entries.firstOrNull { it.name.equals(n, true) } }.toSet()
+    }
+
+    private fun inMonth(n: Int, what: String?, ym: java.time.YearMonth): LocalDate? {
+        if (what == null || what == "day") return if (n < 0) ym.atEndOfMonth() else ym.atDay(minOf(n, ym.lengthOfMonth()))
+        val day = DayOfWeek.valueOf(what.uppercase())
+        val d = if (n < 0) ym.atEndOfMonth().with(TemporalAdjusters.previousOrSame(day)) else ym.atDay(1).with(TemporalAdjusters.nextOrSame(day)).plusWeeks(n - 1L)
+        return d.takeIf { java.time.YearMonth.from(it) == ym }
+    }
+
+    /** The first day on or after [from] that a day-of-the-month [rule] names; null for any other rule. */
+    fun monthly(rule: String, from: LocalDate): LocalDate? {
+        val m = nth.matchEntire(rule) ?: return null
+        val n = if (m.groupValues[1] == "last") -1 else m.groupValues[1].dropLast(2).toInt()
+        var ym = java.time.YearMonth.from(from)
+        repeat(60) {
+            inMonth(n, m.groupValues[2].ifEmpty { null }, ym)?.let { if (!it.isBefore(from)) return it }
+            ym = ym.plusMonths(1)
+        }
+        return null
+    }
+
+    /** The last day of [rule]'s series, or null when it does not end. */
+    fun until(rule: String): LocalDate? = rule.substringAfter(" until ", "").takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+    /** The first occurrence of [repeat] after [after] (all in epoch ms), keeping the local time of day; null for an unknown rule or a series that has ended. */
     fun next(at: Long, repeat: String, zone: ZoneId, after: Long): Long? {
         val base = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()
-        if (repeat !in kinds) return null
-        var n = 0L
-        var cur = base
-        while (n < 4000) {
-            n++
-            cur = when (repeat) {
-                "daily" -> base.plusDays(n)
-                "weekly" -> base.plusWeeks(n)
-                "monthly" -> base.plusMonths(n)   // from the original day, so Jan 31 gives Feb 28 and then Mar 31
-                else -> cur.plusDays(1).let { var d = it; while (d.dayOfWeek >= DayOfWeek.SATURDAY) d = d.plusDays(1); d }
+        val rule = repeat.substringBefore(" until ")
+        val end = until(repeat)
+        fun ms(t: LocalDateTime) = t.atZone(zone).toInstant().toEpochMilli()
+        fun ok(t: LocalDateTime) = if (end != null && t.toLocalDate().isAfter(end)) null else ms(t)
+        val listed = days(rule)
+        val n = everyN.matchEntire(rule)
+        if (rule == "weekdays" || listed.isNotEmpty()) {
+            var cur = base
+            repeat(4000) {
+                cur = cur.plusDays(1)
+                val fits = if (listed.isEmpty()) cur.dayOfWeek < DayOfWeek.SATURDAY else cur.dayOfWeek in listed
+                if (fits && ms(cur) > after) return ok(cur)
             }
-            val ms = cur.atZone(zone).toInstant().toEpochMilli()
-            if (ms > after) return ms
+            return null
         }
+        if (nth.matches(rule)) {
+            var from = base.toLocalDate().plusDays(1)
+            repeat(600) {
+                val d = monthly(rule, from) ?: return null
+                val t = d.atTime(base.toLocalTime())
+                if (ms(t) > after) return ok(t)
+                from = d.plusDays(1)
+            }
+            return null
+        }
+        val step: (Long) -> LocalDateTime = when {
+            rule == "daily" -> { k -> base.plusDays(k) }
+            rule == "weekly" -> { k -> base.plusWeeks(k) }
+            rule == "monthly" -> { k -> base.plusMonths(k) }   // from the original day, so Jan 31 gives Feb 28 and then Mar 31
+            rule == "yearly" -> { k -> base.plusYears(k) }
+            n != null -> {
+                val every = n.groupValues[1].toLong()
+                when (n.groupValues[2]) {
+                    "day" -> { k -> base.plusDays(k * every) }
+                    "week" -> { k -> base.plusWeeks(k * every) }
+                    "month" -> { k -> base.plusMonths(k * every) }
+                    else -> { k -> base.plusYears(k * every) }
+                }
+            }
+            else -> return null
+        }
+        for (k in 1L..4000L) { val t = step(k); if (ms(t) > after) return ok(t) }
         return null
     }
 

@@ -18,12 +18,20 @@ import java.util.UUID
 object Interchange {
     const val FORMAT = "talkto-export-v1"
 
-    class Snapshot(val notes: List<Note>, val dictations: List<DictationRecord>, val words: List<WordEntry>, val tasks: List<Task> = emptyList())
+    /** [board] holds the Tasks area; its ids only tie rows of one file together (a task to its project, section and parent). */
+    class Snapshot(val notes: List<Note>, val dictations: List<DictationRecord>, val words: List<WordEntry>, val board: TaskBoard = TaskBoard()) {
+        val tasks get() = board.tasks
+    }
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun encode(s: Snapshot, exportedAt: Instant, app: String): String = json.encodeToString(
-        File(FORMAT, exportedAt.toString(), app, s.notes.map(::noteDto), s.dictations.map(::dictationDto), s.words.map { WordDto(it.find, it.replace) }, s.tasks.map(::taskDto)),
+        File(FORMAT, exportedAt.toString(), app, s.notes.map(::noteDto), s.dictations.map(::dictationDto), s.words.map { WordDto(it.find, it.replace) }, taskDtos(s.board),
+            s.board.projects.map { p -> ProjectDto(p.name, p.color, p.favorite, p.archived, p.parentId?.let { s.board.project(it)?.name }, p.view, p.sort) },
+            s.board.sections.mapNotNull { x -> s.board.project(x.projectId)?.let { SectionDto(it.name, x.name, x.sort) } },
+            s.board.labels.map { LabelDto(it.name, it.color, it.favorite) },
+            s.board.activity.map { a -> ActivityDto(a.kind, a.title, a.at, a.priority, s.board.project(a.projectId)?.name ?: Project.inbox.name) },
+        ),
     )
 
     /** Reads an export. Every failure (not JSON, wrong format, a missing or malformed field, a bad date) is an IllegalArgumentException. */
@@ -33,7 +41,7 @@ object Interchange {
         val format = (root["format"] as? JsonPrimitive)?.contentOrNull
         require(format == FORMAT) { "unsupported export format: $format" }
         val f = json.decodeFromJsonElement<File>(root)
-        Snapshot(f.notes.map(::note), f.dictations.map(::dictation), f.words.map { WordEntry(it.find, it.replace) }, f.tasks.map(::task))
+        Snapshot(f.notes.map(::note), f.dictations.map(::dictation), f.words.map { WordEntry(it.find, it.replace) }, board(f))
     } catch (e: IllegalArgumentException) {
         throw e                                  // includes SerializationException, which extends it, and the require above
     } catch (e: DateTimeException) {
@@ -44,7 +52,16 @@ object Interchange {
         val format: String, val exportedUtc: String, val app: String,
         val notes: List<NoteDto> = emptyList(), val dictations: List<DictationDto> = emptyList(), val words: List<WordDto> = emptyList(),
         val tasks: List<TaskDto> = emptyList(),
+        val projects: List<ProjectDto> = emptyList(), val sections: List<SectionDto> = emptyList(), val taskLabels: List<LabelDto> = emptyList(),
+        val activity: List<ActivityDto> = emptyList(),
     )
+
+    @Serializable private class ProjectDto(val name: String, val color: String = "grey", val favorite: Boolean = false, val archived: Boolean = false, val parent: String? = null, val view: String = "list", val sort: Int = 0)
+    @Serializable private class SectionDto(val project: String, val name: String, val sort: Int = 0)
+    @Serializable private class LabelDto(val name: String, val color: String = "grey", val favorite: Boolean = false)
+    @Serializable private class ActivityDto(val kind: String, val title: String, val at: Long, val priority: Int = 0, val project: String = "Inbox")
+    @Serializable private class ReminderDto(val at: Long? = null, val offsetMin: Int? = null)
+    @Serializable private class CommentDto(val text: String, val audioPath: String? = null, val createdAt: Long = 0)
 
     // Every field that an older or foreign writer might leave out has a default: the desktop has no uid, sortOrder or rev.
     @Serializable private class NoteDto(
@@ -60,6 +77,13 @@ object Interchange {
         val title: String, val detail: String = "", val steps: List<String> = emptyList(), val dueAt: Long? = null, val dueHasTime: Boolean = false,
         val remindAt: Long? = null, val repeat: String? = null, val priority: Int = 0, val doneAt: Long? = null, val createdAt: Long = 0, val updatedAt: Long = 0,
         val sourceDictationId: Long? = null, val sort: Int = 0,
+        /** 2: [priority] is a weight 0 to 3. A file without it is from 0.7, with 0 normal, 1 important, 2 urgent. */
+        val priorityScale: Int = 1,
+        val project: String? = null, val section: String? = null, val labels: List<String> = emptyList(),
+        /** The position of the parent task in this list. */
+        val parent: Int? = null,
+        val deadlineAt: Long? = null, val durationMin: Int? = null, val repeatFromDone: Boolean = false,
+        val reminders: List<ReminderDto> = emptyList(), val comments: List<CommentDto> = emptyList(),
     )
 
     @Serializable private class ItemDto(val text: String, val checked: Boolean)
@@ -77,9 +101,55 @@ object Interchange {
         n.sortOrder, n.rev, n.items.map { ItemDto(it.text, it.checked) }, n.labels, n.images, n.bodyHtml, n.model, n.language,
     )
 
-    private fun taskDto(t: Task) = TaskDto(t.title, t.detail, t.steps, t.dueAt, t.dueHasTime, t.remindAt, t.repeat, t.priority, t.doneAt, t.createdAt, t.updatedAt, t.sourceDictationId, t.sort)
+    private fun taskDtos(b: TaskBoard): List<TaskDto> {
+        val index = b.tasks.mapIndexed { i, t -> t.id to i }.toMap()
+        return b.tasks.map { t ->
+            TaskDto(
+                t.title, t.detail, emptyList(), t.dueAt, t.dueHasTime, t.remindAt, t.repeat, t.priority, t.doneAt, t.createdAt, t.updatedAt, t.sourceDictationId, t.sort,
+                priorityScale = 2, project = b.project(t.projectId)?.name, section = b.sections.firstOrNull { it.id == t.sectionId }?.name, labels = t.labels,
+                parent = t.parentId?.let(index::get), deadlineAt = t.deadlineAt, durationMin = t.durationMin, repeatFromDone = t.repeatFromDone,
+                reminders = t.reminders.map { ReminderDto(it.at, it.offsetMin) }, comments = b.comments(t.id).map { CommentDto(it.text, it.audioPath, it.createdAt) },
+            )
+        }
+    }
 
-    private fun task(d: TaskDto) = Task(0, d.title, d.detail, d.steps, d.dueAt, d.dueHasTime, d.remindAt, d.repeat, d.priority, d.doneAt, d.createdAt, d.updatedAt, d.sourceDictationId, d.sort)
+    private fun board(f: File): TaskBoard {
+        val projects = mutableListOf(Project.inbox)
+        fun projectId(name: String?): Long {
+            if (name == null) return Project.INBOX
+            projects.firstOrNull { it.name.equals(name, true) }?.let { return it.id }
+            val id = -(projects.size.toLong())
+            projects += Project(id, name)
+            return id
+        }
+        f.projects.forEach { d -> val id = projectId(d.name); projects.replaceAll { if (it.id == id) it.copy(color = d.color, favorite = d.favorite, archived = d.archived, view = d.view, sort = d.sort) else it } }
+        f.projects.filter { it.parent != null }.forEach { d -> val id = projectId(d.name); val parent = projectId(d.parent); projects.replaceAll { if (it.id == id) it.copy(parentId = parent) else it } }
+        val sections = mutableListOf<Section>()
+        fun sectionId(project: Long, name: String, sort: Int = 0): Long =
+            sections.firstOrNull { it.projectId == project && it.name.equals(name, true) }?.id ?: Section(-(sections.size + 1L), project, name, sort).also(sections::add).id
+        f.sections.forEach { sectionId(projectId(it.project), it.name, it.sort) }
+        val tasks = mutableListOf<Task>()
+        val comments = mutableListOf<Comment>()
+        var extra = f.tasks.size.toLong()
+        f.tasks.forEachIndexed { i, d ->
+            val id = -(i + 1L)
+            val project = projectId(d.project)
+            val priority = if (d.priorityScale >= 2) d.priority.coerceIn(0, 3) else when (d.priority) { 2 -> 3; 1 -> 2; else -> 0 }
+            tasks += Task(
+                id, d.title, d.detail, d.dueAt, d.dueHasTime, d.remindAt, d.repeat, priority, d.doneAt, d.createdAt, d.updatedAt, d.sourceDictationId, d.sort,
+                projectId = project, sectionId = d.section?.let { sectionId(project, it) }, parentId = d.parent?.takeIf { it in f.tasks.indices && it != i }?.let { -(it + 1L) },
+                labels = d.labels, deadlineAt = d.deadlineAt, durationMin = d.durationMin, repeatFromDone = d.repeatFromDone, reminders = d.reminders.map { Reminder(it.at, it.offsetMin) },
+            )
+            // a path from a file is untrusted, like a note's
+            d.comments.forEach { c -> comments += Comment(-(comments.size + 1L), id, c.text, c.audioPath?.takeIf(FileStore::isSafeRelative), c.createdAt) }
+            // 0.7 kept steps inside the task; they are sub-tasks now
+            d.steps.forEachIndexed { n, step -> extra++; tasks += Task(-extra, step, parentId = id, projectId = project, createdAt = d.createdAt, updatedAt = d.updatedAt, sort = n + 1) }
+        }
+        val labels = f.taskLabels.map { it.name to Label(0, it.name, it.color, it.favorite) }.toMap().values.toList() +
+            tasks.flatMap { it.labels }.distinctBy { it.lowercase() }.filter { n -> f.taskLabels.none { it.name.equals(n, true) } }.map { Label(0, it) }
+        val activity = f.activity.mapIndexed { i, a -> Activity(-(i + 1L), a.kind, 0, a.title, a.at, a.priority, projectId(a.project)) }
+        return TaskBoard(tasks, projects, sections, labels.mapIndexed { i, l -> l.copy(id = -(i + 1L)) }, comments, activity)
+    }
 
     private fun note(d: NoteDto) = Note(
         id = 0, title = d.title, body = d.body, kind = if (d.kind == "list") NoteKind.List else NoteKind.Text,

@@ -24,8 +24,22 @@ class ReminderScheduler @Inject constructor(@ApplicationContext private val cont
     /** True when alarms are on time; false when they may be a few minutes late. */
     val exact: Boolean get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
 
-    /** Alarm for [t] at its reminder time, or none: a finished task, a task with no reminder and a reminder in the past are cancelled. */
-    fun schedule(t: Task) { val at = t.remindAt; if (t.done || at == null) cancel(t.id) else schedule(t.id, t.title, at) }
+    /** One alarm per task, at its next alert: a finished task and a task with no alert still ahead are cancelled. */
+    fun schedule(t: Task, allDayMinute: Int = app.talkto.model.Repeats.ALL_DAY_MINUTE) {
+        val at = if (t.done) null else nextAlert(t, System.currentTimeMillis(), allDayMinute)
+        if (at == null) cancel(t.id) else schedule(t.id, t.title, at)
+    }
+
+    fun nextAlert(t: Task, after: Long, allDayMinute: Int): Long? = t.alerts(java.time.ZoneId.systemDefault(), allDayMinute).firstOrNull { it > after }
+
+    /** The alarms follow a change: every task that is new or different is set again, every one that is gone is cancelled. */
+    fun sync(before: app.talkto.model.TaskBoard, after: app.talkto.model.TaskBoard, allDayMinute: Int) {
+        val was = before.tasks.associateBy { it.id }
+        val now = after.tasks.map { it.id }.toSet()
+        if (before.tasks != after.tasks) app.talkto.widget.TasksWidget.refresh(context)
+        before.tasks.filter { it.id !in now }.forEach { cancel(it.id) }
+        after.tasks.filter { was[it.id] != it }.forEach { schedule(it, allDayMinute) }
+    }
 
     /** Sets (or moves) the alarm for task [id] to [at] (epoch ms). Returns false when [at] has passed: nothing is set and an older alarm is removed. */
     fun schedule(id: Long, title: String, at: Long): Boolean {
@@ -50,8 +64,9 @@ class ReminderScheduler @Inject constructor(@ApplicationContext private val cont
         tasks.withReminders().forEach { t ->
             val due = t.dueAt; val at = t.remindAt
             // a repeating reminder that was missed (phone off, alarm lost) moves on to its next time instead of being dropped, or the series would end there
-            val next = if (!t.done && t.repeat != null && due != null && at != null && at <= now) app.talkto.model.Repeats.next(due, t.repeat!!, zone, now) else null
-            if (next != null) schedule(tasks.upsert(t.copy(dueAt = next, remindAt = app.talkto.model.Repeats.alertAt(next, t.dueHasTime, zone, allDayMinute)))) else schedule(t)
+            val missed = !t.done && t.repeat != null && due != null && nextAlert(t, now, allDayMinute) == null && (at != null || due <= now)
+            val next = if (missed) app.talkto.model.Repeats.next(due!!, t.repeat!!, zone, now) else null
+            if (next != null) schedule(tasks.upsert(t.copy(dueAt = next, remindAt = at?.let { app.talkto.model.Repeats.alertAt(next, t.dueHasTime, zone, allDayMinute) })), allDayMinute) else schedule(t, allDayMinute)
         }
     }
 

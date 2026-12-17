@@ -2,6 +2,7 @@ package app.talkto.data
 
 import androidx.room3.Dao
 import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.RawQuery
 import androidx.room3.RoomRawQuery
@@ -70,9 +71,41 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE done_at IS NULL ORDER BY CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at, sort, id") suspend fun open(): List<TaskRow>
     @Query("SELECT * FROM tasks WHERE done_at IS NOT NULL ORDER BY done_at DESC LIMIT :limit") suspend fun done(limit: Int): List<TaskRow>
     @Query("SELECT * FROM tasks ORDER BY id") suspend fun all(): List<TaskRow>
-    @Query("SELECT * FROM tasks WHERE remind_at IS NOT NULL AND done_at IS NULL ORDER BY remind_at") suspend fun reminders(): List<TaskRow>
     @Query("DELETE FROM tasks WHERE id = :id") suspend fun delete(id: Long): Int
-    @Query("SELECT COUNT(*) FROM tasks WHERE title = :title AND created_at = :createdAt") suspend fun sameCount(title: String, createdAt: Long): Int
+    @Query("SELECT id FROM tasks WHERE parent_id = :id") suspend fun children(id: Long): List<Long>
+
+    @Query("SELECT * FROM projects ORDER BY sort, id") suspend fun projects(): List<ProjectRow>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(row: ProjectRow): Long
+    @Update suspend fun update(row: ProjectRow): Int
+    @Query("DELETE FROM projects WHERE id = :id") suspend fun deleteProject(id: Long)
+
+    @Query("SELECT * FROM sections ORDER BY sort, id") suspend fun sections(): List<SectionRow>
+    @Insert suspend fun insert(row: SectionRow): Long
+    @Update suspend fun update(row: SectionRow): Int
+    @Query("DELETE FROM sections WHERE id = :id") suspend fun deleteSection(id: Long)
+
+    @Query("SELECT * FROM labels_t ORDER BY name") suspend fun labels(): List<TaskLabelRow>
+    @Insert suspend fun insert(row: TaskLabelRow): Long
+    @Update suspend fun update(row: TaskLabelRow): Int
+    @Query("DELETE FROM labels_t WHERE id = :id") suspend fun deleteLabel(id: Long)
+
+    @Query("SELECT * FROM task_labels") suspend fun labelLinks(): List<TaskLabelLink>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(row: TaskLabelLink)
+    @Query("DELETE FROM task_labels WHERE task_id = :taskId") suspend fun unlabel(taskId: Long)
+
+    @Query("SELECT * FROM comments ORDER BY created_at, id") suspend fun comments(): List<CommentRow>
+    @Insert suspend fun insert(row: CommentRow): Long
+    @Update suspend fun update(row: CommentRow): Int
+    @Query("DELETE FROM comments WHERE id = :id") suspend fun deleteComment(id: Long)
+    @Query("DELETE FROM comments WHERE task_id = :taskId") suspend fun deleteCommentsOf(taskId: Long)
+
+    @Query("SELECT * FROM reminders") suspend fun reminderRows(): List<ReminderRow>
+    @Insert suspend fun insert(row: ReminderRow): Long
+    @Query("DELETE FROM reminders WHERE task_id = :taskId") suspend fun deleteRemindersOf(taskId: Long)
+
+    @Query("SELECT * FROM activity ORDER BY at, id") suspend fun activity(): List<ActivityRow>
+    @Insert suspend fun insert(row: ActivityRow): Long
+    @Query("DELETE FROM activity WHERE id = :id") suspend fun deleteActivity(id: Long)
 }
 
 @Dao

@@ -30,12 +30,14 @@ class TaskCommandsTest {
         /** What a command does, short enough for a table: "complete:1", "delete:none", "rename:1:Buy oat milk", "add:Buy eggs". */
         fun show(c: Command): String = when (c) {
             is Command.Add -> "add:" + c.draft.title
+            is Command.Organise -> "org:" + c.org
             is Command.Edit -> {
                 val who = when (val t = c.target) { is TaskMatch.Result.Match -> t.task.id.toString(); is TaskMatch.Result.Ambiguous -> "any" + t.tasks.map { it.id }.sorted(); TaskMatch.Result.None -> "none" }
                 val op = when (val o = c.op) {
                     EditOp.Complete -> "complete"; EditOp.Reopen -> "reopen"; EditOp.Delete -> "delete"; EditOp.Unremind -> "unremind"
                     is EditOp.Rename -> "rename"; is EditOp.Priority -> "priority"; is EditOp.AddStep -> "step"
                     is EditOp.Reschedule -> "move"; is EditOp.Remind -> "remind"; is EditOp.Repeat -> "repeat"
+                    else -> o.javaClass.simpleName
                 }
                 "$op:$who" + when (val o = c.op) {
                     is EditOp.Rename -> ":" + o.title; is EditOp.Priority -> ":" + o.level; is EditOp.AddStep -> ":" + o.step
@@ -69,7 +71,7 @@ class TaskCommandsTest {
             c("push the dentist an hour", "move:2:+60m"), c("push it back 30 minutes", "move:2:+30m", 2), c("delay the report by 2 days", "move:3:+2880m"), c("postpone the report", "move:3:+1d"),
             c("postpone buy milk to monday", "move:1:2026-12-21"),
             // priority
-            c("make the report urgent", "priority:3:2"), c("make pay the rent important", "priority:4:1"), c("set buy milk to priority 1", "priority:1:2"), c("the rent is urgent", "priority:4:2"),
+            c("make the report urgent", "priority:3:3"), c("make pay the rent important", "priority:4:2"), c("set buy milk to priority 1", "priority:1:3"), c("the rent is urgent", "priority:4:3"),
             // reminders
             c("remind me about the dentist", "remind:2"), c("remind me about pay the rent at 9 am tomorrow", "remind:4:2026-12-17T09:00"), c("don't remind me about the dentist", "unremind:2"),
             c("remove the reminder for the dentist", "unremind:2"),
@@ -83,7 +85,7 @@ class TaskCommandsTest {
             c("mark buy milk done, then call the bank tomorrow", "complete:1|add:Call the bank"),
             // Bangla
             c("দুধ কিনতে শেষ", "complete:6"), c("কাজটা শেষ", "complete:5", 5), c("দুধ কিনতে বাতিল", "delete:6"), c("ডাক্তারের কাছে যেতে কাল সরাও", "move:5:2026-12-17"),
-            c("দুধ কিনতে জরুরি", "priority:6:2"), c("দুধ কিনতে এর নাম চিনি কেনা করো", "rename:6:চিনি কেনা"), c("দুধ কিনতে প্রতিদিন করো", "repeat:6:daily"),
+            c("দুধ কিনতে জরুরি", "priority:6:3"), c("দুধ কিনতে এর নাম চিনি কেনা করো", "rename:6:চিনি কেনা"), c("দুধ কিনতে প্রতিদিন করো", "repeat:6:daily"),
             c("দুধ কিনতে মনে করিয়ে দিও", "remind:6"), c("কাল সকাল ১০টায় ডাক্তারের কাছে যেতে হবে", "add:ডাক্তারের কাছে যেতে"),
             // new tasks stay new tasks
             c("cancel the dentist", "delete:2"), c("check the mail", "add:Check the mail"),
@@ -160,7 +162,6 @@ class TaskCommandsTest {
         val t = tasks[0]
         assertEquals("Buy oat milk", change(EditOp.Rename("Buy oat milk"), t)!!.title)
         assertEquals(2, change(EditOp.Priority(2), t)!!.priority)
-        assertEquals(listOf("Ask the shop"), change(EditOp.AddStep("Ask the shop"), t)!!.steps)
         assertEquals("weekly", change(EditOp.Repeat("weekly", WhenParser.parse("weekly", now)), tasks[6])!!.repeat)
         assertEquals(tasks[6].dueAt, change(EditOp.Repeat("weekly", WhenParser.parse("weekly", now)), tasks[6])!!.dueAt)   // it keeps its own day
         assertNotNull(change(EditOp.Repeat("daily", WhenParser.parse("daily", now)), t)!!.dueAt)                            // a repeat needs a day: today

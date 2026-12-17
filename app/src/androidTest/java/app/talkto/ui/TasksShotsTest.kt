@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.talkto.model.TaskView
 import app.talkto.cleanup.CleanupService
 import app.talkto.cleanup.UnavailableLocalCleanup
 import app.talkto.data.DictationRepository
@@ -75,7 +76,9 @@ class TasksShotsTest {
         add("Send the invoice") { copy(dueAt = System.currentTimeMillis() - 2 * day, priority = 2) }
         add("Call mom") { copy(dueAt = System.currentTimeMillis() + 3_600_000, dueHasTime = true, remindAt = System.currentTimeMillis() + 3_600_000, priority = 1) }
         add("Water the plants") { copy(dueAt = System.currentTimeMillis() + 5_000) }
-        add("Renew the passport") { copy(dueAt = System.currentTimeMillis() + 3 * day, steps = listOf("photos", "form", "fee")) }
+        add("Renew the passport") { copy(dueAt = System.currentTimeMillis() + 3 * day) }
+        val passport = runBlocking { tasks.open() }.first { it.title == "Renew the passport" }.id
+        listOf("photos", "form", "fee").forEach { add(it) { copy(parentId = passport) } }
         add("Team meeting") { copy(dueAt = System.currentTimeMillis() + 3 * day + 3_600_000, dueHasTime = true, repeat = "weekly") }
         add("Read the book")
         add("Pay rent") { copy(doneAt = System.currentTimeMillis()) }
@@ -126,6 +129,25 @@ class TasksShotsTest {
         Thread.sleep(300)
         val dir = fx.context.getExternalFilesDir(null)!!.also { it.mkdirs() }
         File(dir, "p8-$name.png").outputStream().use { InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** 0.8 P2: each page of the Tasks area, with a project, sections, labels and finished work to show. */
+    @Test fun every_view() {
+        seed()
+        val (_, vm) = show()
+        runBlocking {
+            val capture = TaskCapture(VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(), store, settings, CleanupService(settings, store, UnavailableLocalCleanup)), TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict, settings)
+            for (line in listOf("create project Home", "create section Kitchen in project Home", "add paint the door to project Home label diy priority 1", "add fix the tap to project Home section Kitchen"))
+                capture.add(line, plain = true)
+        }
+        val home = runBlocking { tasks.board() }.projectNamed("Home")!!
+        val pages = listOf(
+            "today" to TaskView.Today, "upcoming" to TaskView.Upcoming, "projects" to TaskView.Projects, "project" to TaskView.Project(home.id),
+            "filters" to TaskView.Browse, "label" to TaskView.Label("diy"), "search" to TaskView.Search("the"), "completed" to TaskView.Completed, "productivity" to TaskView.Productivity,
+        )
+        for ((name, page) in pages) { vm.go(page); compose.waitForIdle(); save("view-$name") }
+        runBlocking { tasks.commit(tasks.board(), tasks.board().let { b -> b.copy(projects = b.projects.map { if (it.id == home.id) it.copy(view = "board") else it }) }) }
+        vm.go(TaskView.Project(home.id)); save("view-board")
     }
 
     @Test fun empty() { show(); compose.onNodeWithTag("task-new-field").performTextInput(""); save("empty") }
