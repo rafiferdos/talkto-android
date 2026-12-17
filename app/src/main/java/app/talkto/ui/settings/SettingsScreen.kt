@@ -107,7 +107,7 @@ private enum class Cat(val id: String, val title: Int, val icon: ImageVector) {
 private val entries: List<Pair<Int, Cat>> = listOf(
     R.string.settings_mode to Cat.Appearance, R.string.settings_theme to Cat.Appearance, R.string.settings_colour to Cat.Appearance, R.string.settings_dynamic to Cat.Appearance,
     R.string.settings_amoled to Cat.Appearance, R.string.settings_animation to Cat.Appearance,
-    R.string.settings_language to Cat.Voice, R.string.settings_speed_title to Cat.Voice, R.string.settings_mic to Cat.Voice, R.string.settings_auto_title to Cat.Voice,
+    R.string.settings_language to Cat.Voice, R.string.settings_speed_title to Cat.Voice, R.string.settings_backend to Cat.Voice, R.string.settings_mic to Cat.Voice, R.string.settings_auto_title to Cat.Voice,
     R.string.settings_emotion to Cat.Emotion, R.string.settings_cleanup to Cat.Cleanup,
     R.string.settings_bubble to Cat.Bubble, R.string.bubble_size to Cat.Bubble, R.string.bubble_type_into_field to Cat.Bubble, R.string.settings_keepalive to Cat.Bubble,
     R.string.settings_keyboard to Cat.Keyboard, R.string.keyboard_colour to Cat.Keyboard,
@@ -260,6 +260,7 @@ private fun Page(cat: Cat, vm: SettingsViewModel, onModels: () -> Unit) {
                 }
             } }
             Group(stringResource(R.string.settings_speed_title)) { SpeedControls(vm.settings, vm.store) }
+            Group(stringResource(R.string.settings_backend)) { BackendControls(vm.store, language) }
             Group(stringResource(R.string.settings_mic)) { MicControls(vm.settings) }
         }
         Cat.Emotion -> Group(stringResource(R.string.settings_emotion)) { EmotionControls(vm.settings) }
@@ -384,5 +385,38 @@ private fun BubbleSize(settings: SettingsRepository, restartBubble: () -> Unit) 
     Row(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.bubble_size_tiny), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.bubble_size_large), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** "Run speech on": Auto takes the GPU only where this phone's check found it as good and not slower; GPU also takes it when it was slower. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BackendControls(store: app.talkto.speech.ModelStore, language: String) {
+    val tick by store.changes.collectAsStateWithLifecycle()
+    var backend by remember { mutableStateOf(store.speechBackend) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("auto" to R.string.backend_auto, "gpu" to R.string.backend_gpu, "cpu" to R.string.backend_cpu).forEachIndexed { i, (v, label) ->
+                SegmentedButton(backend == v, { backend = v; store.speechBackend = v; if (v == "gpu") store.retryGpu() }, SegmentedButtonDefaults.itemShape(i, 3), modifier = Modifier.testTag("speech-backend-$v"), icon = {}) { Text(stringResource(label)) }
+            }
+        }
+        val status = remember(tick, language, backend) {
+            val m = app.talkto.model.ModelCatalog.find(store.active(language))
+            val api = if (m?.runner == "sherpa") "NNAPI" else "Vulkan"
+            api to when {
+                m == null -> R.string.voice_no_model
+                backend == "cpu" -> R.string.backend_status_cpu
+                else -> when (store.gpuCheck(m.id)) {
+                    app.talkto.speech.ModelStore.GPU_OK -> R.string.backend_status_gpu
+                    app.talkto.speech.ModelStore.GPU_SLOWER -> if (backend == "gpu") R.string.backend_status_gpu_slow else R.string.backend_status_slower
+                    app.talkto.speech.ModelStore.GPU_WORDS -> R.string.backend_status_words
+                    app.talkto.speech.ModelStore.GPU_FAILED -> R.string.backend_status_failed
+                    app.talkto.speech.ModelStore.GPU_CRASHED -> R.string.backend_status_crashed
+                    else -> if (m.runner == "sherpa") R.string.backend_status_unchecked else R.string.backend_status_unchecked_kitten
+                }
+            }
+        }
+        // with no model the line above this group already says so
+        if (status.second != R.string.voice_no_model) Text(stringResource(status.second, status.first), Modifier.testTag("speech-backend-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -34,13 +34,15 @@ interface SpeechEngine {
  * The real engine over JNI. One worker thread owns the engine (calls cannot be cancelled and closing during a call is unsafe);
  * the model loads on first use and is dropped after five idle minutes or when the system trims memory.
  */
-class NativeSpeechEngine(private val context: Context, private val store: ModelStore) : SpeechEngine {
+class NativeSpeechEngine(private val context: Context, private val store: ModelStore, private val provider: (String) -> String = store::providerFor) : SpeechEngine {
     private val dispatcher = Executors.newSingleThreadExecutor { Thread(it, "talkto-speech") }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private var engine: Engine? = null
     private var model: Model? = null
     private var loaded: String? = null
     private var idle: Job? = null
+    /** The model whose GPU start has not yet been survived, with the check result to restore once it has. */
+    private var pendingMark: Pair<String, String?>? = null
 
     override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult = withContext(dispatcher) {
         idle?.cancel()
@@ -50,6 +52,7 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
             // Kitten takes 60 s per call; longer clips are chunked by the engine.
             val control = if (seconds > 55) """{"max_chunk_sec":30}""" else null
             val json = m.transcribe(pcm, 16000, language ?: "en", null, Model.Timestamps.DEFAULT, control)
+            pendingMark?.let { (id, before) -> store.setGpuCheck(id, before); pendingMark = null }   // the GPU survived a load and a decode
             TranscriptionParser.parse(json, seconds)
         } catch (e: UnsatisfiedLinkError) {
             throw EngineException("The speech engine could not be loaded on this phone.", e)
@@ -61,23 +64,47 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
     }
 
     private fun ensureLoaded(modelId: String): Model {
-        if (model != null && loaded == modelId) return model!!
+        val wanted = provider(modelId) != "cpu"
+        if (model != null && loaded == "$modelId/$wanted") return model!!
         unloadNow()
         val pack = store.packDir(modelId)?.takeIf { store.isInstalled(modelId) } ?: throw EngineException("This speech model is not downloaded yet.")
         val lanes = File(context.filesDir, "lanes.json")   // without the registry file every load fails with "no active backend"
         context.assets.open("multimodal/lanes.json").use { i -> lanes.outputStream().use { o -> i.copyTo(o) } }
-        val e = Engine(0, null, lanes.absolutePath)
+        if (wanted) {
+            // A driver that kills the process leaves this mark, so the GPU is not tried again.
+            pendingMark = modelId to store.gpuCheck(modelId)
+            store.setGpuCheck(modelId, ModelStore.GPU_CRASHED)
+        }
+        val gpu = wanted && loadVulkan()
+        if (!gpu) synchronized(Companion) { if (library == null) library = "cpu" }   // Engine loads the plain libkasr now, for good
+        // the patched JNI reads the cpuset "vulkan" as: use the Vulkan device
+        val e = Engine(0, if (gpu) "vulkan" else null, lanes.absolutePath)
         val m = e.load(modelId, pack.absolutePath, "default", """{"runtime":"native","threads":${performanceCores()}}""")
-        engine = e; model = m; loaded = modelId
+        engine = e; model = m; loaded = "$modelId/$wanted"
         return m
     }
 
     override fun unload() { scope.launch { unloadNow() } }
 
+    /** Frees the model and the thread; for an engine made for one check. */
+    suspend fun close() { withContext(dispatcher) { idle?.cancel(); unloadNow() }; dispatcher.close() }
+
     private fun unloadNow() { runCatching { engine?.close() }; engine = null; model = null; loaded = null }
 
     companion object {
         private const val IDLE_MS = 5 * 60 * 1000L
+
+        /** Which libkasr this process holds: "cpu" or "vulkan"; a process can only ever have one. */
+        private var library: String? = null
+
+        /** True once this process runs the Vulkan build (which also runs on the CPU). */
+        val vulkanLoaded: Boolean get() = library == "vulkan"
+
+        /** libkasr_vk has the SONAME libkasr.so: loaded first, libmultimodal links to it. False when the plain one is already in. */
+        fun loadVulkan(): Boolean = synchronized(Companion) {
+            if (library == null && android.os.Build.VERSION.SDK_INT >= 29 && supported() && runCatching { System.loadLibrary("kasr_vk") }.isSuccess) library = "vulkan"
+            library == "vulkan"
+        }
 
         /** ggml here is built for ARMv8.2 dot-product and FP16; without them the library would die with SIGILL, so it is never loaded. */
         fun supported(): Boolean {

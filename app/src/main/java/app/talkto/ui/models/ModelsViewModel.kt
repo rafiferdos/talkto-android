@@ -34,7 +34,7 @@ import javax.inject.Singleton
 
 /** Downloads run in the app's own scope so leaving the screen does not stop them; killing the process pauses them (the `.part` files stay). */
 @Singleton
-class ModelDownloads @Inject constructor(private val store: ModelStore) {
+class ModelDownloads @Inject constructor(private val store: ModelStore, private val measuring: app.talkto.speech.ModelMeasuring) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = HashMap<String, Job>()
     /** 0..1 per model being downloaded; -1 while the size is unknown. */
@@ -49,6 +49,8 @@ class ModelDownloads @Inject constructor(private val store: ModelStore) {
             try {
                 progress.update { it + (id to -1f) }
                 store.download(id).collect { p -> progress.update { it + (id to if (p.total > 0) p.done.toFloat() / p.total else -1f) } }
+                // first use on this phone: find out once whether the GPU path gives the same words
+                launch(Dispatchers.Default) { runCatching { measuring.checkGpu(id) } }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { errors.update { it + (id to (e.message ?: "unknown error")) } }
             finally { progress.update { it - id }; changes.update { it + 1 }; store.touch() }
         }
@@ -64,6 +66,8 @@ data class CleanupRow(val model: CleanupModel, val installed: Boolean, val progr
 data class ModelRow(
     val info: ModelInfo, val installed: Boolean, val progress: Float?, val inUse: Boolean, val error: String?, val supported: Boolean, val partial: Boolean,
     val accuracy: Meter, val speed: Meter, val size: Meter, val revision: String?,
+    /** "Score 82 on vivo X200, GPU", once benchmarked on this phone. */
+    val score: String? = null,
 )
 
 /** Auto is on: [profile] is "quality" or "speed", [choosing] the downloaded model it picks for the next recording (null when none is downloaded). */
@@ -82,6 +86,7 @@ class ModelsViewModel @Inject constructor(
     /** 0 = speech models, 1 = cleanup models. */
     val tab = MutableStateFlow(0)
     val language = MutableStateFlow(ModelLanguage.of(settings.language))
+    val query = MutableStateFlow("")
 
     private val cleanupChoice = MutableStateFlow(settings.cleanupModel)
     val cleanupRows: StateFlow<List<CleanupRow>> = combine(downloads.progress, downloads.errors, downloads.changes, cleanupChoice) { prog, err, _, choice ->
@@ -97,30 +102,44 @@ class ModelsViewModel @Inject constructor(
     /** The model being measured on this phone right now, if any. */
     val measuringId = MutableStateFlow<String?>(null)
 
-    val page: StateFlow<ModelsPage> = combine(downloads.progress, downloads.errors, downloads.changes, store.changes, combine(language, phone) { l, p -> l to p }) { prog, err, _, _, (lang, ph) ->
+    val page: StateFlow<ModelsPage> = combine(downloads.progress, downloads.errors, downloads.changes, store.changes, combine(language, phone, query) { l, p, q -> Triple(l, p, q) }) { prog, err, _, _, (lang, ph, q) ->
         val installed = ModelCatalog.all.filter { store.isInstalled(it.id) }.map { it.id }.toSet()
         // "In use" is the model the next recording uses, so it follows the language in Settings, not the chip: whatever the page is showing.
         val heroLang = ModelLanguage.of(settings.language)
         val activeId = store.active(settings.language)
         fun row(m: ModelInfo, l: ModelLanguage) = ModelRow(
             m, m.id in installed, prog[m.id], m.id == activeId, err[m.id], ModelCatalog.isSupported(m), store.packDir(m.id)?.let { d -> d.exists() && m.id !in installed } ?: false,
-            ModelMeters.accuracy(m, l), ModelMeters.speed(m, l, ph), ModelMeters.size(m), store.revisionOf(m.id),
+            ModelMeters.accuracy(m, l), ModelMeters.speed(m, l, ph), ModelMeters.size(m), store.revisionOf(m.id), ph[m.id]?.let { scoreText(it) },
         )
-        val sections = ModelSections.of(ModelCatalog.all, lang, store.hardware(), ph).map { (s, ms) -> s to ms.map { row(it, lang) } }
+        val sections = ModelSections.of(ModelSections.search(ModelCatalog.all, q), lang, store.hardware(), ph).map { (s, ms) -> s to ms.map { row(it, lang) } }
         val inUse = ModelCatalog.find(activeId)?.takeIf { it.id in installed }?.let { row(it, heroLang) }
         val others = ModelCatalog.all.filter { it.id in installed && it.id != inUse?.info?.id && ModelCatalog.isSupported(it) && it.hears(settings.language) }.map { row(it, heroLang) }
         val auto = AutoProfile.of(store.autoProfile).takeIf { it != AutoProfile.Manual }?.let { AutoBanner(store.autoProfile, (store.resolve(settings.language) as? app.talkto.speech.ModelStore.Pick.Auto)?.id?.let { id -> ModelCatalog.find(id)?.name }) }
         ModelsPage(inUse, others, sections, auto)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelsPage(null, emptyList(), emptyList()))
 
-    /** Runs the test clip through every downloaded model that can run for real here, one after another, and keeps the numbers. */
-    fun measureAll() {
-        if (measuringId.value != null) return
+    private fun scoreText(m: app.talkto.model.ModelMeasure): String {
+        val s = app.talkto.model.PhoneScore.of(m, store.hardware().totalMb)
+        return "Score ${s.value} on ${store.deviceName}, ${if (m.backend == "cpu") "CPU" else "GPU"}" + if (s.accuracyMeasured) "" else " (speed only)"
+    }
+
+    /** Benchmarks one downloaded model. */
+    fun benchmark(id: String) = run(listOf(id))
+
+    /** Runs the bundled clips through every downloaded model that can run for real here, one after another, and keeps the numbers. */
+    fun measureAll() = run(ModelCatalog.all.map { it.id }.filter { store.isInstalled(it) })
+
+    /** How far a "Benchmark all" is: done and total. */
+    val measuringProgress = MutableStateFlow(0 to 0)
+
+    private fun run(ids: List<String>) {
+        if (measuringId.value != null || ids.isEmpty()) return
+        measuringId.value = ids.first()
         viewModelScope.launch(Dispatchers.Default) {
             try {
-                for (m in ModelCatalog.all.filter { store.isInstalled(it.id) }) {
-                    measuringId.value = m.id
-                    runCatching { measuring.measure(m.id) }.getOrNull()?.let { phone.value = store.measures() }
+                ids.forEachIndexed { i, id ->
+                    measuringId.value = id; measuringProgress.value = (i + 1) to ids.size
+                    runCatching { measuring.measure(id) }.getOrNull()?.let { phone.value = store.measures() }
                 }
             } finally { measuringId.value = null }
         }

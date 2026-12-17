@@ -127,6 +127,20 @@ class SettingsScreenTest {
         assertFalse(exists("settings-result-0"))
     }
 
+    @Test fun speech_backend_is_chosen_on_the_voice_page_and_found_by_search() {   // 0.8 P3
+        val before = store.speechBackend
+        try {
+            showSettings()
+            compose.onNodeWithTag("settings-search").performTextInput("run speech")
+            compose.waitUntil(5_000) { exists("settings-result-0") }
+            compose.onNodeWithTag("settings-result-0").performClick()
+            compose.waitUntil(5_000) { exists("settings-page-voice") }
+            click("speech-backend-cpu")
+            compose.waitUntil(5_000) { store.speechBackend == "cpu" }
+            assertEquals(store.active(app.talkto.ui.settings.SettingsRepository(fx.context).language).isNotEmpty(), exists("speech-backend-status"))
+        } finally { store.speechBackend = before }
+    }
+
     @Test fun search_matches_a_setting_on_a_deep_page_not_only_the_category() {
         showSettings()
         compose.onNodeWithTag("settings-search").performTextInput("snooze")

@@ -113,7 +113,7 @@ class ModelChoiceTest {
         val all = ModelCatalog.all
         assertTrue("Fastest" in ModelRanking.crowns(ModelCatalog.find("parakeet-v3")!!, all))
         assertTrue("Most accurate" in ModelRanking.crowns(ModelCatalog.find("parakeet-v3")!!, all))
-        assertTrue("Smallest download" in ModelRanking.crowns(ModelCatalog.find("bangla-vosk")!!, all))
+        assertTrue("Smallest download" in ModelRanking.crowns(all.minBy { it.downloadMb }, all))
         assertTrue("Senses tone" in ModelRanking.crowns(ModelCatalog.find("sense-voice")!!, all))
         assertTrue("Bangla" in ModelRanking.crowns(ModelCatalog.find("indic-bn")!!, all))
     }

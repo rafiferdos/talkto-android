@@ -54,7 +54,14 @@ class DownloadException(message: String, cause: Throwable? = null) : IOException
 /** Models live in `filesDir/models/<pack folder>`. Downloads resume from `.part` files and are verified before they are renamed into place. */
 class ModelStore(context: Context, private val root: File = File(context.filesDir, "models"), private val packs: List<Pack> = KittenPacks.all + SherpaPacks.all + CleanupPacks.all, private val urlOf: (Pack, String) -> String = KittenPacks::url) {
     /** The model older versions used when nothing was chosen. */
-    private companion object { const val OLD_DEFAULT = "kitten-asr-small-enhanced" }
+    companion object {
+        private const val OLD_DEFAULT = "kitten-asr-small-enhanced"
+        const val GPU_OK = "ok"
+        const val GPU_SLOWER = "slower"
+        const val GPU_WORDS = "words"
+        const val GPU_FAILED = "failed"
+        const val GPU_CRASHED = "crashed"
+    }
 
     private val prefs = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
 
@@ -127,27 +134,69 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
         val profile = app.talkto.model.AutoProfile.of(autoProfile)
         val installed = app.talkto.model.ModelCatalog.all.map { it.id }.filter { isInstalled(it) }.toSet()
         val speaks = { id: String -> app.talkto.model.ModelCatalog.find(id)?.hears(language) != false }
-        val auto = app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed)?.takeIf(speaks)   // null for Manual
+        val auto = app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed, phone = measures())?.takeIf(speaks)   // null for Manual
         if (auto != null) return Pick.Auto(auto, profile)
         val pick = selected
         if (pick == null) return Pick.None(Pick.Reason.NotChosen)
         if (pick !in installed) return Pick.None(Pick.Reason.Deleted, pick)
         if (speaks(pick)) return Pick.Chosen(pick)
-        val other = app.talkto.model.AutoProfiles.pick(app.talkto.model.AutoProfile.Quality, hardware(), language, installed)?.takeIf(speaks)
+        val other = app.talkto.model.AutoProfiles.pick(app.talkto.model.AutoProfile.Quality, hardware(), language, installed, phone = measures())?.takeIf(speaks)
         return if (other != null) Pick.Fallback(other, pick) else Pick.None(Pick.Reason.Language, pick)
     }
 
     /** [resolve]'s model id, or "" when there is none. */
     fun active(language: String = "en"): String = resolve(language).id
 
-    /** What "Measure on this phone" found, by model id. */
-    fun measures(): Map<String, app.talkto.model.ModelMeasure> = (prefs.getString("measures", "") ?: "").split(';').mapNotNull { e ->
-        val p = e.split('|'); if (p.size != 3) null else p[0] to app.talkto.model.ModelMeasure(p[1].toDoubleOrNull() ?: return@mapNotNull null, p[2].toIntOrNull() ?: return@mapNotNull null)
+    /** Phone benchmark results are kept per device, so numbers never travel from one phone to another. */
+    private val device = listOf(android.os.Build.MANUFACTURER, android.os.Build.MODEL, if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else "")
+        .joinToString(" ").replace('|', ' ').replace(';', ' ').trim()
+    val deviceName: String get() = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+
+    /**
+     * This phone's benchmark results by model id, the latest of each. An entry is `id|rtfx|peakMb` (before 0.8, read as this device's) or
+     * `id|rtfx|peakMb|wer|cer|backend|app version|date|device`, joined with `;`.
+     */
+    fun measures(): Map<String, app.talkto.model.ModelMeasure> = entries().filter { it.size == 3 || it[8] == device }.mapNotNull { p ->
+        p[0] to app.talkto.model.ModelMeasure(
+            p[1].toDoubleOrNull() ?: return@mapNotNull null, p[2].toIntOrNull() ?: return@mapNotNull null,
+            p.getOrNull(3)?.toDoubleOrNull(), p.getOrNull(4)?.toDoubleOrNull(), p.getOrNull(5) ?: "cpu", p.getOrNull(6) ?: "", p.getOrNull(7) ?: "",
+        )
     }.toMap()
 
+    private fun entries(): List<List<String>> = (prefs.getString("measures", "") ?: "").split(';').map { it.split('|') }.filter { it.size == 3 || it.size == 9 }
+
     fun saveMeasure(id: String, m: app.talkto.model.ModelMeasure) {
-        val all = measures() + (id to m)
-        prefs.edit().putString("measures", all.entries.joinToString(";") { "${it.key}|${it.value.rtfx}|${it.value.peakMb}" }).apply()
+        val others = entries().filterNot { it[0] == id && (it.size == 3 || it[8] == device) }
+        val mine = listOf(id, m.rtfx.toString(), m.peakMb.toString(), m.wer?.toString() ?: "", m.cer?.toString() ?: "", m.backend, m.appVersion, m.date, device)
+        prefs.edit().putString("measures", (others + listOf(mine)).joinToString(";") { it.joinToString("|") }).apply()
+        touch()
+    }
+
+    /** The file names of a pack (what [SherpaFiles] wires up). */
+    fun filesOf(engineId: String): Set<String> = packs.firstOrNull { it.engineId == engineId }?.sha256?.keys ?: emptySet()
+
+    /** "auto" (the GPU when this phone's self-check passed), "gpu" (also when it was slower) or "cpu". */
+    var speechBackend: String
+        get() = prefs.getString("backend", "auto")!!
+        set(v) { prefs.edit().putString("backend", v).apply(); touch() }
+
+    /** What the GPU self-check of a model found on this phone: [GPU_OK], [GPU_SLOWER], [GPU_WORDS], [GPU_FAILED], [GPU_CRASHED], or null when never checked. */
+    fun gpuCheck(id: String): String? = prefs.getString("gpu/$device/$id", null)
+
+    /** Written with commit: it is also the crash marker, so it must be on disk before the GPU is started. */
+    fun setGpuCheck(id: String, result: String?) {
+        prefs.edit().apply { if (result == null) remove("gpu/$device/$id") else putString("gpu/$device/$id", result) }.commit()
+    }
+
+    /** Forgets the crashes, so the GPU is checked again (the user asked for the GPU). */
+    fun retryGpu() { prefs.edit().apply { prefs.all.filter { it.key.startsWith("gpu/") && it.value == GPU_CRASHED }.keys.forEach { remove(it) } }.apply(); touch() }
+
+    /** The ONNX Runtime provider a sherpa model loads with: the GPU path only after its check passed here. */
+    fun providerFor(id: String): String = when {
+        speechBackend == "cpu" -> "cpu"
+        gpuCheck(id) == GPU_OK -> "nnapi"
+        speechBackend == "gpu" && gpuCheck(id) == GPU_SLOWER -> "nnapi"
+        else -> "cpu"
     }
 
     fun remove(engineId: String) { packDir(engineId)?.deleteRecursively(); touch() }

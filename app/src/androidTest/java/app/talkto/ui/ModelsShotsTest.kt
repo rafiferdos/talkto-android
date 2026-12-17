@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.talkto.design.LocalReducedMotion
@@ -34,7 +35,7 @@ class ModelsShotsTest {
     private val settings = SettingsRepository(fx.context)
     private val root = File(fx.context.cacheDir, "models-shots-${System.nanoTime()}")
     private val store = ModelStore(fx.context, root)
-    private val downloads = ModelDownloads(store)
+    private val downloads = ModelDownloads(store, ModelMeasuring(fx.context, store, FakeSpeechEngine()))
     private val selectedBefore = store.selected
     private val languageBefore = settings.language
 
@@ -54,9 +55,12 @@ class ModelsShotsTest {
     }
 
     private fun shot(name: String) {
+        compose.waitForIdle(); Thread.sleep(300)
         val dir = fx.context.getExternalFilesDir(null)!!.also { it.mkdirs() }
-        File(dir, "p10-$name.png").outputStream().use { InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        File(dir, "${if (name in P3) "p3" else "p10"}-$name.png").outputStream().use { InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    private val P3 = setOf("scores", "tiny", "search")
 
     private fun scrollTo(tag: String) { compose.onNodeWithTag("models-list").performScrollToNode(hasTestTag(tag)); Thread.sleep(300) }
 
@@ -72,6 +76,19 @@ class ModelsShotsTest {
         install("indic-bn"); store.selected = "indic-bn"
         show("bn"); shot("bangla-top")
         scrollTo("model-card-fastconformer-bn"); shot("bangla-fastconformer")
+    }
+
+    @Test fun phone_scores_tiny_and_search() {   // 0.8 P3
+        val prefs = fx.context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE)
+        val before = prefs.getString("measures", null)
+        try {
+            install("parakeet-v3"); store.selected = "parakeet-v3"
+            store.saveMeasure("parakeet-v3", app.talkto.model.ModelMeasure(rtfx = 9.0, peakMb = 700, wer = 8.0, backend = "cpu"))
+            show("en"); shot("scores")
+            scrollTo("models-section-tiny"); shot("tiny")
+            scrollTo("models-language-en"); scrollTo("models-search")
+            compose.onNodeWithTag("models-search").performTextInput("moonshine"); Thread.sleep(800); shot("search")
+        } finally { prefs.edit().putString("measures", before).commit() }
     }
 
     @Test fun details_sheet() {

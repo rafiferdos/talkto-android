@@ -4,7 +4,12 @@ package app.talkto.model
 data class HardwareProfile(val totalMb: Int, val availMb: Int)
 
 /** Speed and memory of a model measured on this phone with the bundled clip ("Measure on this phone"). They replace the PC reference numbers. */
-data class ModelMeasure(val rtfx: Double, val peakMb: Int)
+data class ModelMeasure(
+    val rtfx: Double, val peakMb: Int,
+    /** Word error (English clips) and character error (Bangla clips) in percent; null when the model was not scored on that language. */
+    val wer: Double? = null, val cer: Double? = null,
+    val backend: String = "cpu", val appVersion: String = "", val date: String = "",
+)
 
 /** The "Auto" choice: the best model for this phone that can run in this build. */
 object AutoPick {
@@ -61,6 +66,8 @@ object AutoProfiles {
         val all = ModelCatalog.all.filter { it.id in installed && available(it) && it.speaks(language) }
         if (all.isEmpty()) return null
         val fits = all.filter { memoryMb(it, phone) * 1.3 <= hw.availMb }.ifEmpty { listOf(all.minBy { memoryMb(it, phone) }) }
+        // Benchmarked on this phone beats PC figures, but only when every candidate was: the two are not comparable.
+        if (profile == AutoProfile.Quality && fits.all { scored(it, language, phone) }) return fits.maxBy { PhoneScore.of(phone.getValue(it.id), hw.totalMb).value }.id
         return when (profile) {
             AutoProfile.Quality ->
                 if (language == "bn") fits.minBy { it.bnCer ?: 999.0 }
@@ -68,6 +75,9 @@ object AutoProfiles {
             else -> fits.maxWith(compareBy<ModelInfo>({ ModelRanking.speedOf(it, phone) ?: 0.0 }, { -it.downloadMb }))
         }.id
     }
+
+    private fun scored(m: ModelInfo, language: String, phone: Map<String, ModelMeasure>) =
+        phone[m.id]?.let { if (language == "bn") it.cer != null else it.wer != null } == true
 }
 
 /** What the Models page can order by (the desktop's list). Recommended is the average position over speed, accuracy and memory. */
@@ -108,7 +118,7 @@ object ModelRanking {
      */
     fun order(
         models: List<ModelInfo>, by: RankBy, available: (ModelInfo) -> Boolean = ModelCatalog::isSupported,
-        language: String = "en", phone: Map<String, ModelMeasure> = emptyMap(),
+        language: String = "en", phone: Map<String, ModelMeasure> = emptyMap(), totalMb: Int = 0,
     ): List<ModelInfo> {
         val speed = positions(models, { speedOf(it, phone) }, true)
         val acc = positions(models, { it.wer }, false)
@@ -125,7 +135,9 @@ object ModelRanking {
             RankBy.Languages -> compareBy<ModelInfo>({ it.languageCount == null }, { -(it.languageCount ?: 0) })
         }
         val index = models.withIndex().associate { it.value.id to it.index }
-        return models.sortedWith(compareBy<ModelInfo>({ !available(it) }, { !it.speaks(language) && language != "en" }).then(rest).thenBy { index[it.id] ?: 0 }.thenBy { it.name.lowercase() })
+        // Recommended: what scored well on this phone leads, best score first.
+        val good: (ModelInfo) -> Int = { m -> phone[m.id]?.takeIf { by == RankBy.Recommended && totalMb > 0 }?.let { PhoneScore.of(it, totalMb) }?.takeIf { it.accuracyMeasured && it.value >= 50 }?.value ?: 0 }
+        return models.sortedWith(compareBy<ModelInfo>({ !available(it) }, { !it.speaks(language) && language != "en" }, { -good(it) }).then(rest).thenBy { index[it.id] ?: 0 }.thenBy { it.name.lowercase() })
     }
 
     /** The chips that crown a model ("Fastest", "Most accurate"...): the model that is first on a criterion, plus "Senses tone" and "Bangla". */

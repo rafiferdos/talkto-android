@@ -17,7 +17,7 @@ import java.io.File
 /**
  * Debug only: times the real engine on a fixture clip inside a visible app (OriginOS freezes background test processes,
  * so the instrumented spike cannot run on the X200). Extras: model (engine id, default kitten-asr-small-enhanced),
- * clip (tts-10s | tts-60s), runs (default 2). Result: logcat tag Bench and files/bench-<model>.json.
+ * clip (tts-10s | tts-60s), runs (default 2), measure (also run the app's Benchmark and its GPU self-check). Result: logcat tag Bench and files/bench-<model>.json.
  * Exported on purpose so adb can start it; debug builds only.
  */
 class EngineBenchActivity : Activity() {
@@ -57,6 +57,10 @@ class EngineBenchActivity : Activity() {
                     .put("cold_ms", times.first()).put("warm_ms", times.drop(1)).put("hwm_kb", hwmKb()).put("text", text).put("raw", tone)
                 File(filesDir, "bench-$model-$clip.json").writeText(json.toString(2))
                 say("RESULT $json")
+                if (intent.getBooleanExtra("measure", false)) {
+                    val m = app.talkto.speech.ModelMeasuring(applicationContext, store, engine).measure(model)
+                    say("MEASURE $m gpu=${store.gpuCheck(model)} provider=${store.providerFor(model)}")
+                }
                 say("DONE")
             } catch (e: Throwable) { say("FAILED ${e::class.simpleName}: ${e.message}") }
         }

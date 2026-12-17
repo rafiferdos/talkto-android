@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -49,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +95,7 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
             item { Tabs(tab, vm) }
             if (tab == 0) {
                 item { LanguageSwitch(language, vm) }
+                item { SearchBox(vm) }
                 item { InUse(page.inUse, page.switchTo, vm, page.auto) }
                 item { MeasureRow(vm) }
                 if (page.sections.isEmpty()) item { Text(stringResource(R.string.models_no_match), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -131,11 +135,22 @@ private fun Tabs(tab: Int, vm: ModelsViewModel) {
 
 @Composable
 private fun LanguageSwitch(selected: ModelLanguage, vm: ModelsViewModel) {
-    Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ModelLanguage.entries.forEach { l ->
-            FilterChip(selected == l, { vm.language.value = l }, { Text(stringResource(when (l) { ModelLanguage.English -> R.string.models_language_en; ModelLanguage.Bangla -> R.string.models_language_bn; ModelLanguage.All -> R.string.models_language_all })) }, Modifier.testTag("models-language-${l.key}"))
+            FilterChip(selected == l, { vm.language.value = l }, { Text(l.label) }, Modifier.testTag("models-language-${l.key}"))
         }
     }
+}
+
+@Composable
+private fun SearchBox(vm: ModelsViewModel) {
+    // the field owns its text: fed back from the flow it lags a frame, and the cursor stays where it was
+    var query by rememberSaveable { mutableStateOf(vm.query.value) }
+    OutlinedTextField(
+        query, { query = it; vm.query.value = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("models-search"),
+        placeholder = { Text(stringResource(R.string.models_search)) }, singleLine = true,
+        trailingIcon = { if (query.isNotEmpty()) IconButton({ query = ""; vm.query.value = "" }) { Icon(Lucide.X, stringResource(R.string.models_search_clear)) } },
+    )
 }
 
 private val monoLabel = TextStyle(fontFamily = TalktoMono, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -161,6 +176,7 @@ private fun InUse(row: ModelRow?, others: List<ModelRow>, vm: ModelsViewModel, a
             Text(row.info.name, Modifier.testTag("models-inuse-name"), style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp), fontWeight = FontWeight.ExtraBold)
             Text(languagesOf(row.info), style = monoLabel, color = scheme.onSurfaceVariant)
             Meters(row, "inuse-")
+            row.score?.let { Text(it, Modifier.testTag("inuse-score"), style = monoLabel, color = scheme.onSurface) }
             var menu by remember { mutableStateOf(false) }
             if (others.isNotEmpty()) Box {
                 OutlinedButton({ menu = true }, Modifier.testTag("models-inuse-switch")) { Text(stringResource(R.string.models_switch)) }
@@ -186,7 +202,7 @@ private fun SectionHead(section: ModelSection, count: Int) {
         Modifier.fillMaxWidth().padding(top = 18.dp).padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 40.dp).testTag("models-section-${section.key}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(stringResource(when (section) { ModelSection.Best -> R.string.models_section_best; ModelSection.Tone -> R.string.models_section_tone; ModelSection.Small -> R.string.models_section_small; ModelSection.More -> R.string.models_section_more }), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(when (section) { ModelSection.Best -> R.string.models_section_best; ModelSection.Tone -> R.string.models_section_tone; ModelSection.Tiny -> R.string.models_section_tiny; ModelSection.Small -> R.string.models_section_small; ModelSection.More -> R.string.models_section_more }), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
         Text("$count", fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -231,6 +247,13 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onDetails: () -> Unit) {
             if (!r.info.phoneTested) Row(Modifier.testTag("phone-status-${r.info.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Lucide.Laptop, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
                 Text(stringResource(R.string.models_phone_untested), style = monoLabel, color = scheme.onSurfaceVariant)
+            }
+            r.score?.let { Text(it, Modifier.testTag("score-${r.info.id}"), style = monoLabel, color = scheme.onSurface) }
+            if (r.installed) {
+                val busy by vm.measuringId.collectAsStateWithLifecycle()
+                TextButton({ vm.benchmark(r.info.id) }, Modifier.testTag("benchmark-${r.info.id}"), enabled = busy == null) {
+                    Text(stringResource(if (busy == r.info.id) R.string.models_benchmarking else R.string.models_benchmark))
+                }
             }
             when {
                 !r.supported -> Text(stringResource(R.string.models_unavailable), color = scheme.onSurfaceVariant)
@@ -328,10 +351,11 @@ private fun CleanupCard(r: CleanupRow, vm: ModelsViewModel) {
 @Composable
 private fun MeasureRow(vm: ModelsViewModel) {
     val measuringId by vm.measuringId.collectAsStateWithLifecycle()
+    val at by vm.measuringProgress.collectAsStateWithLifecycle()
     if (!vm.hasInstalled()) return
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton({ vm.measureAll() }, enabled = measuringId == null, modifier = Modifier.testTag("models-measure")) {
-            Text(if (measuringId == null) stringResource(R.string.models_measure) else stringResource(R.string.models_measuring, remember(measuringId) { ModelCatalog.find(measuringId)?.name ?: "" }))
+            Text(if (measuringId == null) stringResource(R.string.models_measure) else stringResource(R.string.models_measuring, remember(measuringId) { ModelCatalog.find(measuringId)?.name ?: "" }) + " (${at.first}/${at.second})")
         }
         Text(stringResource(R.string.models_measure_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

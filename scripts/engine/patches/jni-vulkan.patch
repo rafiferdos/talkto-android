@@ -1,0 +1,13 @@
+--- a/packaging/android/jni/multimodal_jni.cc
++++ b/packaging/android/jni/multimodal_jni.cc
+@@ -185,7 +185,8 @@
+   mm_engine_config c{};
+   c.struct_size = sizeof c;
+   c.abi_version = MM_ABI_VERSION;
+-  c.device_kind = MM_DEVICE_CPU;
++  // talkto: the Java side has no device argument, so the cpuset "vulkan" asks for the Vulkan device (needs libkasr_vk.so loaded).
++  c.device_kind = cs == "vulkan" ? MM_DEVICE_VULKAN : MM_DEVICE_CPU;
+   c.threads_host = threads;
+-  c.cpuset = cs.empty() ? nullptr : cs.c_str();
++  c.cpuset = cs.empty() || cs == "vulkan" ? nullptr : cs.c_str();
+   c.lanes_json = lanes.empty() ? nullptr : lanes.c_str();

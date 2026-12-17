@@ -1,0 +1,2 @@
+The clips en-1, en-2, bn-1, bn-2 and their text in refs.tsv are from FLEURS (google/fleurs, test split en_us and bn_in), CC-BY-4.0,
+https://huggingface.co/datasets/google/fleurs. Converted to 16 kHz 16-bit PCM; not otherwise changed.

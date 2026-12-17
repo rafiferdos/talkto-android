@@ -86,3 +86,12 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Task sheet > comment mic: speak, stop, play it back. Attach a picture: it shows.
 - Board and calendar layouts on the real screen; say "show project <name> as a calendar".
 - Bangla by voice (Kitten or the Bangla model): "<task> তে অফিস লেবেল দাও", "<task> এর ডেডলাইন শুক্রবার", "আসছে কাজ দেখাও", "<project> প্রজেক্ট দেখাও".
+
+## 0.8 P3
+- Settings > Voice and language > Run speech on: Auto. Download a sherpa model; its card says GPU or CPU after the self-check. Speak the same sentence with CPU and with GPU: same words, compare the time.
+- Kitten on Vulkan: force-stop talkto, open it, Models > Benchmark on Kitten Small BEFORE any recording. The score line says GPU or CPU; Settings says why. Then record a sentence with tone and check words and tags against CPU.
+- With Kitten on the GPU, `adb shell run-as app.talkto.debug cat /proc/<pid>/maps` shows `libkasr_vk.so` and no `libkasr.so`.
+- A GPU driver crash: the next start must run that model on the CPU and Settings must say it crashed.
+- Models > Benchmark all on this phone with 3 or more models: progress counts up, every card gets a score.
+- Speak quietly from arm's length and compare the note with the recording (see `docs/results/english-eval.md`, very quiet audio).
+- Try one new model per kind you care about (a Tiny one, a live one, one in another language); memory and speed are unmeasured on a phone.

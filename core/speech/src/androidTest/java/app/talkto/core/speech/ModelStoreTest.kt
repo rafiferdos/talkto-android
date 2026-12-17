@@ -136,6 +136,43 @@ class ModelStoreTest {
         assertEquals(null, store.revisionOf("no-such-model"))
     }
 
+    @Test fun every_sherpa_pack_has_the_files_its_family_wires_up() {   // 0.8 P3: a wrong file name must not wait for a load to show
+        for (p in SherpaPacks.all) {
+            val roles = app.talkto.speech.SherpaFiles.of(SherpaModels.familyOf(p.engineId)!!, p.sha256.keys)
+            assertTrue(p.engineId, roles.values.all { it in p.sha256.keys })
+            assertEquals("${p.engineId}: one file per role", roles.size, roles.values.toSet().size)
+        }
+    }
+
+    @Test fun benchmark_results_are_kept_per_device_and_old_entries_read_as_this_one() {
+        val prefs = context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("measures", "parakeet-v3|3.5|900;whisper-tiny|9.0|200|4.0||cpu|0.8|2026-12-17|some other phone").commit()
+        val store = ModelStore(context, root)
+        assertEquals(app.talkto.model.ModelMeasure(3.5, 900), store.measures()["parakeet-v3"])
+        assertEquals(null, store.measures()["whisper-tiny"])
+        val m = app.talkto.model.ModelMeasure(2.0, 700, wer = 5.5, backend = "nnapi", appVersion = "0.8", date = "2026-12-17")
+        store.saveMeasure("parakeet-v3", m)
+        assertEquals(m, store.measures()["parakeet-v3"])
+        assertTrue("the other phone's entry stays", prefs.getString("measures", "")!!.contains("some other phone"))
+    }
+
+    @Test fun the_gpu_is_used_only_after_its_check_passed_here() {
+        context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val store = ModelStore(context, root)
+        assertEquals("cpu", store.providerFor("parakeet-v3"))
+        store.setGpuCheck("parakeet-v3", ModelStore.GPU_OK)
+        assertEquals("nnapi", store.providerFor("parakeet-v3"))
+        store.speechBackend = "cpu"
+        assertEquals("cpu", store.providerFor("parakeet-v3"))
+        store.speechBackend = "auto"; store.setGpuCheck("parakeet-v3", ModelStore.GPU_SLOWER)
+        assertEquals("cpu", store.providerFor("parakeet-v3"))
+        store.speechBackend = "gpu"
+        assertEquals("nnapi", store.providerFor("parakeet-v3"))
+        for (bad in listOf(ModelStore.GPU_WORDS, ModelStore.GPU_FAILED, ModelStore.GPU_CRASHED)) { store.setGpuCheck("parakeet-v3", bad); assertEquals(bad, "cpu", store.providerFor("parakeet-v3")) }
+        store.retryGpu()
+        assertEquals(null, store.gpuCheck("parakeet-v3"))
+    }
+
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
     private val big = ByteArray(3_000_000) { (it * 31).toByte() }
     private val small = "{\"format\":\"x\"}".toByteArray()

@@ -106,6 +106,13 @@ class SegmenterTest {
     }
 
     @Test
+    fun `a murmur far below the old floor still opens a sentence in a silent room`() {   // 0.8 P3: FLEURS near-silent clips
+        val s = Segmenter()
+        val hush = pcm(40, 4); val murmur = pcm(40, 35)   // rms 0.0001 and 0.0011
+        assertEquals(1, s.feed(hush + murmur + murmur + hush + hush).size)
+    }
+
+    @Test
     fun `a noisy room raises the threshold so hiss is not speech`() {
         val s = Segmenter()
         s.feed(pcm(200, 300))                               // constant hiss at rms 0.009

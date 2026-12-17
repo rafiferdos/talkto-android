@@ -35,7 +35,21 @@ data class ModelInfo(
     val bnCer: Double? = null,
     val bnWer: Double? = null,
     val bnRtfx: Double? = null,
+    /** English word error in percent on 40 FLEURS en_us clips (`scripts/eval-bangla.ps1 -Lang en`); harder than the LibriSpeech clips behind [wer], so not comparable with it. */
+    val enWer: Double? = null,
+    /** ISO codes of the languages it is offered under, space separated; "*" for a model of very many languages. Empty: English only (plus Bangla when [bangla]). */
+    val langs: String = "",
 ) {
+    /** A download of at most 100 MB. */
+    val tiny: Boolean get() = downloadMb in 1..100
+
+    /** Whether the model is offered for the language code [code] ("es", "ja"...). */
+    fun covers(code: String): Boolean = when (code) {
+        "en" -> english
+        "bn" -> bangla
+        else -> langs == "*" || code in langs.split(' ')
+    }
+
     /** Whether the model can be used for [language] at all: English and Bangla are enforced (Kitten cannot hear Bangla); for any other setting every model may try. */
     fun hears(language: String): Boolean = language !in setOf("en", "bn") || speaks(language)
 
@@ -67,40 +81,40 @@ object ModelCatalog {
     /** Runners compiled into this build. A model whose runner is not here is listed but cannot be downloaded. */
     val supportedRunners: Set<String> = setOf("kitten-asr", "sherpa")
 
-    val all: List<ModelInfo> = listOf(
+    private val first: List<ModelInfo> = listOf(
         ModelInfo("kitten-asr-tiny", "Kitten Tiny", "kitten-asr", "int4", 339, "1.0 GB",
             "The smallest and fastest. Plain text only: no tone, emotion or sound tags.",
             "English first; the model card also lists French, German, Spanish, Italian, Dutch, Polish, Portuguese, Russian.",
-            "No licence stated by the authors", tones = false, languageCount = 9, wer = 8.11, pcRtfx = 13.01, phoneTested = true),
+            "No licence stated by the authors", langs = "en fr de es it nl pl pt ru", tones = false, languageCount = 9, wer = 8.11, pcRtfx = 13.01, phoneTested = true),
         ModelInfo("kitten-asr-small-enhanced", "Kitten Small", "kitten-asr", "int4", 583, "1.6 GB",
             "Recommended for English with tone. Senses how you said it: emotion, delivery, emphasis, pauses and sounds like sighs.",
             "English first; the model card also lists Spanish, German, Italian, French, Russian.",
-            "No licence stated by the authors", tones = true, languageCount = 6, wer = 6.64, pcRtfx = 6.02, phoneTested = true),
+            "No licence stated by the authors", langs = "en es de it fr ru", tones = true, languageCount = 6, wer = 6.64, pcRtfx = 6.02, phoneTested = true),
         ModelInfo("kitten-asr-medium-enhanced", "Kitten Medium", "kitten-asr", "int4", 1395, "3.1 GB",
             "A little more accurate than Small, about twice as slow. Same tone sensing.",
             "English first; see the model card for others.",
-            "No licence stated by the authors", tones = true, wer = 5.90, pcRtfx = 2.61, phoneTested = true),
+            "No licence stated by the authors", langs = "en", tones = true, wer = 5.90, pcRtfx = 2.61, phoneTested = true),
         ModelInfo("parakeet-v3", "Parakeet v3", "sherpa", "int8", 640, "1.1 GB",
             "NVIDIA's Parakeet TDT 0.6B v3: very fast and accurate, writes punctuation and capitals itself, 25 European languages. Plain text.",
-            "25 European languages.", "CC-BY-4.0", tones = false, languageCount = 25, wer = 3.54, pcRtfx = 20.58),
+            "25 European languages.", "CC-BY-4.0", langs = "en es fr de it pt nl pl ru uk", enWer = 5.6, tones = false, languageCount = 25, wer = 3.54, pcRtfx = 20.58),
         ModelInfo("whisper-large-v3", "Whisper Large v3", "sherpa", "int8", 1693, "",
             "OpenAI's biggest Whisper: the most accurate Whisper and about 99 languages, but a heavy download, slow on a phone, and it needs several GB of free memory (not measured here). Plain text.",
-            "About 99 languages.", "MIT", tones = false, languageCount = 99, wer = 3.69, pcRtfx = 0.40),
+            "About 99 languages.", "MIT", langs = "*", tones = false, languageCount = 99, wer = 3.69, pcRtfx = 0.40),
         ModelInfo("whisper-turbo", "Whisper Turbo", "sherpa", "int8", 989, "1.8 GB",
             "Whisper large-v3-turbo: close to Large v3 in accuracy, much faster, about 99 languages. Plain text.",
-            "About 99 languages.", "MIT", tones = false, languageCount = 99, wer = 4.57, pcRtfx = 0.64),
+            "About 99 languages.", "MIT", langs = "*", enWer = 5.1, tones = false, languageCount = 99, wer = 4.57, pcRtfx = 0.64),
         ModelInfo("qwen3-asr", "Qwen3 ASR", "sherpa", "int8", 941, "1.8 GB",
             "Alibaba's Qwen3-ASR 0.6B: accurate, 30 languages, finds the language itself. Plain text.",
-            "30 languages (no Bengali).", "Apache-2.0", tones = false, languageCount = 30, plainJson = true, wer = 3.83, pcRtfx = 7.59),
+            "30 languages (no Bengali).", "Apache-2.0", langs = "en zh ja ko es fr de ru ar vi", tones = false, languageCount = 30, plainJson = true, wer = 3.83, pcRtfx = 7.59),
         ModelInfo("whisper-medium", "Whisper Medium", "sherpa", "int8", 902, "2.3 GB",
-            "Accurate Whisper in about 99 languages; between Small and Large in size.", "About 99 languages.", "MIT", tones = false, languageCount = 99, wer = 6.34, pcRtfx = 0.66),
+            "Accurate Whisper in about 99 languages; between Small and Large in size.", "About 99 languages.", "MIT", langs = "*", tones = false, languageCount = 99, wer = 6.34, pcRtfx = 0.66),
         ModelInfo("whisper-small", "Whisper Small", "sherpa", "int8", 358, "1.2 GB",
-            "Whisper Small in about 99 languages, in a small download.", "About 99 languages.", "MIT", tones = false, languageCount = 99, wer = 7.37, pcRtfx = 2.10),
+            "Whisper Small in about 99 languages, in a small download.", "About 99 languages.", "MIT", langs = "*", enWer = 7.5, tones = false, languageCount = 99, wer = 7.37, pcRtfx = 2.10),
         ModelInfo("whisper-tiny", "Whisper Tiny", "sherpa", "int8", 99, "0.5 GB",
-            "The smallest Whisper, about 99 languages, for old phones. Least accurate.", "About 99 languages.", "MIT", tones = false, languageCount = 99),
+            "The smallest Whisper, about 99 languages, for old phones. Least accurate.", "About 99 languages.", "MIT", langs = "*", tones = false, languageCount = 99),
         ModelInfo("sense-voice", "SenseVoice", "sherpa", "int8", 228, "0.5 GB",
             "Alibaba's SenseVoice: very fast, also names the mood (happy, sad, angry...) of what you said. Chinese, English, Japanese, Korean, Cantonese.",
-            "5 languages.", "Model licence of FunAudioLLM", tones = true, languageCount = 5),
+            "5 languages.", "Model licence of FunAudioLLM", langs = "zh en ja ko yue", enWer = 6.4, tones = true, languageCount = 5),
         ModelInfo("indic-bn", "IndicConformer Bangla", "sherpa", "int8", 189, "0.5 GB",
             "AI4Bharat's IndicConformer for Bangla, made for Indian languages: the most accurate Bangla model measured here. No punctuation, no English.",
             "Bangla only.", "MIT (AI4Bharat)", tones = false, languageCount = 1, bangla = true, english = false, bnCer = 4.05, bnWer = 15.77, bnRtfx = 29.7),
@@ -109,17 +123,19 @@ object ModelCatalog {
             "Bangla only.", "CC-BY-4.0 (SayedShaun; converted by Sporer)", tones = false, languageCount = 1, bangla = true, english = false, bnCer = 4.82, bnWer = 18.77, bnRtfx = 55.8),
         ModelInfo("omnilingual-300m", "Omnilingual 300M", "sherpa", "int8", 349, "0.8 GB",
             "Meta's Omnilingual ASR: over 1,600 languages, Bangla included, in a small download. Middle of the field for Bangla in the check made here. No punctuation.",
-            "1,600+ languages.", "Apache-2.0", tones = false, languageCount = 1600, bangla = true, bnCer = 9.05, bnWer = 34.97, bnRtfx = 9.0),
+            "1,600+ languages.", "Apache-2.0", langs = "*", tones = false, languageCount = 1600, bangla = true, bnCer = 9.05, bnWer = 34.97, bnRtfx = 9.0),
         ModelInfo("omnilingual-1b", "Omnilingual 1B", "sherpa", "int8", 985, "1.4 GB",
             "The bigger Omnilingual: clearly better with Bangla than the 300M one, 3x the size, and still behind the Bangla-only models. No punctuation.",
-            "1,600+ languages.", "Apache-2.0", tones = false, languageCount = 1600, bangla = true, bnCer = 6.33, bnWer = 26.24, bnRtfx = 3.7),
+            "1,600+ languages.", "Apache-2.0", langs = "*", tones = false, languageCount = 1600, bangla = true, bnCer = 6.33, bnWer = 26.24, bnRtfx = 3.7),
         ModelInfo("dolphin-small", "Dolphin Small", "sherpa", "int8", 239, "0.7 GB",
             "DataoceanAI's Dolphin: 40 Asian languages including Bangla, and Chinese dialects. The least accurate for Bangla in the check made here, so choose it for its other languages; not for English.",
-            "40 Asian languages.", "Apache-2.0", tones = false, languageCount = 40, bangla = true, bnCer = 12.78, bnWer = 35.11, bnRtfx = 26.8),
+            "40 Asian languages.", "Apache-2.0", langs = "zh ja ko vi th id ar bn", english = false, tones = false, languageCount = 40, bangla = true, bnCer = 12.78, bnWer = 35.11, bnRtfx = 26.8),
         ModelInfo("bangla-vosk", "Bangla Vosk (live)", "sherpa", "int8", 90, "0.4 GB",
             "A small streaming Bangla model from Alpha Cephei: the smallest download of the Bangla models and accurate for its size, but a small model, so noisy rooms may trip it. No punctuation, no English.",
             "Bangla only.", "Apache-2.0", tones = false, languageCount = 1, bangla = true, english = false, bnCer = 7.29, bnWer = 21.94, bnRtfx = 41.0),
     )
+
+    val all: List<ModelInfo> = first + MoreModels.all
 
     fun find(id: String?): ModelInfo? = all.firstOrNull { it.id == id }
 

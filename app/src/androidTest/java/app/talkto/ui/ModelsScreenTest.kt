@@ -1,11 +1,14 @@
 package app.talkto.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.design.LocalReducedMotion
@@ -39,7 +42,7 @@ class ModelsScreenTest {
     private val settings = SettingsRepository(fx.context)
     private val root = File(fx.context.cacheDir, "models-screen-${System.nanoTime()}")
     private val store = ModelStore(fx.context, root)
-    private val downloads = ModelDownloads(store)
+    private val downloads = ModelDownloads(store, ModelMeasuring(fx.context, store, FakeSpeechEngine()))
     private val selectedBefore = store.selected
     private val profileBefore = store.autoProfile
     private val languageBefore = settings.language
@@ -221,6 +224,42 @@ class ModelsScreenTest {
         compose.onNodeWithTag("models-auto-own").performClick()
         compose.waitUntil(3_000) { store.autoProfile == "manual" }
         assertEquals("kitten-asr-small-enhanced", store.selected)   // nothing of its own was chosen: the model Auto was using becomes the choice
+    }
+
+    @Test fun search_keeps_only_the_matching_models_and_tiny_ones_have_a_section() {   // 0.8 P3
+        show()
+        click("models-language-all")
+        scrollTo("models-section-tiny")
+        scrollTo("models-search")
+        compose.onNodeWithTag("models-search").performTextInput("moonshine ")
+        compose.waitForIdle()
+        compose.onNodeWithTag("models-search").performTextInput("japanese")   // lands at the cursor, so it only reads right if the cursor moved
+        compose.onNodeWithTag("models-search").assertTextContains("moonshine japanese")
+        compose.waitUntil(3_000) { !exists("model-card-kitten-asr-small-enhanced") }
+        scrollTo("model-card-moonshine-base-ja")
+        assertTrue(exists("model-card-moonshine-base-ja"))
+    }
+
+    @Test fun a_language_chip_past_the_screen_edge_still_filters() {
+        show("en")
+        scrollTo("models-language-ja")
+        compose.onNodeWithTag("models-language-ja").performScrollTo().performClick()
+        scrollTo("model-card-parakeet-ja")
+        assertTrue(!exists("model-card-parakeet-v3"))
+    }
+
+    @Test fun a_benchmarked_model_shows_its_score_and_only_downloaded_ones_offer_it() {
+        val prefs = fx.context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE)
+        val before = prefs.getString("measures", null)
+        try {
+            install("parakeet-v3")
+            store.saveMeasure("parakeet-v3", app.talkto.model.ModelMeasure(rtfx = 20.0, peakMb = 10, wer = 0.0))
+            show("en")
+            scrollTo("model-card-parakeet-v3")
+            assertTrue(exists("benchmark-parakeet-v3"))
+            compose.onNodeWithTag("score-parakeet-v3").assertTextEquals("Score 100 on ${store.deviceName}, CPU")
+            assertTrue(!exists("benchmark-moonshine-base-en"))
+        } finally { prefs.edit().putString("measures", before).commit() }
     }
 
     @Test fun the_cleanup_tab_still_lists_cleanup_models() {

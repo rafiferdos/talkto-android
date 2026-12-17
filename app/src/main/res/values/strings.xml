@@ -280,9 +280,6 @@
     <string name="models_remove_text">The download is deleted from this phone. You can download it again.</string>
     <string name="models_tone_yes">Senses tone</string>
     <string name="models_tone_no">Plain text</string>
-    <string name="models_language_en">English</string>
-    <string name="models_language_bn">বাংলা</string>
-    <string name="models_language_all">All</string>
     <string name="models_inuse_label">IN USE</string>
     <string name="models_inuse_none">No model yet. Download one below.</string>
     <string name="models_switch">Switch</string>
@@ -400,9 +397,9 @@
     <string name="empty_notes_hint">Tap the orb and say it.</string>
     <string name="voice_how_it_sounded">How it sounded</string>
     <string name="models_phone_untested">Tested on a computer; not yet tried on a phone.</string>
-    <string name="models_measure">Measure on this phone</string>
-    <string name="models_measuring">Measuring %1$s…</string>
-    <string name="models_measure_note">Runs a ten-second test clip through each downloaded model and shows its real speed and memory here instead of the PC figures.</string>
+    <string name="models_measure">Benchmark all on this phone</string>
+    <string name="models_measuring">Benchmarking %1$s</string>
+    <string name="models_measure_note">Runs two English and two Bangla clips (FLEURS, CC-BY-4.0) through each downloaded model and keeps its score, speed and memory for this phone. Two clips each is a rough accuracy check.</string>
     <string name="models_no_match">No model for this language yet.</string>
     <string name="bubble_saved_no_cleanup">Saved without AI cleanup, and copied</string>
     <string name="models_tab_speech">Speech</string>
@@ -719,4 +716,24 @@
     <string name="tasks_activity">Activity</string>
     <string name="task_comment_attach">Attach a picture</string>
     <string name="task_comment_image">Picture</string>
+    <string name="models_section_tiny">Tiny</string>
+    <string name="models_search">Search models</string>
+    <string name="models_search_clear">Clear search</string>
+    <string name="models_benchmark">Benchmark</string>
+    <string name="models_benchmarking">Benchmarking…</string>
+    <string name="settings_backend">Run speech on</string>
+    <string name="backend_auto">Auto (GPU first)</string>
+    <string name="backend_gpu">GPU</string>
+    <string name="backend_cpu">CPU</string>
+    <string name="backend_status_cpu">CPU: your choice.</string>
+    <string name="backend_status_gpu">GPU: %1$s, checked on this phone.</string>
+    <string name="backend_status_gpu_slow">GPU: %1$s, checked. It was slower than the CPU on this phone.</string>
+    <string name="backend_status_slower">CPU: the GPU was slower.</string>
+    <string name="backend_status_words">CPU: the GPU gave different words.</string>
+    <string name="backend_status_failed">CPU: the GPU could not run this model.</string>
+    <string name="backend_status_crashed">CPU: the GPU crashed with this model. Choose GPU to try it again.</string>
+    <string name="backend_status_unchecked_kitten">CPU: the GPU is not checked yet. Close talkto, open it and Benchmark the model on the Models page before recording.</string>
+    <string name="backend_status_unchecked">CPU: the GPU is not checked yet. Benchmark the model on the Models page to check it.</string>
+    <string name="models_language_en">English</string>
+    <string name="models_language_bn">বাংলা</string>
 </resources>

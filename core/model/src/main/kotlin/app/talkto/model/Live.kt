@@ -24,7 +24,7 @@ class Segmenter(private val silenceFrames: Int = SILENCE_FRAMES, private val max
     private var closedEnd = 0
 
     /** The level a frame must reach to count as speech right now. */
-    var threshold = MIN_THRESHOLD; private set
+    var threshold = INITIAL_FLOOR * FLOOR_FACTOR; private set   // until the room has been heard
 
     /** Feeds raw PCM16 bytes; returns the sentences that closed because of them. */
     fun feed(pcm: ByteArray): List<Span> {
@@ -114,8 +114,8 @@ class Segmenter(private val silenceFrames: Int = SILENCE_FRAMES, private val max
 
     companion object {
         const val FRAME_BYTES = Wav.SAMPLE_RATE * 30 / 1000 * 2
-        /** Quietest and loudest the speech threshold may be (RMS, 0..1). Estimates from Android's microphone requirements, to be tuned with real recordings. */
-        const val MIN_THRESHOLD = 0.002f
+        /** Quietest and loudest the speech threshold may be (RMS, 0..1). The quiet end was measured (docs/results/english-eval.md): 0.002 threw away a third of the words of very quiet clips the models could read. To be tuned on the phone. */
+        const val MIN_THRESHOLD = 0.0005f
         const val MAX_THRESHOLD = 0.012f
         private const val INITIAL_FLOOR = 0.0006f
         private const val FLOOR_FACTOR = 3f
