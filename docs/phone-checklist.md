@@ -77,3 +77,12 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Tasks recording: tap the orb on the X200: it flies to the middle and grows, the page blurs, the words and the Stop pill sit below it; tap the orb or Stop; it flies back. Check the blur on the real GPU and the 60 fps flight. Try with animations off in Settings: it fades in place.
 - Say on the phone, with Kitten: "Call the dentist at 5 p.m. tomorrow." (one task due tomorrow 17:00), "mark buy milk done" (no new task), "move the dentist to Friday", "two tasks both named Call" then "mark call done" (asks which).
 - Bubble: long-press shows "Dictate" or "Save as note" (the one the tap does not do), Live type, Hide bubble. The blur behind the voice panel ends softly with no line mid-screen (OriginOS and another phone if available).
+
+## 0.8 P2
+- Add the Tasks widget to the X200 home screen: today and overdue show, a tap opens Tasks, ticking a task in the app updates it.
+- Upcoming > "Show calendar events": allow access; today's events appear under the right day; refuse: the switch stays off.
+- "add a task to stand up at <5 minutes ahead> and remind me 2 minutes before": both reminders ring with the screen off.
+- Drag a task by its grip between sections and past another task; the list scrolls while you drag if it is long.
+- Task sheet > comment mic: speak, stop, play it back. Attach a picture: it shows.
+- Board and calendar layouts on the real screen; say "show project <name> as a calendar".
+- Bangla by voice (Kitten or the Bangla model): "<task> তে অফিস লেবেল দাও", "<task> এর ডেডলাইন শুক্রবার", "আসছে কাজ দেখাও", "<project> প্রজেক্ট দেখাও".

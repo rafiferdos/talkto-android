@@ -122,7 +122,23 @@ fun LazyListScope.page(view: TaskView, s: PageScope) {
         is TaskView.Project -> {
             val project = s.board.project(view.id) ?: return
             item(key = "project-head") { ProjectHead(project, s) }
-            if (project.view == "board") item(key = "board") { Board(project, s) } else blocks(view, s)
+            when (project.view) {
+                "board" -> item(key = "board") { Board(project, s) }
+                "calendar" -> item(key = "calendar") { MonthCalendar(project, s) }
+                else -> blocks(view, s)
+            }
+        }
+        TaskView.Completed -> {
+            blocks(view, s)
+            if (s.board.activity.isNotEmpty()) {
+                item(key = "activity-head") { Heading(stringResource(R.string.tasks_activity)) }
+                items(s.board.activity.sortedByDescending { it.at }.take(100), key = { "act-${it.id}" }) { a ->
+                    Text(
+                        Instant.ofEpochMilli(a.at).atZone(s.now.zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + "  " + a.kind + "  " + a.title,
+                        Modifier.padding(horizontal = 20.dp, vertical = 6.dp).testTag("activity-${a.id}"), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         else -> blocks(view, s)
     }
@@ -325,8 +341,10 @@ private fun ProjectHead(p: Project, s: PageScope) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp).testTag("tasks-project-head"), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(projectColor(p.color)))
         Text(p.name, Modifier.padding(start = 12.dp).weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        TextButton({ s.vm.run(Org.ProjectLayout(p.name, p.view != "board")) }, Modifier.testTag("project-layout")) {
-            Text(stringResource(if (p.view == "board") R.string.tasks_as_list else R.string.tasks_as_board))
+        // list, board, calendar, and round again: the button names where it goes
+        val next = when (p.view) { "list" -> "board"; "board" -> "calendar"; else -> "list" }
+        TextButton({ s.vm.run(Org.ProjectLayout(p.name, next)) }, Modifier.testTag("project-layout")) {
+            Text(stringResource(when (next) { "board" -> R.string.tasks_as_board; "calendar" -> R.string.tasks_as_calendar; else -> R.string.tasks_as_list }))
         }
     }
     AddRow(stringResource(R.string.tasks_add_section), "section-add") { s.vm.run(Org.CreateSection(it, p.name)) }
@@ -366,6 +384,41 @@ private fun Board(p: Project, s: PageScope) {
                 }
             }
         }
+    }
+}
+
+/** A month of the project: each day carries how many tasks it holds; tapping a day lists them underneath. */
+@Composable
+private fun MonthCalendar(p: Project, s: PageScope) {
+    val zone = s.now.zone
+    var month by remember { mutableStateOf(java.time.YearMonth.from(s.now)) }
+    var picked by remember { mutableStateOf(s.now.toLocalDate()) }
+    val byDay = s.board.tasks.filter { !it.done && it.projectId == p.id && it.dueAt != null }.groupBy { Instant.ofEpochMilli(it.dueAt!!).atZone(zone).toLocalDate() }
+    Column(Modifier.fillMaxWidth().testTag("tasks-calendar-month")) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ month = month.minusMonths(1) }, Modifier.testTag("calendar-previous")) { Text("‹") }
+            Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton({ month = month.plusMonths(1) }, Modifier.testTag("calendar-next")) { Text("›") }
+        }
+        val blanks = month.atDay(1).dayOfWeek.value - 1   // Monday first
+        val cells = List<LocalDate?>(blanks) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
+        cells.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                (0..6).forEach { i ->
+                    val d = week.getOrNull(i)
+                    if (d == null) Spacer(Modifier.weight(1f)) else Column(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+                            .background(if (d == picked) MaterialTheme.colorScheme.surfaceContainerHighest else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { picked = d }.testTag("calendar-day-$d"),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text("${d.dayOfMonth}", fontFamily = TalktoMono, fontSize = 14.sp, fontWeight = if (d == s.now.toLocalDate()) FontWeight.Bold else FontWeight.Normal)
+                        Text(byDay[d]?.size?.toString() ?: " ", fontFamily = TalktoMono, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        byDay[picked].orEmpty().sortedWith(TaskSort.by("date")).forEach { s.row(it, true) }
     }
 }
 

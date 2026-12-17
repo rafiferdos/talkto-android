@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +52,7 @@ import app.talkto.model.Task
 import app.talkto.model.TaskBoard
 import app.talkto.model.WhenParser
 import app.talkto.ui.editor.Player
+import com.composables.icons.lucide.Image
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.Plus
@@ -73,6 +75,7 @@ class TaskSheetActions(
     /** The task is saved and the next recording becomes a comment on it. */
     val onSpokenComment: (Task, List<Task>) -> Unit,
     val onDeleteComment: (Long) -> Unit,
+    val onAttach: (android.net.Uri, String) -> Unit,
 )
 
 private enum class Pick { Date, Time, Deadline }
@@ -102,6 +105,10 @@ fun TaskEditSheet(task: Task, board: TaskBoard, exactAlarms: Boolean, actions: T
     var newLabel by remember { mutableStateOf("") }
     var comment by remember { mutableStateOf("") }
     var pick by remember { mutableStateOf<Pick?>(null) }
+    val files = app.talkto.ui.LocalFileStore.current
+    val attach = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { actions.onAttach(it, comment.trim()); comment = "" }
+    }
 
     fun built(): Task {
         val due = date?.let { d -> (time?.let { d.atTime(it) } ?: d.atStartOfDay()).atZone(zone).toInstant().toEpochMilli() }
@@ -245,11 +252,16 @@ fun TaskEditSheet(task: Task, board: TaskBoard, exactAlarms: Boolean, actions: T
                         IconButton({ actions.onDeleteComment(c.id) }) { Icon(Lucide.X, stringResource(R.string.task_comment_remove)) }
                     }
                     c.audioPath?.let { Player(it) }
+                    c.filePath?.let { path ->
+                        val bitmap = remember(path) { runCatching { android.graphics.BitmapFactory.decodeFile(files.resolve(path).path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }) }.getOrNull() }
+                        bitmap?.let { androidx.compose.foundation.Image(it.asImageBitmap(), stringResource(R.string.task_comment_image), Modifier.fillMaxWidth().heightIn(max = 200.dp).testTag("task-detail-comment-image-${c.id}")) }
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(comment, { comment = it }, Modifier.weight(1f).testTag("task-detail-comment-field"), label = { Text(stringResource(R.string.task_comment_new)) }, maxLines = 4)
                 IconButton({ if (comment.isNotBlank()) { actions.onComment(comment.trim()); comment = "" } }, Modifier.testTag("task-detail-comment-add")) { Icon(Lucide.Plus, stringResource(R.string.task_comment_add)) }
+                IconButton({ attach.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.testTag("task-detail-comment-attach")) { Icon(Lucide.Image, stringResource(R.string.task_comment_attach)) }
                 IconButton({ actions.onSpokenComment(built(), subtasks()) }, Modifier.testTag("task-detail-comment-mic")) { Icon(Lucide.Mic, stringResource(R.string.task_comment_speak)) }
             }
 

@@ -64,7 +64,7 @@ data class Section(val id: Long = 0, val projectId: Long, val name: String, val 
 data class Label(val id: Long = 0, val name: String, val color: String = "grey", val favorite: Boolean = false)
 
 /** A note on a task; a spoken one keeps its recording at [audioPath]. */
-data class Comment(val id: Long = 0, val taskId: Long, val text: String, val audioPath: String? = null, val createdAt: Long = 0)
+data class Comment(val id: Long = 0, val taskId: Long, val text: String, val audioPath: String? = null, val createdAt: Long = 0, val filePath: String? = null)
 
 /** One line of the activity log. [kind] is "added", "completed" or "deleted"; completions are what karma, goals and streaks count. */
 data class Activity(val id: Long = 0, val kind: String, val taskId: Long, val title: String, val at: Long, val priority: Int = 0, val projectId: Long = Project.INBOX)

@@ -201,10 +201,10 @@ class TaskCapture @Inject constructor(
     /** The words named no task and the person wants them as a new task after all. */
     suspend fun addAsNew(p: Pending): Status = add(p.words, plain = true, edits = false)
 
-    suspend fun comment(taskId: Long, text: String, audioPath: String? = null) {
+    suspend fun comment(taskId: Long, text: String, audioPath: String? = null, filePath: String? = null) {
         if (text.isBlank()) return
         val task = tasks.get(taskId) ?: return
-        perform(listOf(Command.Edit(EditOp.Comment(text.trim(), audioPath), task.title, TaskMatch.Result.Match(task))), text, null)
+        perform(listOf(Command.Edit(EditOp.Comment(text.trim(), audioPath, filePath), task.title, TaskMatch.Result.Match(task))), text, null)
     }
 
     /** Saves [t] (new or edited) and sets or removes its alarm. An all-day task's alert is at Settings > Tasks and reminders' time, whoever worked the reminder out. */

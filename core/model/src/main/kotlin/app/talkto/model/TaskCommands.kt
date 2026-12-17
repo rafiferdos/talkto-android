@@ -72,7 +72,7 @@ sealed interface EditOp {
     /** [at] null takes the deadline away. */
     data class Deadline(val at: Long?) : EditOp
     data class Duration(val minutes: Int?) : EditOp
-    data class Comment(val text: String, val audioPath: String? = null) : EditOp
+    data class Comment(val text: String, val audioPath: String? = null, val filePath: String? = null) : EditOp
     data class Describe(val text: String) : EditOp
     data class RemindBefore(val minutes: Int) : EditOp
     data object Duplicate : EditOp
@@ -86,7 +86,8 @@ sealed interface Org {
     data class CreateProject(val name: String, val parent: String? = null) : Org
     data class ArchiveProject(val name: String, val archived: Boolean) : Org
     data class DeleteProject(val name: String) : Org
-    data class ProjectLayout(val name: String, val board: Boolean) : Org
+    /** [layout] is "list", "board" or "calendar". */
+    data class ProjectLayout(val name: String, val layout: String) : Org
     data class CreateSection(val name: String, val project: String) : Org
     data class DeleteSection(val name: String, val project: String) : Org
     data class CreateLabel(val name: String) : Org
@@ -129,7 +130,8 @@ object TaskCommands {
     private class Ctx(val now: ZonedDateTime, val tasks: List<Task>, val last: Long?, val names: Names)
 
     private const val P = """^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+to\s+|i'?d\s+like\s+to\s+|let'?s\s+)?"""
-    private fun re(p: String) = Regex(p.trim().replace("^P", P), RegexOption.IGNORE_CASE)
+    // NFC, like the words it reads: a precomposed Bangla letter in a pattern would otherwise never match
+    private fun re(p: String) = Regex(java.text.Normalizer.normalize(p.trim().replace("^P", P), java.text.Normalizer.Form.NFC), RegexOption.IGNORE_CASE)
     private const val THE = """(?:(?:the|my)\s+)?"""
 
     private val completeEn = listOf(
@@ -238,6 +240,17 @@ object TaskCommands {
     private val describeEn = listOf(
         re("""^P(?:add\s+(?:a\s+)?(?:note|description)\s+to|set\s+(?:the\s+)?description\s+of|describe)\s+(?<t>.+?)\s*(?::|\s+to\s+say\s+|,?\s+saying\s+|\s+as\s+)\s*(?<n>.+)"""),
     )
+    private const val IN_BN = """(?:\s+|-)(?:এ|তে)"""
+    private const val GIVE_BN = """(?:দাও|দিন|লাগাও|করো|রাখো|যোগ\s+করো)"""
+    private val labelBn = re("""^(?<t>.+?)$IN_BN\s+(?<n>\S+)\s+লেবেল\s+$GIVE_BN""")
+    private val unlabelBn = re("""^(?<t>.+?)\s+থেকে\s+(?<n>\S+)\s+লেবেল\s+(?:সরাও|বাদ\s+দাও|মুছো)""")
+    private val stepBn = re("""^(?<t>.+?)$IN_BN\s+সাব\s*টাস্ক(?:\s+যোগ\s+করো)?\s*[:,]\s*(?<s>.+)""")
+    private val durationBn = re("""^(?<t>.+?)\s+(?<m>\d{1,3})\s*মিনিট\s+(?:লাগবে|সময়\s+লাগবে)""")
+    private val deadlineBn = re("""^(?<t>.+?)\s+(?:এর|-এর)\s+ডেডলাইন\s+(?<n>.+?)(?:\s+$GIVE_BN)?""")
+    private val beforeBn = re("""^(?<t>.+?)\s+(?:এর\s+)?(?<m>\d{1,3})\s*মিনিট\s+আগে\s+(?:মনে\s*করিয়ে\s*(?:দিও|দাও)|রিমাইন্ডার\s+(?:দাও|দিও))""")
+    private val priorityNumberBn = re("""^(?<t>.+?)\s+(?:এর|-এর)\s+অগ্রাধিকার\s+(?<p>[1-4])(?:\s+$GIVE_BN)?""")
+    private val sectionBn = re("""^(?<t>.+?)\s+(?<n>\S+)\s+সেকশনে\s+(?:সরাও|সরিয়ে\s*দাও|নাও|রাখো)""")
+
     private val stepColon = re("""^P(?:add)\s+(?:an?\s+)?(?:sub-?task|step)\s+(?:to|under|for)\s+(?<t>.+?)\s*:\s*(?<n>.+)""")
 
     private const val OF = """(?:(?:the|my)\s+)?"""
@@ -266,6 +279,9 @@ object TaskCommands {
         q("""^P(?:create|make|start|add)\s+(?:a\s+)?(?:new\s+)?project\s+(?:called\s+|named\s+)?(?<n>.+?)\s+(?:under|inside)\s+(?<p>.+)""") { m -> Org.CreateProject(m.n(), m.n("p")) },
         q("""^P(?:create|make|start|add)\s+(?:a\s+)?(?:new\s+)?project\s+(?:called\s+|named\s+)?(?<n>.+)""") { m -> Org.CreateProject(m.n()) },
         q("""^P(?:create|make|start)\s+a\s+new\s+(?<n>\S+)\s+project""") { m -> Org.CreateProject(m.n()) },
+        q("""^(?<n>.+?)\s+প্রজেক্ট\s+আর্কাইভ\s+করো""") { m -> Org.ArchiveProject(m.n(), true) },
+        q("""^(?<p>.+?)\s+প্রজেক্টে\s+(?<n>.+?)\s+(?:নামে\s+)?সেকশন\s+(?:বানাও|খোলো|যোগ\s+করো)""") { m -> Org.CreateSection(m.n(), m.n("p")) },
+        q("""^(?:সব\s+)?(?:ওভারডিউ|বাকি\s+পড়া)\s+কাজ(?:গুলো)?\s+(?<w>.+?)\s+(?:সরাও|সরিয়ে\s*দাও|নাও)""") { m -> asTime(m.groups["w"]!!.value, now)?.let { Org.RescheduleOverdue(it) } },
         q("""^(?:নতুন\s+প্রজেক্ট)\s+(?<n>.+?)(?:\s+(?:বানাও|খোলো|করো))?""") { m -> Org.CreateProject(m.n()) },
         q("""^P(?:create|make|add)\s+(?:a\s+)?(?:new\s+)?label\s+(?:called\s+|named\s+)?(?<n>\S+)""") { m -> Org.CreateLabel(clean(m.groups["n"]!!.value).removePrefix("@")) },
         q("""^P(?:delete|remove)\s+${OF}label\s+(?<n>\S+)""") { m -> Org.DeleteLabel(clean(m.groups["n"]!!.value).removePrefix("@")) },
@@ -280,7 +296,7 @@ object TaskCommands {
         q("""^P(?:remove)\s+${OF}(?<n>.+?)(?:\s+project)?\s+from\s+(?:my\s+)?favou?rites""") { m -> Org.Favorite(m.n(), false, null) },
         q("""^P(?:colou?r|paint)\s+${OF}(?<k>project|label)\s+(?<n>.+?)\s+$COLORS""") { m -> Org.Color(m.n(), m.groups["c"]!!.value.lowercase().replace("gray", "grey"), m.groups["k"]!!.value.equals("label", true)) },
         q("""^P(?:make|colou?r|paint)\s+${OF}(?<n>.+?)\s+(?<k>project|label)\s+$COLORS""") { m -> Org.Color(m.n(), m.groups["c"]!!.value.lowercase().replace("gray", "grey"), m.groups["k"]!!.value.equals("label", true)) },
-        q("""^P(?:switch|change|set|show|view)\s+${OF}(?:project\s+)?(?<n>.+?)(?:\s+project)?\s+(?:to|as|in)\s+(?:a\s+)?(?<v>board|list)(?:\s+(?:view|layout))?""") { m -> Org.ProjectLayout(m.n(), m.groups["v"]!!.value.equals("board", true)) },
+        q("""^P(?:switch|change|set|show|view)\s+${OF}(?:project\s+)?(?<n>.+?)(?:\s+project)?\s+(?:to|as|in)\s+(?:a\s+)?(?<v>board|list|calendar)(?:\s+(?:view|layout))?""") { m -> Org.ProjectLayout(m.n(), m.groups["v"]!!.value.lowercase()) },
         q("""^P(?:set|change)\s+(?:my\s+)?(?<k>daily|weekly)\s+goal\s+(?:to\s+)?(?<n>\d{1,3})(?:\s+tasks?)?""") { m -> Org.Goal(m.groups["k"]!!.value.equals("weekly", true), m.groups["n"]!!.value.toInt().coerceIn(1, 999)) },
         q("""^P(?:turn|switch)\s+(?<v>on|off)\s+vacation\s+mode""") { m -> Org.Vacation(m.groups["v"]!!.value.equals("on", true)) },
         q("""^P(?:turn|switch)\s+vacation\s+mode\s+(?<v>on|off)""") { m -> Org.Vacation(m.groups["v"]!!.value.equals("on", true)) },
@@ -296,7 +312,7 @@ object TaskCommands {
     /** Going to a page: only when it is all that was said, so "show the flat to the buyer" stays a task. */
     private fun navigation(c: String): Org.Show? {
         fun m(p: String) = re(p).matchEntire(c)
-        if (Regex("""\s(?:as|in)\s+(?:a\s+)?(?:board|list)(?:\s+(?:view|layout))?$""", RegexOption.IGNORE_CASE).containsMatchIn(c)) return null   // a change of layout
+        if (Regex("""\s(?:as|in)\s+(?:a\s+)?(?:board|list|calendar)(?:\s+(?:view|layout))?$""", RegexOption.IGNORE_CASE).containsMatchIn(c)) return null   // a change of layout
         val go = """^P(?:show|open|go\s+to|view|see)\s+(?:me\s+)?"""
         m("""$go$OF(?<v>today|upcoming|inbox|completed|done|finished|all|projects|filters|labels|productivity|karma|activity\s+log|overdue)(?:\s+(?:tasks?|page|view|list|log))?""")?.let {
             return Org.Show(
@@ -313,7 +329,12 @@ object TaskCommands {
         m("""$go${OF}tasks\s+(?:with\s+)?(?<n>no\s+date|no\s+labels?|no\s+priority|no\s+deadline)""")?.let { return Org.Show(TaskView.Filter(it.groups["n"]!!.value.lowercase())) }
         m("""$go$OF(?:filter|tasks\s+(?:matching|filtered\s+by))\s+(?<n>.+)""")?.let { return Org.Show(TaskView.Filter(clean(it.groups["n"]!!.value))) }
         m("""^P(?:search|find)\s+(?:my\s+)?tasks\s+(?:for|about|with)\s+(?<n>.+)""")?.let { return Org.Show(TaskView.Search(clean(it.groups["n"]!!.value))) }
-        m("""^(?:আজকের\s+কাজ)\s+(?:দেখাও|দেখান)""")?.let { return Org.Show(TaskView.Today) }
+        val show = """(?:দেখাও|দেখান|খোলো)"""
+        m("""^আজকের\s+কাজ\s+$show""")?.let { return Org.Show(TaskView.Today) }
+        m("""^(?:আসছে|সামনের|আপকামিং)\s+কাজ(?:গুলো)?\s+$show""")?.let { return Org.Show(TaskView.Upcoming) }
+        m("""^(?:শেষ\s+হওয়া|সম্পন্ন)\s+কাজ(?:গুলো)?\s+$show""")?.let { return Org.Show(TaskView.Completed) }
+        m("""^(?<n>.+?)\s+প্রজেক্ট\s+$show""")?.let { return Org.Show(TaskView.Project(0), it.n()) }
+        m("""^(?<n>\S+)\s+লেবেল\s+$show""")?.let { return Org.Show(TaskView.Label(clean(it.groups["n"]!!.value))) }
         return null
     }
 
@@ -375,6 +396,15 @@ object TaskCommands {
             (ctx.names.projects + "Inbox").firstOrNull { it.equals(n0(m), true) }?.let { return strict(EditOp.MoveProject(it), t0(m)) }
         }
         duplicateEn.matchEntire(c)?.let { return soft(EditOp.Duplicate, t0(it)) }
+
+        labelBn.matchEntire(c)?.let { return strict(EditOp.AddLabel(n0(it)), t0(it)) }
+        unlabelBn.matchEntire(c)?.let { return strict(EditOp.RemoveLabel(n0(it)), t0(it)) }
+        stepBn.matchEntire(c)?.let { return strict(EditOp.AddStep(clean(it.groups["s"]!!.value)), t0(it)) }
+        durationBn.matchEntire(c)?.let { return strict(EditOp.Duration(it.groups["m"]!!.value.toInt()), t0(it)) }
+        deadlineBn.matchEntire(c)?.let { m -> asTime(m.groups["n"]!!.value, ctx.now)?.let { d -> return strict(EditOp.Deadline(d.at), t0(m)) } }
+        beforeBn.matchEntire(c)?.let { return strict(EditOp.RemindBefore(it.groups["m"]!!.value.toInt()), t0(it)) }
+        priorityNumberBn.matchEntire(c)?.let { return strict(EditOp.Priority(4 - it.groups["p"]!!.value.toInt()), t0(it)) }
+        sectionBn.matchEntire(c)?.let { return strict(EditOp.MoveSection(n0(it)), t0(it)) }
 
         // reminders first: "remove the reminder for X" must not be read as "remove X"
         for (r in unremindEn) r.matchEntire(c)?.let { return strict(EditOp.Unremind, it.groups["t"]!!.value) }

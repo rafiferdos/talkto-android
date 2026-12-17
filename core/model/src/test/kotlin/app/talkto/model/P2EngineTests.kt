@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.ZonedDateTime
+import kotlin.coroutines.startCoroutine
 
 private fun TaskBoard.titled(t: String) = tasks.first { it.title == t }
 
@@ -163,6 +164,37 @@ class VoiceGrammarTest {
         assertEquals("priority", P2.run("sort by priority").board.prefs.sort[TaskEngine.CURRENT])
         // "show the flat to the buyer" is a thing to do, not a page
         assertEquals(1, P2.run("show the flat to the buyer").added.size)
+    }
+
+    private val bn = P2.board.copy(tasks = P2.board.tasks + Task(9, "রিপোর্ট লেখা", dueAt = P2.ms(12, 16, 18), dueHasTime = true, createdAt = 9))
+    private fun said(text: String) = P2.run(text, bn).board.titled("রিপোর্ট লেখা")
+
+    @Test fun bangla_label() { assertEquals(listOf("অফিস"), said("রিপোর্ট লেখা তে অফিস লেবেল দাও").labels) }
+    @Test fun bangla_sub_task() { assertEquals(1, P2.run("রিপোর্ট লেখা তে সাবটাস্ক যোগ করো: তথ্য আনা", bn).board.subtasks(9).size) }
+    @Test fun bangla_duration() { assertEquals(30, said("রিপোর্ট লেখা ৩০ মিনিট লাগবে").durationMin) }
+    @Test fun bangla_deadline() { assertNotNull(said("রিপোর্ট লেখা এর ডেডলাইন শুক্রবার").deadlineAt) }
+    @Test fun bangla_priority() { assertEquals(3, said("রিপোর্ট লেখা এর অগ্রাধিকার ১ দাও").priority) }
+    @Test fun bangla_reminder_before() { assertEquals(listOf(Reminder(offsetMin = 30)), said("রিপোর্ট লেখা ৩০ মিনিট আগে মনে করিয়ে দিও").reminders) }
+    @Test fun bangla_move_section() { assertEquals(2L, P2.run("রিপোর্ট লেখা Doing সেকশনে সরাও", bn.copy(tasks = bn.tasks.map { if (it.id == 9L) it.copy(projectId = 2) else it })).board.titled("রিপোর্ট লেখা").sectionId) }
+    @Test fun bangla_archive() { assertTrue(P2.run("Work প্রজেক্ট আর্কাইভ করো").board.projectNamed("Work")!!.archived) }
+    @Test fun bangla_show_project() { assertEquals("project:2", P2.run("Work প্রজেক্ট দেখাও").view?.key) }
+    @Test fun bangla_show_label() { assertEquals("label:অফিস", P2.run("অফিস লেবেল দেখাও").view?.key) }
+    @Test fun bangla_show_completed() { assertEquals("completed", P2.run("সম্পন্ন কাজ দেখাও").view?.key) }
+    @Test fun bangla_create_section() { assertTrue(P2.run("Work প্রজেক্টে পরে সেকশন বানাও").board.sections.any { it.name == "পরে" }) }
+    @Test fun bangla_reschedule_overdue() { assertEquals(P2.ms(12, 17), P2.run("সব ওভারডিউ কাজ কাল সরাও").board.titled("Send report").dueAt) }
+
+    /** The model path: a canned reply is checked against the words and becomes the same commands. */
+    @Test fun a_model_reply_with_the_new_ops_is_read_and_checked() {
+        val words = "for call mom put it in Work, section Doing, tag family, untag old, the deadline is friday and note she is away"
+        val reply = """{"ops":[{"op":"move","id":1,"name":"Work"},{"op":"section","id":1,"name":"Doing"},{"op":"label","id":1,"name":"family"},{"op":"unlabel","id":1,"name":"old"},{"op":"deadline","id":1,"when_phrase":"friday"},{"op":"comment","id":1,"text":"she is away"}]}"""
+        val ops = TaskCommands.fromReply(reply, words, P2.now, P2.board.tasks)!!.map { (it as Command.Edit).op }
+        assertEquals(listOf("MoveProject", "MoveSection", "AddLabel", "RemoveLabel", "Deadline", "Comment"), ops.map { it::class.simpleName })
+        assertEquals(EditOp.MoveProject("Work"), ops[0]); assertEquals(EditOp.AddLabel("family"), ops[2]); assertEquals(EditOp.Comment("she is away"), ops[5])
+        assertNull(TaskCommands.fromReply("""{"ops":[{"op":"label","id":1,"name":"invented"}]}""", words, P2.now, P2.board.tasks))
+        var plan: CommandPlan? = null
+        val block: suspend () -> CommandPlan = { TaskCommands.extract("call mom belongs with family", P2.now, P2.board.tasks, null, Names.of(P2.board)) { _, _ -> """{"ops":[{"op":"label","id":1,"name":"family"}]}""" } }
+        block.startCoroutine(kotlin.coroutines.Continuation(kotlin.coroutines.EmptyCoroutineContext) { plan = it.getOrThrow() })
+        assertTrue(plan!!.usedModel)
     }
 
     @Test fun bangla() {

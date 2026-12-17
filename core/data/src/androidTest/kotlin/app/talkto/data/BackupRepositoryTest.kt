@@ -48,6 +48,38 @@ class BackupRepositoryTest {
         assertEquals(2, TaskRepository(b, clock).all().size)
     }
 
+    @Test fun projects_sections_comments_reminders_and_activity_survive_an_export_and_import_once() = runTest {
+        val ta = TaskRepository(a, clock)
+        val start = ta.board()
+        ta.commit(
+            start,
+            start.copy(
+                projects = start.projects + app.talkto.model.Project(-2, "Home", color = "blue", favorite = true, view = "board"),
+                sections = listOf(app.talkto.model.Section(-1, -2, "Kitchen", 3)),
+                tasks = listOf(app.talkto.model.Task(-1, "Paint", projectId = -2, sectionId = -1, createdAt = 5, dueAt = 9_000, deadlineAt = 10_000, durationMin = 20, reminders = listOf(app.talkto.model.Reminder(offsetMin = 15)))),
+                comments = listOf(app.talkto.model.Comment(-1, -1, "green", audioPath = "audio/x.wav", createdAt = 7, filePath = "images/y.jpg")),
+                activity = listOf(app.talkto.model.Activity(-1, "added", -1, "Paint", 8, 0, -2)),
+            ),
+        )
+        val json = backup(a).export("test")
+        backup(b).import(json)
+        suspend fun check() {
+            val board = TaskRepository(b, clock).board()
+            val home = board.projectNamed("Home")!!
+            assertEquals("blue", home.color); assertEquals("board", home.view); assertEquals(true, home.favorite)
+            val section = board.sections.single()
+            assertEquals(home.id, section.projectId); assertEquals("Kitchen", section.name)
+            val t = board.tasks.single()
+            assertEquals(home.id, t.projectId); assertEquals(section.id, t.sectionId); assertEquals(10_000L, t.deadlineAt); assertEquals(20, t.durationMin); assertEquals(15, t.reminders.single().offsetMin)
+            val c = board.comments.single()
+            assertEquals("audio/x.wav", c.audioPath); assertEquals("images/y.jpg", c.filePath); assertEquals(t.id, c.taskId)
+            assertEquals("added", board.activity.single().kind); assertEquals(home.id, board.activity.single().projectId)
+        }
+        check()
+        assertEquals(0, backup(b).import(json).tasksAdded)
+        check()
+    }
+
     @Test fun an_export_imported_into_an_empty_database_gives_the_same_notes_words_and_dictations() = runTest {
         val notesA = NoteRepository(a, clock); val dictA = DictationRepository(a)
         // pad the dictation ids of A so that they differ from B's and the remapping is really exercised

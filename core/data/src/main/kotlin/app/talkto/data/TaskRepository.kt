@@ -63,7 +63,7 @@ class TaskRepository(private val db: TalktoDatabase, private val clock: Clock = 
             projects = projects.map { Project(it.id, it.name, it.color, it.favorite, it.archived, it.parentId, it.view, it.sort) },
             sections = dao.sections().map { Section(it.id, it.projectId, it.name, it.sort) },
             labels = dao.labels().map { Label(it.id, it.name, it.color, it.favorite) },
-            comments = dao.comments().map { Comment(it.id, it.taskId, it.text, it.audioPath, it.createdAt) },
+            comments = dao.comments().map { Comment(it.id, it.taskId, it.text, it.audioPath, it.createdAt, it.filePath) },
             activity = dao.activity().map { Activity(it.id, it.kind, it.taskId, it.title, it.at, it.priority, it.projectId) },
         )
     }
@@ -121,8 +121,8 @@ class TaskRepository(private val db: TalktoDatabase, private val clock: Clock = 
         fun task(id: Long) = tasks[id] ?: id
         table(
             before.comments, after.comments, { it.id },
-            { dao.insert(CommentRow(it.id.coerceAtLeast(0), task(it.taskId), it.text, it.audioPath, it.createdAt)) },
-            { dao.update(CommentRow(it.id, task(it.taskId), it.text, it.audioPath, it.createdAt)) }, { dao.deleteComment(it) },
+            { dao.insert(CommentRow(it.id.coerceAtLeast(0), task(it.taskId), it.text, it.audioPath, it.createdAt, it.filePath)) },
+            { dao.update(CommentRow(it.id, task(it.taskId), it.text, it.audioPath, it.createdAt, it.filePath)) }, { dao.deleteComment(it) },
         )
         table(
             before.activity, after.activity, { it.id },

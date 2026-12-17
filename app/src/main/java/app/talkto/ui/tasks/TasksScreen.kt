@@ -151,6 +151,8 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     var explain by remember { mutableStateOf(false) }
     var field by rememberSaveable { mutableStateOf("") }
     val reduced = LocalReducedMotion.current
+    val files = app.talkto.ui.LocalFileStore.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     /** The two reminder permissions are explained once, when the first reminder is made, and only if one is missing. */
     fun explainReminders() { if (!vm.permissionExplained && (permissionMissing?.invoke() ?: !(hasNotifications(context) && vm.exactAlarms))) { vm.permissionExplained = true; explain = true } }
@@ -163,7 +165,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     LaunchedEffect(status) {
         when (val st = status) {
             is TaskCapture.Status.Added -> {
-                strip = Strip(context.resources.getQuantityString(R.plurals.tasks_added, st.ids.size, st.ids.size), "tasks-review", 6_000) { vm.undo(st.ids) }
+                strip = Strip(context.resources.getQuantityString(R.plurals.tasks_added, st.ids.size, st.ids.size), "tasks-review", 6_000) { val c = st.change; if (c != null) vm.revert(c) else vm.undo(st.ids) }
                 highlight = st.ids.toSet()
                 vm.dismissStatus()
                 if (st.reminder) explainReminders()
@@ -193,7 +195,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
         stringResource(R.string.tasks_title), stringResource(R.string.navigate_back), onBack, Modifier.testTag("tasks-screen"),
         floating = {
             RecordingStage(
-                glass, recording != null && mine, recording?.level ?: 0f, recording?.seconds ?: 0, live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), modelNote, reduced, onMic, vm::stop,
+                glass, recording != null && mine, recording?.level ?: 0f, recording?.seconds ?: 0, live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), modelNote, reduced, { vm.forgetComment(); onMic() }, vm::stop,
             ) {
                 which?.let { WhichPanel(it, vm, onGone = { which = null }) }
                 strip?.let { s -> StripBar(s) { strip = null } }
@@ -258,6 +260,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
                 onComment = { vm.comment(t.id, it) },
                 onSpokenComment = { saved, subs -> save(saved, subs) { vm.commentNextRecording(saved.id); onMic() } },
                 onDeleteComment = vm::deleteComment,
+                onAttach = { uri, text -> scope.launch { attachImage(context, files, uri)?.let { vm.attach(t.id, text.ifBlank { context.getString(R.string.task_comment_image) }, it) } } },
             ),
         )
     }
@@ -508,4 +511,14 @@ private fun PermissionRow(name: String, allowed: Boolean, tag: String, onAllow: 
             if (!allowed) TextButton(onAllow, Modifier.testTag(tag)) { Text(stringResource(R.string.reminder_permission_allow)) }
         }
     }
+}
+
+/** Copies a picked picture into the app's image folder, as a note's picture is; null when it cannot be read. */
+private suspend fun attachImage(context: android.content.Context, files: app.talkto.model.FileStore, uri: Uri): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    runCatching {
+        val type = context.contentResolver.getType(uri).orEmpty()
+        val path = files.imagePath(if (type.endsWith("png")) "png" else if (type.endsWith("webp")) "webp" else "jpg")
+        context.contentResolver.openInputStream(uri)!!.use { input -> files.file(path).outputStream().use { input.copyTo(it) } }
+        path
+    }.getOrNull()
 }

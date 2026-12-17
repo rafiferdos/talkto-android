@@ -52,6 +52,7 @@ class TasksViewModel @Inject constructor(
     fun stop() = controller.stop()
     /** The next recording becomes a comment on [taskId]. */
     fun commentNextRecording(taskId: Long) { capture.commentFor = taskId }
+    fun forgetComment() { capture.commentFor = null }
 
     fun addTyped(text: String) { if (text.isNotBlank()) viewModelScope.launch { capture.add(text.trim(), plain = true) } }
     fun save(t: Task, then: (Task) -> Unit = {}) { viewModelScope.launch { then(capture.save(t)) } }
@@ -87,6 +88,7 @@ class TasksViewModel @Inject constructor(
     fun run(org: Org) { viewModelScope.launch { capture.run(org) } }
     fun run(command: Command) { viewModelScope.launch { capture.run(command) } }
     fun comment(taskId: Long, text: String) { viewModelScope.launch { capture.comment(taskId, text) } }
+    fun attach(taskId: Long, text: String, filePath: String) { viewModelScope.launch { capture.comment(taskId, text, filePath = filePath) } }
     fun move(taskId: Long, by: Int) { viewModelScope.launch { capture.move(taskId, by) } }
     fun sort(key: String) = prefs { it.copy(sort = it.sort + (view.value.key to key)) }
     fun group(key: String) = prefs { it.copy(group = it.group + (view.value.key to key)) }

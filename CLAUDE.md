@@ -124,3 +124,10 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 
 ## Status
 M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, Strands bubble, waves, tone colours); see REPORT.md for results and the not-tested list, docs/deviations.md for departures from the plan. The Vivo X200 was never connected, so real speech timing is unmeasured.
+
+## 0.8 P2 rules worth keeping (Tasks as a voice Todoist)
+- All task changes go through the pure `TaskEngine` (core:model) on a `TaskBoard`; the app writes the difference (`TaskRepository.commit(before, after)`), then alarms and the widget follow (`ReminderScheduler.sync`). Undo is the reverse diff (`TaskCapture.revert`). Never write a task table from the UI.
+- Priority is a weight 0 to 3 (3 = p1), Inbox is project id 1, sub-tasks are task rows with `parentId`, `tasks.steps` is dead. One alarm per task, at the earliest future alert. Schema v5.
+- `docs/todoist-parity.md` is a test: a done row needs `Class.method` that exists and an utterance with a checkable effect; out-of-scope rows are exactly the six.
+- Bangla patterns in `TaskCommands` go through `re()`, which NFC-normalises them like the input; a Bangla pattern built any other way will miss words with য়.
+- New tags: `tasks-view-<name>`, `project-<id>`, `project-layout` (list, board, calendar), `calendar-day-<iso>`, `board-column-<id>`, `task-grip-<id>`, `task-detail-*`, `quickadd-*`, `tasks-answer`, `tasks-reschedule-all`.

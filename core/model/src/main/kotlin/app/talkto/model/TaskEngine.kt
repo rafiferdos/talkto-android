@@ -234,7 +234,7 @@ object TaskEngine {
                     put(t.copy(projectId = p.id, sectionId = null, parentId = null, sort = nextSort(p.id)))
                 }
                 is EditOp.MoveSection -> put(t.copy(sectionId = sectionFor(op.name, t.projectId).id))
-                is EditOp.Comment -> board = board.copy(comments = board.comments + Comment(newId(board.comments) { it.id }, t.id, op.text, op.audioPath, nowMs))
+                is EditOp.Comment -> board = board.copy(comments = board.comments + Comment(newId(board.comments) { it.id }, t.id, op.text, op.audioPath, nowMs, op.filePath))
                 EditOp.Duplicate -> duplicate(t, t.parentId)
                 is EditOp.Under -> {
                     val parent = TaskMatch.find(op.parent, board.tasks.filter { !it.done && it.id !in family(t.id) }, last)
@@ -299,7 +299,7 @@ object TaskEngine {
                     board.tasks.filter { it.projectId == p.id && it.parentId == null }.forEach { remove(it.id) }
                     board = board.copy(projects = board.projects.filter { it.id != p.id }.map { if (it.parentId == p.id) it.copy(parentId = p.parentId) else it }, sections = board.sections.filter { it.projectId != p.id })
                 }
-                is Org.ProjectLayout -> withProject(o.name) { update(it.copy(view = if (o.board) "board" else "list")); view = TaskView.Project(it.id) }
+                is Org.ProjectLayout -> withProject(o.name) { update(it.copy(view = o.layout)); view = TaskView.Project(it.id) }
                 is Org.CreateSection -> withProject(o.project) { sectionFor(o.name, it.id); view = TaskView.Project(it.id) }
                 is Org.DeleteSection -> withProject(o.project) { p ->
                     val s = board.sections.firstOrNull { it.projectId == p.id && it.name.equals(o.name, true) } ?: return@withProject missing("section", o.name)

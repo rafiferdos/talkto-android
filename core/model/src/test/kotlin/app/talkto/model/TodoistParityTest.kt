@@ -33,7 +33,8 @@ class TodoistParityTest {
             val cls = row.test.substringBefore('.')
             val source = sources[cls]
             assertTrue(source != null, "${row.id}: no test class $cls")
-            if ('.' in row.test) assertTrue(source!!.contains("fun ${row.test.substringAfter('.')}("), "${row.id}: no test ${row.test}")
+            assertTrue('.' in row.test, "${row.id}: ${row.test} names no method")
+            assertTrue(source!!.contains("fun ${row.test.substringAfter('.')}("), "${row.id}: no test ${row.test}")
         }
     }
 
@@ -57,6 +58,7 @@ class TodoistParityTest {
             key == "done" -> task(value)?.done == true
             key == "open" -> task(value)?.done == false
             key == "project" -> b.projectNamed(value) != null
+            key == "archived" -> b.projectNamed(value)?.archived == true
             key == "section" -> b.sections.any { it.name.equals(value, true) }
             key == "label" -> b.labels.any { it.name.equals(value, true) }
             key == "filter" -> b.prefs.filters.any { it.name.equals(value, true) }

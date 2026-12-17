@@ -139,6 +139,9 @@ One nine-step cool neutral ramp per theme plus one accent and thirteen tone colo
 Each tone is a solid background, with text chosen at build time as white or ink (#14171E-class ink, `ToneColors.INK`), whichever has the higher contrast; every pair was picked for 4.5:1.
 - Angry #D92D2D, Shouting #C62020 (reds); Annoyed #F26B1D, Excitement #FF9A2E (oranges); Laughing #FFD43B, Rushed #FFBE3D (yellow, amber); Happy #34C77B (green); Disgusted #9BBF2E (olive); Sad #3B6FE0 (blue); Slow #4FC3F7 (sky); Fearful #7A5AE6 (violet); Surprised #E0509B (pink); Whispering #B9B4FF (lavender). Calm, no tone and unknown tones are plain.
 
+### Project and label colours (0.8)
+Nine named colours (grey, red, orange, yellow, green, teal, blue, purple, pink; `projectColor` in `TaskViewPages.kt`), chosen by the user. They are data, like the content palette: shown only as the 10dp dot beside a project or label name and in the colour picker, never as text, fill or status.
+
 ### Named Rules
 **The One Ramp Rule.** Every neutral comes from the nine-step ramp of the current theme (six themes since 0.7, see Themes). No stray greys, no cream, no pastel. User content colours (text colour and highlight in the editor) are data, not UI, and come from the content palette.
 **The Live Signal Rule.** The accent marks live and active state only. It never decorates. One sanctioned exception: a theme preview tile shows that theme's default accent as an 8dp dot, because the accent is what the tile is previewing. A diff never uses the accent (insertion: `surfaceContainerHighest` fill and 2dp `onSurface` underline; deletion: strikethrough in `onSurfaceVariant`).

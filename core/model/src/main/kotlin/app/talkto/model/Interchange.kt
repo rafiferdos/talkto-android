@@ -61,7 +61,7 @@ object Interchange {
     @Serializable private class LabelDto(val name: String, val color: String = "grey", val favorite: Boolean = false)
     @Serializable private class ActivityDto(val kind: String, val title: String, val at: Long, val priority: Int = 0, val project: String = "Inbox")
     @Serializable private class ReminderDto(val at: Long? = null, val offsetMin: Int? = null)
-    @Serializable private class CommentDto(val text: String, val audioPath: String? = null, val createdAt: Long = 0)
+    @Serializable private class CommentDto(val text: String, val audioPath: String? = null, val createdAt: Long = 0, val filePath: String? = null)
 
     // Every field that an older or foreign writer might leave out has a default: the desktop has no uid, sortOrder or rev.
     @Serializable private class NoteDto(
@@ -108,7 +108,7 @@ object Interchange {
                 t.title, t.detail, emptyList(), t.dueAt, t.dueHasTime, t.remindAt, t.repeat, t.priority, t.doneAt, t.createdAt, t.updatedAt, t.sourceDictationId, t.sort,
                 priorityScale = 2, project = b.project(t.projectId)?.name, section = b.sections.firstOrNull { it.id == t.sectionId }?.name, labels = t.labels,
                 parent = t.parentId?.let(index::get), deadlineAt = t.deadlineAt, durationMin = t.durationMin, repeatFromDone = t.repeatFromDone,
-                reminders = t.reminders.map { ReminderDto(it.at, it.offsetMin) }, comments = b.comments(t.id).map { CommentDto(it.text, it.audioPath, it.createdAt) },
+                reminders = t.reminders.map { ReminderDto(it.at, it.offsetMin) }, comments = b.comments(t.id).map { CommentDto(it.text, it.audioPath, it.createdAt, it.filePath) },
             )
         }
     }
@@ -141,7 +141,7 @@ object Interchange {
                 labels = d.labels, deadlineAt = d.deadlineAt, durationMin = d.durationMin, repeatFromDone = d.repeatFromDone, reminders = d.reminders.map { Reminder(it.at, it.offsetMin) },
             )
             // a path from a file is untrusted, like a note's
-            d.comments.forEach { c -> comments += Comment(-(comments.size + 1L), id, c.text, c.audioPath?.takeIf(FileStore::isSafeRelative), c.createdAt) }
+            d.comments.forEach { c -> comments += Comment(-(comments.size + 1L), id, c.text, c.audioPath?.takeIf(FileStore::isSafeRelative), c.createdAt, c.filePath?.takeIf(FileStore::isSafeRelative)) }
             // 0.7 kept steps inside the task; they are sub-tasks now
             d.steps.forEachIndexed { n, step -> extra++; tasks += Task(-extra, step, parentId = id, projectId = project, createdAt = d.createdAt, updatedAt = d.updatedAt, sort = n + 1) }
         }

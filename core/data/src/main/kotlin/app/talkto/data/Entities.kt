@@ -163,6 +163,7 @@ data class CommentRow(
     val text: String,
     @ColumnInfo(name = "audio_path") val audioPath: String?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "file_path") val filePath: String? = null,
 )
 
 @Entity(tableName = "reminders", indices = [Index(value = ["task_id"], name = "idx_reminders_task")])

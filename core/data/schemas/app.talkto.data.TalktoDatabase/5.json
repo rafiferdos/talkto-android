@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "cf558a7de7f0aee2a14ad6674a62800d",
+    "identityHash": "d8447eaccaa4c3f7616b780043d1548b",
     "entities": [
       {
         "tableName": "notes",
@@ -815,7 +815,7 @@
       },
       {
         "tableName": "comments",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `task_id` INTEGER NOT NULL, `text` TEXT NOT NULL, `audio_path` TEXT, `created_at` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `task_id` INTEGER NOT NULL, `text` TEXT NOT NULL, `audio_path` TEXT, `created_at` INTEGER NOT NULL, `file_path` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -845,6 +845,11 @@
             "columnName": "created_at",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "filePath",
+            "columnName": "file_path",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -956,7 +961,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cf558a7de7f0aee2a14ad6674a62800d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd8447eaccaa4c3f7616b780043d1548b')"
     ]
   }
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.cleanup.CleanupService
 import app.talkto.cleanup.UnavailableLocalCleanup
@@ -181,6 +182,45 @@ class TasksParityTest {
         say("make call mom priority 2") { task("Call mom")!!.priority == 2 }
         say("delete the task call mom") { task("Call mom") == null }
         say("undo") { task("Call mom") != null }
+    }
+
+    @Test fun calendar_layout() {
+        say("show project Work as a calendar") { board().projectNamed("Work")!!.view == "calendar" }
+        waitFor("tasks-calendar-month")
+    }
+
+    @Test fun a_picture_on_a_comment() {
+        val path = fx.files.imagePath("png")
+        fx.files.file(path).outputStream().use { android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val id = task("Call mom")!!.id
+        vm.attach(id, "here is the photo", path)
+        compose.waitUntil(10_000) { board().comments(id).any { it.filePath == path } }
+        compose.onNodeWithTag("task-$id").performClick()
+        waitFor("task-detail-comment-image-${board().comments(id).single().id}")
+    }
+
+    @Test fun a_spoken_comment_keeps_its_audio() {
+        val id = task("Call mom")!!.id
+        compose.onNodeWithTag("task-$id").performClick()
+        waitFor("task-edit-sheet")
+        script[0] = "she is away till five"
+        compose.onNodeWithTag("task-detail-comment-mic").performScrollTo().performClick()
+        waitFor("tasks-live-panel")
+        compose.waitUntil(20_000) { controller.live.value.segments.isNotEmpty() }
+        compose.onNodeWithTag("tasks-stop").performClick()
+        compose.waitUntil(20_000) { board().comments(id).isNotEmpty() }
+        val audio = board().comments(id).single().audioPath!!
+        assertTrue(fx.files.resolve(audio).length() > 44)
+        assertEquals(2, board().tasks.size)
+    }
+
+    @Test fun dragging_a_grip_past_a_heading_moves_the_task() {
+        say("show project Work") { vm.view.value is TaskView.Project }
+        val id = task("Send report")!!.id
+        val doing = board().sections.single { it.name == "Doing" }.id
+        waitFor("task-grip-$id")
+        compose.onNodeWithTag("task-grip-$id").performTouchInput { down(center); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, 30f)) }; up() }
+        compose.waitUntil(10_000) { task("Send report")!!.sectionId == doing }
     }
 
     @Test fun a_goal_and_the_productivity_page() {

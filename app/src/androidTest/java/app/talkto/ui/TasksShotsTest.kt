@@ -148,6 +148,8 @@ class TasksShotsTest {
         for ((name, page) in pages) { vm.go(page); compose.waitForIdle(); save("view-$name") }
         runBlocking { tasks.commit(tasks.board(), tasks.board().let { b -> b.copy(projects = b.projects.map { if (it.id == home.id) it.copy(view = "board") else it }) }) }
         vm.go(TaskView.Project(home.id)); save("view-board")
+        runBlocking { tasks.commit(tasks.board(), tasks.board().let { b -> b.copy(projects = b.projects.map { if (it.id == home.id) it.copy(view = "calendar") else it }) }) }
+        save("view-calendar")
     }
 
     @Test fun empty() { show(); compose.onNodeWithTag("task-new-field").performTextInput(""); save("empty") }
