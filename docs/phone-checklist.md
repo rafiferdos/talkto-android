@@ -88,6 +88,7 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Bangla by voice (Kitten or the Bangla model): "<task> তে অফিস লেবেল দাও", "<task> এর ডেডলাইন শুক্রবার", "আসছে কাজ দেখাও", "<project> প্রজেক্ট দেখাও".
 
 ## 0.8 P3
+- First: Kitten on CPU (Run speech on: CPU) still transcribes with tone tags. Every Kitten dictation now goes through a rebuilt `libmultimodal_jni.so` that has never run on any device.
 - Settings > Voice and language > Run speech on: Auto. Download a sherpa model; its card says GPU or CPU after the self-check. Speak the same sentence with CPU and with GPU: same words, compare the time.
 - Kitten on Vulkan: force-stop talkto, open it, Models > Benchmark on Kitten Small BEFORE any recording. The score line says GPU or CPU; Settings says why. Then record a sentence with tone and check words and tags against CPU.
 - With Kitten on the GPU, `adb shell run-as app.talkto.debug cat /proc/<pid>/maps` shows `libkasr_vk.so` and no `libkasr.so`.

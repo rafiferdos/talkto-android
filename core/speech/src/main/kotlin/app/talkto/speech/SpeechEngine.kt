@@ -70,12 +70,12 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
         val pack = store.packDir(modelId)?.takeIf { store.isInstalled(modelId) } ?: throw EngineException("This speech model is not downloaded yet.")
         val lanes = File(context.filesDir, "lanes.json")   // without the registry file every load fails with "no active backend"
         context.assets.open("multimodal/lanes.json").use { i -> lanes.outputStream().use { o -> i.copyTo(o) } }
-        if (wanted) {
-            // A driver that kills the process leaves this mark, so the GPU is not tried again.
+        val gpu = wanted && loadVulkan()
+        if (gpu) {
+            // A driver that kills the process leaves this mark, so the GPU is not tried again. Only when the GPU is really about to be used.
             pendingMark = modelId to store.gpuCheck(modelId)
             store.setGpuCheck(modelId, ModelStore.GPU_CRASHED)
         }
-        val gpu = wanted && loadVulkan()
         if (!gpu) synchronized(Companion) { if (library == null) library = "cpu" }   // Engine loads the plain libkasr now, for good
         // the patched JNI reads the cpuset "vulkan" as: use the Vulkan device
         val e = Engine(0, if (gpu) "vulkan" else null, lanes.absolutePath)

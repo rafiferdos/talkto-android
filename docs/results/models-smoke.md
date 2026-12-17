@@ -67,3 +67,7 @@ Notes:
 ## NNAPI on the emulator
 
 The path is real: sherpa-onnx logs `Use nnapi`, and Android compiles the graph on `nnapi-reference` (the emulator has no accelerator, so speed here says nothing about a phone). `libonnxruntime.so` exports `OrtSessionOptionsAppendExecutionProvider_Nnapi` for both x86_64 and arm64-v8a. The self-check kept NNAPI for `moonshine-tiny-en`, refused it as slower for the other families, and refused it for `fire-red-asr2` because the words differed from the CPU's.
+
+## The models that shipped before P3
+
+P3 rewired every family's sherpa configuration, so one model of each older family was run again in the app on the emulator (`EngineBenchActivity`, benchmark clips): `indic-bn` CER 5.0 %, `fastconformer-bn` CER 2.3 %, `bangla-vosk` CER 5.4 %, `whisper-tiny` WER 5.6 %, `sense-voice` WER 2.8 %, `dolphin-small` CER 7.2 % (kept on NNAPI), `parakeet-v3` WER 0 %, `omnilingual-300m` WER 5.0 % / CER 9.5 %, `qwen3-asr` WER 0 %. All loaded and matched their words. Not run: the larger Whispers and `omnilingual-1b` (same families), Kitten (arm64 only). SenseVoice's tone tag was not exercised: the clips are neutral.
