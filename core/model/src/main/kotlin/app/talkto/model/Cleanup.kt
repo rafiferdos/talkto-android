@@ -152,12 +152,18 @@ object CleanupGuard {
 data class CleanupModel(
     val id: String, val name: String, val does: String, val bestAt: String, val license: String, val languageCount: Int,
     val repo: String, val revision: String, val file: String, val bytes: Long, val sha256: String, val quality: Float?,
+    /** "litert" (LiteRT-LM) or "llama" (llama.cpp GGUF). */
+    val runner: String = "litert", val moe: String? = null,
 ) {
     val url get() = "https://huggingface.co/$repo/resolve/$revision/$file"
     val downloadMb get() = (bytes / 1_048_576L).toInt()
     /** Memory it needs while it runs: the file plus a quarter for the context. */
     val needMb get() = (downloadMb * 1.25).toInt()
     val multilingual get() = languageCount >= 20
+    /** A llama model is offered only when the phone has its file size plus 2 GB of RAM (mmap pages are touched, not all held). */
+    fun offered(totalMb: Int) = runner == "litert" || downloadMb + LLAMA_RAM_MARGIN_MB <= totalMb
+
+    companion object { const val LLAMA_RAM_MARGIN_MB = 2048 }
 }
 
 object CleanupModels {
@@ -167,6 +173,10 @@ object CleanupModels {
         CleanupModel("gemma4:e2b", "Gemma 4 E2B", "Understands context: fixes misheard words from what you were saying, keeps your meaning. Many languages, Bangla included.", "The best everyday choice on a recent phone.", "Apache-2.0", 140, "litert-community/gemma-4-E2B-it-litert-lm", "ee5aff3ceb300961612fa38b314dd4ff8dfabea0", "gemma-4-E2B-it.litertlm", 2481831936L, "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415", null),
         CleanupModel("gemma4:e4b", "Gemma 4 E4B", "The most careful tidy-up here: long dictation, names and terms, Bangla. Needs about 5 GB of free memory.", "Most capable; a 3.3 GB download.", "Apache-2.0", 140, "litert-community/gemma-4-E4B-it-litert-lm", "80a37bb066c198b9464c839124b8541c33d5463f", "gemma-4-E4B-it.litertlm", 3486040064L, "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d", null),
         CleanupModel("phi4-mini:3.8b", "Phi-4 mini", "Careful editing of English dictation; MIT licence. A 3.7 GB download.", "Strong at following instructions.", "MIT", 23, "litert-community/Phi-4-mini-instruct", "56afc01737f19f1b3fc9713be1f9cc859e4684b6", "Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm", 3910090752L, "7764d4deb53800578307be33039476b38a6c370fff71bedb3c0552563e23ab02", null),
+        CleanupModel("moe:lfm2-8b-a1b", "LFM2 8B-A1B", "Mixture of experts: 8.3 B weights, 1.5 B used per word. Eight languages on its card; Bangla is not one of them.", "Offered only on phones with about 7 GB of RAM or more.", "LFM Open License 1.0", 8, "LiquidAI/LFM2-8B-A1B-GGUF", "145e98524a2ed11d35a45e0080febcee063749b6", "LFM2-8B-A1B-Q4_K_M.gguf", 5044779712L, "d2185b22630fc68043dac7182f12e86e5ad14990229a90b6c9ad3f4421ddaf82", null, runner = "llama", moe = "MoE: 8.3 B total, 1.5 B active"),
+        CleanupModel("moe:granite-4.0-h-tiny", "Granite 4.0 H Tiny", "Mixture of experts: 7 B weights, about 1 B used per word. Apache-2.0; twelve languages on its card.", "Offered only on phones with about 6 GB of RAM or more.", "Apache-2.0", 12, "ibm-granite/granite-4.0-h-tiny-GGUF", "240a43d5efe7bdcfa4205b0019bb95e4cc6e5315", "granite-4.0-h-tiny-Q4_K_M.gguf", 4230976352L, "5a38b08c441ae1adbafb1d2b8a7167e0d48734d83af68b268cefea1eec553dcd", null, runner = "llama", moe = "MoE: 7 B total, 1 B active"),
+        CleanupModel("moe:olmoe-1b-7b", "OLMoE 1B-7B", "Mixture of experts: 7 B weights, 1 B used per word. English only; Apache-2.0.", "Offered only on phones with about 6 GB of RAM or more.", "Apache-2.0", 1, "allenai/OLMoE-1B-7B-0125-Instruct-GGUF", "2ac1d27317927518c9ef7bd99f91f3f1e4ee288d", "OLMoE-1B-7B-0125-Instruct-Q4_K_M.gguf", 4213512192L, "4ddc0e53159ed512b8dd67914a66e27bc618f694672ba43a9a0454eabd9c684f", null, runner = "llama", moe = "MoE: 7 B total, 1 B active"),
+        CleanupModel("dense:qwen3-1.7b", "Qwen3 1.7B (dense, for comparison)", "A small dense model on llama.cpp, 8-bit. Not a mixture of experts: all 1.7 B weights run for every word.", "Comparison only; about 1.8 GB.", "Apache-2.0", 119, "Qwen/Qwen3-1.7B-GGUF", "90862c4b9d2787eaed51d12237eafdfe7c5f6077", "Qwen3-1.7B-Q8_0.gguf", 1834426016L, "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a", null, runner = "llama"),
     )
 
     fun find(id: String?): CleanupModel? = all.firstOrNull { it.id == id }
@@ -178,10 +188,13 @@ object CleanupModels {
      * The default for this phone: the largest model that fits the memory budget (bigger understands context better). Another language than
      * English keeps the multilingual models. When nothing fits, the smallest.
      */
-    fun pick(totalMb: Int, language: String): CleanupModel = pickFrom(all, totalMb, language) ?: all.minBy { it.bytes }
+    fun pick(totalMb: Int, language: String): CleanupModel = pickFrom(litert, totalMb, language) ?: litert.minBy { it.bytes }
 
     /** The same rule over the models that are downloaded ([installed] are model ids); null when none of them fits. */
-    fun pickInstalled(totalMb: Int, language: String, installed: Set<String>): CleanupModel? = pickFrom(all.filter { it.id in installed }, totalMb, language)
+    fun pickInstalled(totalMb: Int, language: String, installed: Set<String>): CleanupModel? = pickFrom(litert.filter { it.id in installed }, totalMb, language)
+
+    /** Automatic choice never picks a llama model: those are only used when the user chooses one. */
+    private val litert get() = all.filter { it.runner == "litert" }
 
     private fun pickFrom(pool: List<CleanupModel>, totalMb: Int, language: String): CleanupModel? {
         var fits = pool.filter { it.needMb <= budgetMb(totalMb) }

@@ -19,7 +19,10 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object SpeechModule {
     @Provides @Singleton fun localCleanup(@ApplicationContext c: Context, settings: app.talkto.ui.settings.SettingsRepository): LocalCleanup =
-        app.talkto.cleanup.LiteRtCleanup(c) { settings.cleanupGpu }
+        app.talkto.cleanup.RoutingLocalCleanup(
+            app.talkto.cleanup.LiteRtCleanup(c) { settings.cleanupGpu },
+            app.talkto.cleanup.LlamaCleanup(c) { NativeSpeechEngine.performanceCores() },
+        )
 
     @Provides @Singleton fun modelStore(@ApplicationContext c: Context) = ModelStore(c)
 

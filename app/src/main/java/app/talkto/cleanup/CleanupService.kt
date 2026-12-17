@@ -44,8 +44,9 @@ class CleanupService @Inject constructor(private val settings: SettingsRepositor
     val enabled get() = settings.cleanupOn
 
     /** Lets the next start try the GPU again after one crashed. */
-    fun retryGpu() { (local as? LiteRtCleanup)?.retryGpu() }
-    val gpuBlocked: Boolean get() = (local as? LiteRtCleanup)?.gpuBlocked == true
+    fun retryGpu() { lite?.retryGpu() }
+    val gpuBlocked: Boolean get() = lite?.gpuBlocked == true
+    private val lite: LiteRtCleanup? get() = (local as? RoutingLocalCleanup)?.lite
 
     /** The model the user chose, or what "Auto" resolves to: the best downloaded model that fits this phone; the best fit overall when none is downloaded. */
     fun model(totalMb: Int): CleanupModel =

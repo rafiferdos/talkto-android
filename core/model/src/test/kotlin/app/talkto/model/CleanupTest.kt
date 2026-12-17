@@ -73,9 +73,9 @@ class CleanupGuardTest {
 }
 
 class CleanupModelsTest {
-    @Test fun `every cleanup model is a pinned litertlm file from an ungated repository`() {
+    @Test fun `every LiteRT cleanup model is a pinned litertlm file from an ungated repository`() {
         assertEquals(CleanupModels.all.size, CleanupModels.all.map { it.id }.toSet().size)
-        for (m in CleanupModels.all) {
+        for (m in CleanupModels.all.filter { it.runner == "litert" }) {
             assertTrue(m.url.startsWith("https://huggingface.co/litert-community/") && m.url.contains(m.revision) && m.file.endsWith(".litertlm"), m.id)
             assertEquals(40, m.revision.length, m.id)
             assertEquals(64, m.sha256.length, m.id); assertTrue(m.bytes > 100_000_000, m.id)

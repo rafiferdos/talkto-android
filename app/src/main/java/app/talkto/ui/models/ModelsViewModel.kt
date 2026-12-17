@@ -91,7 +91,7 @@ class ModelsViewModel @Inject constructor(
     private val cleanupChoice = MutableStateFlow(settings.cleanupModel)
     val cleanupRows: StateFlow<List<CleanupRow>> = combine(downloads.progress, downloads.errors, downloads.changes, cleanupChoice) { prog, err, _, choice ->
         val auto = CleanupModels.pick(CleanupHardware.totalMb, settings.language).id
-        CleanupModels.all.map { m -> val id = CleanupPacks.idOf(m); CleanupRow(m, store.isInstalled(id), prog[id], err[id], choice == m.id, m.id == auto) }
+        CleanupModels.all.filter { it.offered(CleanupHardware.totalMb) || choice == it.id }.map { m -> val id = CleanupPacks.idOf(m); CleanupRow(m, store.isInstalled(id), prog[id], err[id], choice == m.id, m.id == auto) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun downloadCleanup(m: CleanupModel) = downloads.start(CleanupPacks.idOf(m))
     fun cancelCleanup(m: CleanupModel) = downloads.cancel(CleanupPacks.idOf(m))

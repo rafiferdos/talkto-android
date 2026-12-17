@@ -101,13 +101,19 @@ class ModelsScreenTest {
     }
 
     @Test fun meters_show_measured_numbers_and_say_not_measured_otherwise() {
-        show("all")
-        scrollTo("model-card-kitten-asr-small-enhanced")
-        compose.onNodeWithTag("meter-acc-kitten-asr-small-enhanced", useUnmergedTree = true).assertTextEquals("6.6 % WER (PC)")
-        compose.onNodeWithTag("meter-size-kitten-asr-small-enhanced", useUnmergedTree = true).assertTextEquals("583 MB")
-        scrollTo("model-card-whisper-tiny")
-        compose.onNodeWithTag("meter-acc-whisper-tiny", useUnmergedTree = true).assertTextEquals("not measured")
-        compose.onNodeWithTag("meter-spd-whisper-tiny", useUnmergedTree = true).assertTextEquals("not measured")
+        // This phone's own benchmark results would show as a measured speed; clear them for this test only.
+        val prefs = fx.context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE)
+        val before = prefs.getString("measures", null)
+        prefs.edit().remove("measures").commit()
+        try {
+            show("all")
+            scrollTo("model-card-kitten-asr-small-enhanced")
+            compose.onNodeWithTag("meter-acc-kitten-asr-small-enhanced", useUnmergedTree = true).assertTextEquals("6.6 % WER (PC)")
+            compose.onNodeWithTag("meter-size-kitten-asr-small-enhanced", useUnmergedTree = true).assertTextEquals("583 MB")
+            scrollTo("model-card-whisper-tiny")
+            compose.onNodeWithTag("meter-acc-whisper-tiny", useUnmergedTree = true).assertTextEquals("not measured")
+            compose.onNodeWithTag("meter-spd-whisper-tiny", useUnmergedTree = true).assertTextEquals("not measured")
+        } finally { prefs.edit().putString("measures", before).commit() }
     }
 
     @Test fun a_bangla_card_shows_the_measured_character_error() {

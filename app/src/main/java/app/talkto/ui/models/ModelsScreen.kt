@@ -327,7 +327,7 @@ private fun CleanupCard(r: CleanupRow, vm: ModelsViewModel) {
                 if (r.auto) Text(stringResource(R.string.cleanup_auto_pick), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             Text(m.does, style = MaterialTheme.typography.bodyMedium)
-            Text(m.license + " · " + sizeText(m.downloadMb) + " · " + stringResource(R.string.cleanup_needs, "%.1f GB".format(m.needMb / 1024.0)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(m.license + " · " + sizeText(m.downloadMb) + " · " + stringResource(R.string.cleanup_needs, "%.1f GB".format(m.needMb / 1024.0)) + (m.moe?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 r.progress != null -> {
                     if (r.progress >= 0) LinearProgressIndicator(progress = { r.progress }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())

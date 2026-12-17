@@ -139,3 +139,15 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, Strands bubble, wav
 - Benchmark clips must be at a normal level and go through `Gain` like a recording: FLEURS `en_us` is mostly near-silent (peak under 1 %), and the first two clips made a good model score 97 % WER.
 - A Compose text field must own its text (`rememberSaveable`) and push to the flow; fed back from a `StateFlow` the cursor stays at 0. A test types twice to catch it. A screenshot from a Compose test can show a stale field; check typing with `adb shell input text`.
 - `Segmenter.MIN_THRESHOLD` is 0.0005, measured (`docs/results/english-eval.md`); at 0.002 very quiet speech was thrown away. Re-measure with `EvalCutsTest` (`TALKTO_CUTS_DIR=<clips>`) and `eval-bangla.py --chunks` before changing it.
+
+## 0.8 P4 rules worth keeping (MoE runner, release)
+- llama.cpp runner: `scripts\build-llama.ps1 -Abi arm64-v8a|x86_64` builds `libllama_jni.so` from `engine-build\llama.cpp` (the pin the kasr build uses) plus `scripts\engine\llama-jni`, with ggml and llama static and hidden. The script fails if any `ggml_` or `llama_` symbol is exported. The `.so` goes to `app/src/main/jniLibs/<abi>/` (git-ignored, like sherpa).
+- `LlamaCleanup` is the llama seam; `RoutingLocalCleanup` sends a model by `CleanupModel.runner` ("litert" or "llama"). `CleanupService.retryGpu`/`gpuBlocked` reach LiteRT through `RoutingLocalCleanup.lite`, never by casting `local`.
+- Automatic cleanup choice (`CleanupModels.pick`, `pickInstalled`) never picks a llama model. A llama model is offered only when `offered(totalMb)`: file size plus 2 GB of RAM.
+- Qwen3 templates think first: the native side appends an empty think block when the template contains `enable_thinking`. Any new chat template with the same behaviour needs the same rule.
+- A load that dies inside the process leaves `crashed_<file>` in prefs; that model is not tried again until the app's data is cleared. shortcut: there is no screen to clear the marker.
+- Grammar for a task reply is `assets/cleanup/json.gbnf` (any JSON, copied from llama.cpp `grammars/json.gbnf`). shortcut: the op schema is not enforced by the grammar; `TaskCommands.fromReply` checks the ops. Upgrade when `common` is linked for `json_schema_to_grammar`.
+- The PC eval server needs `engine-build\llama-host\ui\apps\chat\dist` with stub files (index.html, manifest.webmanifest, sw.js, service-worker.js, build.json, version.json, bundle.js, bundle.css): the server links the web UI assets. The stubs are eval-only and never shipped.
+- `scripts\eval-tasks.ps1` serves each GGUF alone with llama-server on port 8080 (thinking off through `LLAMA_ARG_CHAT_TEMPLATE_KWARGS`), runs `TaskEvalLlmTest` and writes `docs/results/tasks-eval.md`. Gradle restores a test from the build cache when only env vars change: run it with `--no-build-cache`.
+- Emulator data partition is about 10 GB: a 4 to 5 GB GGUF does not fit beside the app. Load-together tests with MoE files need a larger partition (a wipe, so asked first).
+- PowerShell reads `"$name:"` as a drive variable: write `"${name}:"`.

@@ -96,3 +96,12 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Models > Benchmark all on this phone with 3 or more models: progress counts up, every card gets a score.
 - Speak quietly from arm's length and compare the note with the recording (see `docs/results/english-eval.md`, very quiet audio).
 - Try one new model per kind you care about (a Tiny one, a live one, one in another language); memory and speed are unmeasured on a phone.
+
+## 0.8 P4
+- Cleanup with a mixture-of-experts model: Models > Cleanup > LFM2 8B-A1B (or Granite 4.0 H Tiny). The card says "MoE: 8.3 B total, 1.5 B active". On a phone with less than 7 GB RAM it must not be offered; it must be offered with 8 GB or more.
+- Dictate with the MoE chosen, then check the cleaned text against the spoken words: no word added or dropped. Time the first reply (the model loads on the first call) and a second one (warm).
+- Qwen3 0.6B / dense comparison: the reply must not start with reasoning text (the llama path adds an empty think block).
+- Load together on the phone: Kitten, a sherpa model and an MoE model used one after another in one process (dictate with each, then again with Kitten). Watch for a crash, a wrong words result, or a memory kill.
+- Task voice commands with the MoE model: "buy milk tomorrow at five" makes one task; "mark buy milk done" completes it, with no new task.
+- A crash while loading a GGUF: the next try must say "stopped the app before"; clear the app data to try it again.
+- Measured MoE speed and memory on the X200 are not in any results file; add them to REPORT.md after this check.
