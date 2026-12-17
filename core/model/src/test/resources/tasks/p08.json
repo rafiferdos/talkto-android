@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "Buy 2.5 kg of rice tomorrow.",
+ "tasks": [
+  {
+   "title": "Buy 2.5 kg of rice",
+   "due": "2026-12-17",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

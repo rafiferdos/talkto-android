@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "Book the flight at 6:30 p.m. tomorrow.",
+ "tasks": [
+  {
+   "title": "Book the flight",
+   "due": "2026-12-17T18:30",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

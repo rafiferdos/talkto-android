@@ -139,13 +139,28 @@ class VoiceController @Inject constructor(
     private fun langNow() = language.ifBlank { langSetting() }
     /** The model the next recording would use, or the reason it cannot start (null when it can). */
     private fun cannotStart(): VoiceState? {
-        val m = store.active(langSetting())
+        val pick = store.resolve(langSetting())
+        val m = pick.id
         return when {
-            m.isEmpty() -> VoiceState.Failed(Failure.Language)
+            pick is ModelStore.Pick.None && pick.reason == ModelStore.Pick.Reason.Language -> VoiceState.Failed(Failure.Language)
+            pick is ModelStore.Pick.None && engine.isDemo(m) -> null   // the demo engine (emulator) needs no model, so none being chosen is fine there
+            pick is ModelStore.Pick.None -> VoiceState.NoModel         // nothing chosen, or the chosen one was deleted: the Models page opens
             needsModel(m) && !store.isInstalled(m) -> VoiceState.NoModel
             else -> null
         }
     }
+
+    /** Why this recording uses a model other than the user's pick, or that it is the demo voice: shown as a chip on every recording surface. Null when it is simply the user's pick. */
+    data class ModelNote(val used: String, val wanted: String? = null, val language: String = "en", val demo: Boolean = false)
+    private val _modelNote = MutableStateFlow<ModelNote?>(null)
+    val modelNote: StateFlow<ModelNote?> = _modelNote
+    private fun noteFor(pick: ModelStore.Pick, lang: String): ModelNote? = when {
+        engine.isDemo(pick.id) -> ModelNote("Demo", demo = true, language = lang)
+        pick is ModelStore.Pick.Fallback -> ModelNote(ModelCatalog.find(pick.id)?.name ?: pick.id, ModelCatalog.find(pick.wanted)?.name ?: pick.wanted, lang)
+        else -> null
+    }
+    /** The recording is over (saved, failed or thrown away): the next one picks its model again. */
+    private fun forgetModel() { model = ""; language = ""; _modelNote.value = null }
 
     private sealed interface Event {
         data class Final(val span: Span) : Event
@@ -203,7 +218,7 @@ class VoiceController @Inject constructor(
 
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
-        events = Channel(Channel.UNLIMITED); segmenter = if (origin == Origin.LiveType) Segmenter.fast() else Segmenter(); liveFailed = false; partialQueued.set(false); generation++; finalsPending.value = 0; language = langSetting(); model = store.active(language)
+        events = Channel(Channel.UNLIMITED); segmenter = if (origin == Origin.LiveType) Segmenter.fast() else Segmenter(); liveFailed = false; partialQueued.set(false); generation++; finalsPending.value = 0; language = langSetting(); val pick = store.resolve(language); model = pick.id; _modelNote.value = noteFor(pick, language)
         _live.value = LiveTranscript()
         val r = Recorder({ level = it }, ::onChunk, sourceFactory())
         try { r.start() } catch (e: Exception) { _state.value = VoiceState.Failed(Failure.Microphone); return }
@@ -318,7 +333,7 @@ class VoiceController @Inject constructor(
     fun discard() {
         val r = recorder ?: return
         recorder = null; ticker?.cancel(); worker?.cancel(); events.close(); appendTo = null
-        scope.launch { r.stop(); _live.value = LiveTranscript(); _state.value = VoiceState.Idle }
+        scope.launch { r.stop(); _live.value = LiveTranscript(); forgetModel(); _state.value = VoiceState.Idle }
     }
 
     fun stop() {
@@ -334,6 +349,7 @@ class VoiceController @Inject constructor(
             val done = CompletableDeferred<Unit>()
             events.trySend(Event.Finish(done)); done.await(); events.close()
             val result = try { finishLive(pcm, audio, target, from) } catch (e: Exception) { failed(e, pcm, audio, target, from) }
+            forgetModel()
             appendTo = null   // after the note is saved and before the result is shown: nothing can start in between, so a quick restart keeps its own target
             _state.value = result
         }
@@ -359,6 +375,7 @@ class VoiceController @Inject constructor(
         val from = if (failedDictationId != 0L && dictations.get(failedDictationId)?.origin == Origin.Tasks.key) Origin.Tasks else Origin.App
         val result = try { process(pcm, audioPath, noteId, from).also { if (it is VoiceState.Done && failedDictationId != 0L) dictations.delete(failedDictationId) } }
         catch (e: Exception) { VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audioPath, noteId, failedDictationId) }
+        forgetModel()
         _state.value = result
         return result
     }

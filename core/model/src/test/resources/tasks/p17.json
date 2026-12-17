@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "Water the plants every day at 7 a.m.",
+ "tasks": [
+  {
+   "title": "Water the plants",
+   "due": "2026-12-17T07:00",
+   "remind": false,
+   "repeat": "daily"
+  }
+ ]
+}

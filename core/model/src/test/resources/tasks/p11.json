@@ -1,0 +1,18 @@
+{
+ "lang": "bn",
+ "transcript": "কাল সকাল ১০টায় ডাক্তারের কাছে যেতে হবে। দুধ কিনতে হবে।",
+ "tasks": [
+  {
+   "title": "ডাক্তারের কাছে যেতে",
+   "due": "2026-12-17T10:00",
+   "remind": false,
+   "repeat": null
+  },
+  {
+   "title": "দুধ কিনতে",
+   "due": null,
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

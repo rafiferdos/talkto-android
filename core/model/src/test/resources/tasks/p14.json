@@ -1,0 +1,13 @@
+{
+ "lang": "en",
+ "transcript": "Pay the bill at 5 p.m.",
+ "tasks": [
+  {
+   "title": "Pay the bill",
+   "due": "2026-12-16T17:00",
+   "remind": false,
+   "repeat": null
+  }
+ ],
+ "reply": "{\"tasks\": [{\"title\": \"Pay the bill\", \"when_phrase\": \"at 5 pm\", \"remind_phrase\": \"\", \"repeat\": \"\", \"priority\": 0, \"steps\": []}]}"
+}

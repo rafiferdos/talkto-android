@@ -133,7 +133,7 @@ import kotlin.math.hypot
  * The floating bubble: a small orb over every other app. Tapping it does not open talkto. The orb glides to the bottom of the screen,
  * the top half darkens into a blurred gradient, and the words you speak appear there sentence by sentence, each in its tone's colour
  * with its emoji. Tap the orb again to stop: the words are copied (and typed into the field you were in), the panel shows what happened for one second and folds away.
- * A long press opens a small menu: save the next recording as a note, dictate, Live type (each phrase is typed into the focused field as you pause), or hide the bubble.
+ * A long press opens a small menu: the start action a tap does not do (save as note, or dictate), Live type (each phrase is typed into the focused field as you pause), or hide the bubble.
  *
  * Recording runs in this service: while talkto is on screen the service is promoted to a microphone service, and that survives the
  * app going to the background. If it was restarted in the background and has no microphone type, a tap goes through
@@ -398,7 +398,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private fun showPanel() {
         blurOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wm.isCrossWindowBlurEnabled
         val panelH = screenH * PANEL_PERCENT / 100
-        if (blurOn && blurs.isEmpty()) for (h in BubbleMath.bandHeights(panelH, BANDS)) blurs += blurBand(h)
+        if (blurOn && blurs.isEmpty()) { val tint = BubbleMath.bandAlphas(BANDS, BAND_TINT); for ((i, h) in BubbleMath.bandHeights(panelH, BANDS).withIndex()) blurs += blurBand(h, tint[i]) }
         if (panel == null) {
             val p = overlayParams(WindowManager.LayoutParams.MATCH_PARENT, panelH, touchable = true)
             panel = host { PanelContent() }.also { wm.addView(it, p) }
@@ -430,17 +430,21 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         blurs.clear()
     }
 
-    private fun setBlur(progress: Float) { for (d in blurs) d.window?.setBackgroundBlurRadius((BLUR_PER_BAND * progress).toInt()) }
+    /** Each band blurs by its own radius (dp, converted to px here): the tallest by under 1 dp and every shorter one by a little more, so the blur fades out instead of ending on a line. */
+    private fun setBlur(progress: Float) {
+        val radii = BubbleMath.bandRadii(BANDS, BLUR_MAX_DP)
+        for ((i, d) in blurs.withIndex()) d.window?.setBackgroundBlurRadius((radii[i] * resources.displayMetrics.density * progress).toInt())
+    }
 
     /** A window with nothing in it that blurs what is behind it, within its own bounds. Several of different heights, stacked, make the top blurrier than the bottom. */
-    private fun blurBand(height: Int): Dialog = Dialog(ContextThemeWrapper(this, R.style.Theme_Talkto_Blur)).apply {
+    private fun blurBand(height: Int, tint: Int): Dialog = Dialog(ContextThemeWrapper(this, R.style.Theme_Talkto_Blur)).apply {
         setContentView(View(context))
         window?.apply {
             setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
             addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
             setGravity(Gravity.TOP)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, height)
-            setBackgroundDrawable(ColorDrawable(0x0A000000))   // a blur needs a window that is not completely transparent
+            setBackgroundDrawable(ColorDrawable(tint shl 24))   // a blur needs a window that is not completely transparent
             setBackgroundBlurRadius(0)
         }
         setCancelable(false)
@@ -493,7 +497,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         if (phase == Phase.Menu) {
             // Next to the orb, on the side that has room, above it when there is space for three rows, below otherwise.
             val onLeft = params.x + sizePx / 2 < screenW / 2
-            val menuH = dp(4 * 48 + 16)
+            val menuH = dp(BubbleMath.menuHeightDp(BubbleMath.menuRows(settings.bubbleTap).size))
             val above = params.y - menuH - dp(8)
             p.gravity = Gravity.TOP or (if (onLeft) Gravity.START else Gravity.END)
             p.x = if (onLeft) params.x.coerceAtLeast(margin) else (screenW - params.x - sizePx).coerceAtLeast(margin)
@@ -535,6 +539,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private fun PanelContent() {
         val live by controller.live.collectAsStateWithLifecycle()
         val state by controller.state.collectAsStateWithLifecycle()
+        val modelNote by controller.modelNote.collectAsStateWithLifecycle()
         val scrim = if (blurOn) 0.96f else 0.98f
         val caption = when (val s = state) {
             is VoiceState.Recording -> stringResource(if (s.paused) R.string.live_paused else R.string.bubble_listening)
@@ -556,6 +561,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         ) {
             Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = with(density) { statusBarPx.toDp() } + 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(caption, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                app.talkto.ui.voice.VoiceModelChip(modelNote, Color.White.copy(alpha = 0.6f))
                 ToneSentences(live, 30.sp, Color.White, Modifier.fillMaxWidth().heightIn(max = textMax), fadeTop = false)
             }
         }
@@ -579,7 +585,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         }
     }
 
-    /** The long-press menu: four rows in one card, each label on one line. */
+    /** The long-press menu: [BubbleMath.menuRows] in one card, each label on one line. */
     @Composable
     private fun Menu() {
         Surface(
@@ -587,10 +593,12 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), shadowElevation = 6.dp,
         ) {
             Column(Modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp)) {
-                MenuRow(Lucide.FilePlus, stringResource(R.string.bubble_menu_note), "bubble-menu-note") { closeMenu(); startListening(asNote = true) }
-                MenuRow(Lucide.AudioLines, stringResource(R.string.bubble_menu_dictate), "bubble-menu-dictate") { closeMenu(); startListening(asNote = false) }
-                MenuRow(Lucide.Keyboard, stringResource(if (watching()) R.string.bubble_menu_livetype else R.string.bubble_menu_livetype_enable), "bubble-menu-livetype") { closeMenu(); startLiveType() }
-                MenuRow(Lucide.EyeOff, stringResource(R.string.bubble_menu_hide), "bubble-menu-hide") { settings.bubbleOn = false; stopSelf() }
+                for (row in BubbleMath.menuRows(settings.bubbleTap)) when (row) {
+                    BubbleMath.MenuRow.Note -> MenuRow(Lucide.FilePlus, stringResource(R.string.bubble_tap_note), "bubble-menu-note") { closeMenu(); startListening(asNote = true) }
+                    BubbleMath.MenuRow.Dictate -> MenuRow(Lucide.AudioLines, stringResource(R.string.bubble_tap_dictate), "bubble-menu-dictate") { closeMenu(); startListening(asNote = false) }
+                    BubbleMath.MenuRow.LiveType -> MenuRow(Lucide.Keyboard, stringResource(if (watching()) R.string.bubble_menu_livetype else R.string.bubble_menu_livetype_enable), "bubble-menu-livetype") { closeMenu(); startLiveType() }
+                    BubbleMath.MenuRow.Hide -> MenuRow(Lucide.EyeOff, stringResource(R.string.bubble_menu_hide), "bubble-menu-hide") { settings.bubbleOn = false; stopSelf() }
+                }
             }
         }
     }
@@ -744,8 +752,9 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         const val ACTION_STOP = "app.talkto.STOP_BUBBLE"
         const val CHANNEL = "bubble"
         private const val NOTIFICATION_ID = 3
-        private const val BANDS = 12
-        private const val BLUR_PER_BAND = 16
+        private const val BANDS = 16
+        private const val BLUR_MAX_DP = 12f   // the shortest band; see BubbleMath.bandRadii
+        private const val BAND_TINT = 10     // of 255, at the shortest band
         private const val PANEL_PERCENT = 62
         /** A finished dictation shows for this long and then folds away; a failure stays a little longer so it can be read. */
         private const val RESULT_MS = 1_000L

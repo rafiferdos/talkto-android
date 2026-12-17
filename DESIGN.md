@@ -119,7 +119,7 @@ Saturated colour is scarce on purpose. Outside the tone colours and the single a
 - Dark-first, light as a full paired scheme (cool paper), AMOLED and dynamic colour as options.
 - Hairlines (outlineVariant) instead of cards or shadows.
 - Heavy wide display face for day heads and screen titles, neutral variable text face for everything else, mono for data.
-- Frosted glass only on the top bar and the floating dock.
+- Frosted glass only on the top bar, the floating dock and, while a Tasks recording runs, the whole page behind it ("recording focus").
 - Tone colours are the only saturated hues besides the accent.
 
 ## Colors
@@ -174,7 +174,7 @@ A single scrolling column on the phone, edge-to-edge with window insets: content
 Flat and tonal. No shadows. Depth comes from the ink container steps and hairlines (outlineVariant, at 60% alpha for row dividers inset 40dp). The only blur in the system is the Haze glass on exactly two surfaces.
 
 ### Named Rules
-**The Two Glass Rule.** Frosted glass appears only on the top bar (blur 22dp, surface tint 72%) and the floating dock (blur 22dp, tint 55%, 1dp hairline border), both with noise 0.035. Below Android 12 Haze falls back to a plain scrim. The Tasks page reuses the same dock (one orb) and the format bar is a flat `surfaceContainerHigh` pill with a 1dp `outlineVariant` hairline, not glass.
+**The Glass Rule (0.8: two places, plus one moment).** Frosted glass appears only on the top bar (blur 22dp, surface tint 72%) and the floating dock (blur 22dp, tint 55%, 1dp hairline border), both with noise 0.035. Below Android 12 Haze falls back to a plain scrim. The Tasks page reuses the same dock (one orb) and the format bar is a flat `surfaceContainerHigh` pill with a 1dp `outlineVariant` hairline, not glass.
 **The Rule Not The Card Rule.** Group rows with a hairline, never a card or elevation.
 
 ## Shapes
@@ -255,6 +255,6 @@ Launcher mark: dot `#F3F5F9` with two `trace-signal` (#5CFFC8) strokes (second a
 - **Don't** put the accent on anything that is not live or active state.
 - **Don't** use tone colours as decoration or status colours.
 - **Don't** use cards, shadows or pastel fills for voice notes; the app refuses the Keep-style staggered pastel grid for the home feed.
-- **Don't** apply glass anywhere except the top bar and the dock (the format bar is flat).
+- **Don't** apply glass anywhere except the top bar, the dock and the Tasks page's recording focus (blur 28dp under a 55% ink scrim while the orb is large and listening; the format bar is flat).
 - **Don't** colour a task, a diff or a model meter: overdue, insertions and measures are neutral.
 - **Don't** use the display face for body or controls, or hand-pick type sizes outside the Material scale.

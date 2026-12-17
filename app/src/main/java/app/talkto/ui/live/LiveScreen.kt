@@ -129,6 +129,7 @@ class LiveViewModel @Inject constructor(
     val state = controller.state
     val live = controller.live
     val pending = controller.pendingCount
+    val modelNote = controller.modelNote
     var textSp by mutableStateOf(settings.liveTextSp); private set
     val palette get() = OrbLook.paletteOf(settings.orbPalette)
 
@@ -151,6 +152,7 @@ fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long, Boolean) -> Unit, onModel
     val state by vm.state.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
+    val modelNote by vm.modelNote.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     val copyScope = androidx.compose.runtime.rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -170,7 +172,7 @@ fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long, Boolean) -> Unit, onModel
             copyScope.launch { clipboard.setClipEntry(androidx.compose.ui.platform.ClipEntry(android.content.ClipData.newPlainText("talkto", live.noteText()))) }
             copied = true
         },
-        pending = pending, onEditStart = vm::beginEdit, onEdit = { vm.edit(it) },
+        pending = pending, onEditStart = vm::beginEdit, onEdit = { vm.edit(it) }, modelNote = modelNote,
     )
 }
 
@@ -199,6 +201,8 @@ fun LiveContent(
     onEditStart: suspend () -> Boolean = { true },
     /** The text as the user has it now; called on every change, so a stop or a close never loses an edit. */
     onEdit: (String) -> Unit = {},
+    /** Set when the model is not the user's own pick (a language fallback, or the demo voice); shown under the timer. */
+    modelNote: app.talkto.voice.VoiceController.ModelNote? = null,
 ) {
     val recording = state as? VoiceState.Recording
     val transcribing = state is VoiceState.Transcribing
@@ -239,6 +243,7 @@ fun LiveContent(
                     )
                     val secs = recording?.seconds ?: 0
                     Text("%d:%02d".format(secs / 60, secs % 60), color = if (secs >= 570) Color(0xFFFFB454) else Paper.copy(alpha = 0.65f), style = MaterialTheme.typography.labelLarge)
+                    app.talkto.ui.voice.VoiceModelChip(modelNote, Paper.copy(alpha = 0.65f))
                 }
                 AnimatedVisibility(
                     paused && !editing,

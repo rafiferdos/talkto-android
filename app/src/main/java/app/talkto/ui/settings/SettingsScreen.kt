@@ -140,7 +140,8 @@ private fun SettingsList(vm: SettingsViewModel, query: String, onQuery: (String)
     val bubbleOn = vm.settings.bubbleOn && Settings.canDrawOverlays(context)
     val keyboardOn = remember { context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).enabledInputMethodList.any { it.packageName == context.packageName } }
     val language = vm.settings.language
-    val model = vm.store.active(language).let { id -> app.talkto.model.ModelCatalog.find(id)?.name }
+    val storeTick by vm.store.changes.collectAsStateWithLifecycle()   // the pick, Auto and downloads change while this is open
+    val model = remember(storeTick, language) { vm.store.active(language).let { id -> app.talkto.model.ModelCatalog.find(id)?.name } }
     val exact = vm.scheduler.exact
     @Composable fun summary(c: Cat): String = when (c) {
         Cat.Appearance -> theme.theme.label + ", " + stringResource(when (theme.mode) { ThemeMode.System -> R.string.theme_system; ThemeMode.Light -> R.string.theme_light; ThemeMode.Dark -> R.string.theme_dark })
@@ -247,7 +248,8 @@ private fun Page(cat: Cat, vm: SettingsViewModel, onModels: () -> Unit) {
                         SegmentedButton(language == v, { language = v; vm.settings.language = v }, SegmentedButtonDefaults.itemShape(i, 3), modifier = Modifier.testTag("language-$v")) { Text(stringResource(label)) }
                     }
                 }
-                val speaksIt = vm.store.active(language).let { id -> id.isNotEmpty() && app.talkto.model.ModelCatalog.find(id)?.speaks(language) != false }   // "" = no downloaded model can hear it
+                val tick by vm.store.changes.collectAsStateWithLifecycle()
+                val speaksIt = remember(tick, language) { vm.store.active(language) }.let { id -> id.isNotEmpty() && app.talkto.model.ModelCatalog.find(id)?.speaks(language) != false }   // "" = no downloaded model can hear it
                 if (!speaksIt) {
                     Text(stringResource(if (language == "bn") R.string.language_bn_note else R.string.language_other_note), Modifier.testTag("language-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onModels, Modifier.fillMaxWidth()) { Text(stringResource(R.string.language_choose_model)) }

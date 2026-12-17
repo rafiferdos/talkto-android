@@ -50,14 +50,14 @@ class TasksShotsTest {
 
     private fun add(title: String, build: Task.() -> Task = { this }) = runBlocking { tasks.upsert(Task(title = title).build()) }
 
-    private fun show(said: String = "buy milk tomorrow and remind me to call mom at 6 pm"): Pair<VoiceController, TasksViewModel> {
+    private fun show(said: String = "buy milk tomorrow and remind me to call mom at 6 pm", reducedMotion: Boolean = true): Pair<VoiceController, TasksViewModel> {
         settings.reminderPermissionAsked = true
         val controller = VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = listOf(said), pauseMs = 20), store, settings, CleanupService(settings, store, UnavailableLocalCleanup))
             .also { it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) } }
         val vm = TasksViewModel(TaskCapture(controller, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict, settings), tasks, scheduler, controller, settings)
         compose.setContent {
             TalktoTheme(ThemeSettings(dynamicColor = false)) {
-                CompositionLocalProvider(LocalReducedMotion provides true, LocalFileStore provides fx.files) {
+                CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalFileStore provides fx.files) {
                     TasksScreen(vm, onBack = {}, onMic = { controller.origin = Origin.Tasks; controller.beginRecording() })
                 }
             }
@@ -101,6 +101,30 @@ class TasksShotsTest {
         compose.onNodeWithTag("tasks-stop").performClick()
         compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag("tasks-review")).fetchSemanticsNodes().isNotEmpty() }
         save("review")
+    }
+
+    /**
+     * 0.8 P1: the recording moment with motion on. The shader orb never lets Compose go idle, so the clock is driven by hand: idle, 120 ms after the tap
+     * (the orb in flight), and listening (orb large, page blurred).
+     */
+    @Test fun recording_moment() {
+        seed()
+        val (c, _) = show(reducedMotion = false)
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(1_000)
+        shot("moment-1-idle")
+        compose.onNodeWithTag("tasks-mic").performClick()
+        compose.mainClock.advanceTimeBy(150)
+        shot("moment-2-flight")
+        compose.mainClock.advanceTimeBy(1_500)
+        shot("moment-3-listening")
+        c.discard()
+    }
+
+    private fun shot(name: String) {
+        Thread.sleep(300)
+        val dir = fx.context.getExternalFilesDir(null)!!.also { it.mkdirs() }
+        File(dir, "p8-$name.png").outputStream().use { InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun empty() { show(); compose.onNodeWithTag("task-new-field").performTextInput(""); save("empty") }

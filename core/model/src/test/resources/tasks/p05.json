@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "Remind me to call mom at half past five.",
+ "tasks": [
+  {
+   "title": "Call mom",
+   "due": "2026-12-16T17:30",
+   "remind": true,
+   "repeat": null
+  }
+ ]
+}

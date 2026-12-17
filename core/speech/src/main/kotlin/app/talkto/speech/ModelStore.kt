@@ -53,6 +53,9 @@ class DownloadException(message: String, cause: Throwable? = null) : IOException
 
 /** Models live in `filesDir/models/<pack folder>`. Downloads resume from `.part` files and are verified before they are renamed into place. */
 class ModelStore(context: Context, private val root: File = File(context.filesDir, "models"), private val packs: List<Pack> = KittenPacks.all + SherpaPacks.all + CleanupPacks.all, private val urlOf: (Pack, String) -> String = KittenPacks::url) {
+    /** The model older versions used when nothing was chosen. */
+    private companion object { const val OLD_DEFAULT = "kitten-asr-small-enhanced" }
+
     private val prefs = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
 
     /** The Hugging Face commit a pack is pinned to (shown in the model's details), or null when it has none. */
@@ -70,15 +73,28 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
         return p.sha256.keys.all { File(dir, it).isFile }   // files are only renamed into place after their checksum matched
     }
 
-    /** The chosen speech model; an id that is no longer in the catalogue (an older version's) falls back to Kitten Small. */
-    var selected: String
-        get() = prefs.getString("model", "kitten-asr-small-enhanced")!!.takeIf { app.talkto.model.ModelCatalog.find(it) != null } ?: "kitten-asr-small-enhanced"
-        set(v) { prefs.edit().putString("model", v).apply() }
+    /** Bumped whenever the pick, the Auto profile or a download changes, so a screen showing "the model in use" can follow it instead of reading it once. */
+    val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+    fun touch() { changes.value++ }
+
+    init {
+        // 0.8: there is no default model any more. An install that already worked on the old default (never written, Kitten Small downloaded) keeps it, once:
+        // the marker stops a later download from being chosen behind the user's back.
+        if (!prefs.contains("model_migrated")) {
+            prefs.edit().putBoolean("model_migrated", true).apply()
+            if (!prefs.contains("model") && isInstalled(OLD_DEFAULT)) prefs.edit().putString("model", OLD_DEFAULT).apply()
+        }
+    }
+
+    /** The speech model the user chose, or null when none was ever chosen (or its id is no longer in the catalogue). It is never guessed. */
+    var selected: String?
+        get() = prefs.getString("model", null)?.takeIf { app.talkto.model.ModelCatalog.find(it) != null }
+        set(v) { prefs.edit().apply { if (v == null) remove("model") else putString("model", v) }.apply(); touch() }
 
     /** "manual" (use [selected]), "quality" or "speed": Auto picks among the downloaded models each time you start recording. */
     var autoProfile: String
         get() = prefs.getString("auto_profile", "manual")!!
-        set(v) { prefs.edit().putString("auto_profile", v).apply() }
+        set(v) { prefs.edit().putString("auto_profile", v).apply(); touch() }
 
     private val appContext = context.applicationContext
 
@@ -89,19 +105,40 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
         return app.talkto.model.HardwareProfile((info.totalMem / 1_048_576).toInt(), (info.availMem / 1_048_576).toInt())
     }
 
+    /** Which speech model a recording uses and why; [id] is "" when there is none. */
+    sealed interface Pick {
+        val id: String get() = ""
+        /** Auto ([profile]) is on and chose [id] among the downloaded models. */
+        data class Auto(override val id: String, val profile: app.talkto.model.AutoProfile) : Pick
+        /** The user's own choice. */
+        data class Chosen(override val id: String) : Pick
+        /** The user's choice cannot hear the language, so [id] (the best downloaded one that can) is used for this recording. */
+        data class Fallback(override val id: String, val wanted: String) : Pick
+        /** Nothing is chosen, the choice was deleted, or no downloaded model hears the language. */
+        data class None(val reason: Reason, val wanted: String? = null) : Pick
+        enum class Reason { NotChosen, Deleted, Language }
+    }
+
     /**
-     * The model to use for the next recording: the Auto pick for the chosen profile, else the user's choice. It always speaks [language]: when the
-     * choice does not (Kitten for Bangla), the best downloaded model that does is used instead, and "" says there is none.
+     * The model for the next recording. Auto picks only when the user turned Auto on; otherwise it is the user's own choice, never a silent guess.
+     * A choice that cannot hear [language] gives way to the best downloaded model that can ([Pick.Fallback], which the screens say out loud).
      */
-    fun active(language: String = "en"): String {
+    fun resolve(language: String = "en"): Pick {
         val profile = app.talkto.model.AutoProfile.of(autoProfile)
         val installed = app.talkto.model.ModelCatalog.all.map { it.id }.filter { isInstalled(it) }.toSet()
-        val auto = app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed)   // null for Manual
         val speaks = { id: String -> app.talkto.model.ModelCatalog.find(id)?.hears(language) != false }
-        return listOfNotNull(auto, selected).firstOrNull(speaks)
-            ?: app.talkto.model.AutoProfiles.pick(app.talkto.model.AutoProfile.Quality, hardware(), language, installed)?.takeIf(speaks)
-            ?: ""
+        val auto = app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed)?.takeIf(speaks)   // null for Manual
+        if (auto != null) return Pick.Auto(auto, profile)
+        val pick = selected
+        if (pick == null) return Pick.None(Pick.Reason.NotChosen)
+        if (pick !in installed) return Pick.None(Pick.Reason.Deleted, pick)
+        if (speaks(pick)) return Pick.Chosen(pick)
+        val other = app.talkto.model.AutoProfiles.pick(app.talkto.model.AutoProfile.Quality, hardware(), language, installed)?.takeIf(speaks)
+        return if (other != null) Pick.Fallback(other, pick) else Pick.None(Pick.Reason.Language, pick)
     }
+
+    /** [resolve]'s model id, or "" when there is none. */
+    fun active(language: String = "en"): String = resolve(language).id
 
     /** What "Measure on this phone" found, by model id. */
     fun measures(): Map<String, app.talkto.model.ModelMeasure> = (prefs.getString("measures", "") ?: "").split(';').mapNotNull { e ->
@@ -113,7 +150,7 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
         prefs.edit().putString("measures", all.entries.joinToString(";") { "${it.key}|${it.value.rtfx}|${it.value.peakMb}" }).apply()
     }
 
-    fun remove(engineId: String) { packDir(engineId)?.deleteRecursively() }
+    fun remove(engineId: String) { packDir(engineId)?.deleteRecursively(); touch() }
 
     /** Downloads every missing file; collecting the flow downloads, cancelling it pauses (the `.part` files stay for the next try). */
     fun download(engineId: String): Flow<DownloadProgress> = flow {

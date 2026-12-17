@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -179,7 +180,7 @@ class LivePipelineTest {
         withTimeout(20_000) { while (c.live.value.segments.isEmpty()) delay(40) }
         c.stop()
         val note = fx.repo.get((c.untilDone() as VoiceState.Done).noteId)!!
-        assertEquals("en", note.language); assertTrue(note.model!!.isNotEmpty())
+        assertEquals("en", note.language); assertNotNull(note.model)   // 0.8: the demo voice has no model to name, so it is "" (nothing is guessed)
     }
 
     @Test fun when_the_engine_fails_the_recording_is_kept_and_another_model_can_hear_it() = runBlocking {   // bug D

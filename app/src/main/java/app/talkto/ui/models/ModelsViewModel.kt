@@ -2,6 +2,7 @@ package app.talkto.ui.models
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.talkto.model.AutoProfile
 import app.talkto.model.CleanupHardware
 import app.talkto.model.CleanupModel
 import app.talkto.model.CleanupModels
@@ -49,7 +50,7 @@ class ModelDownloads @Inject constructor(private val store: ModelStore) {
                 progress.update { it + (id to -1f) }
                 store.download(id).collect { p -> progress.update { it + (id to if (p.total > 0) p.done.toFloat() / p.total else -1f) } }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { errors.update { it + (id to (e.message ?: "unknown error")) } }
-            finally { progress.update { it - id }; changes.update { it + 1 } }
+            finally { progress.update { it - id }; changes.update { it + 1 }; store.touch() }
         }
     }
 
@@ -65,8 +66,11 @@ data class ModelRow(
     val accuracy: Meter, val speed: Meter, val size: Meter, val revision: String?,
 )
 
-/** The page: the model in use now (null = none), the other downloaded models it can be switched to, and the sections in order. */
-data class ModelsPage(val inUse: ModelRow?, val switchTo: List<ModelRow>, val sections: List<Pair<ModelSection, List<ModelRow>>>)
+/** Auto is on: [profile] is "quality" or "speed", [choosing] the downloaded model it picks for the next recording (null when none is downloaded). */
+data class AutoBanner(val profile: String, val choosing: String?)
+
+/** The page: the model in use now (null = none), the other downloaded models it can be switched to, and the sections in order. [auto] is set while Auto picks instead of the user. */
+data class ModelsPage(val inUse: ModelRow?, val switchTo: List<ModelRow>, val sections: List<Pair<ModelSection, List<ModelRow>>>, val auto: AutoBanner? = null)
 
 @HiltViewModel
 class ModelsViewModel @Inject constructor(
@@ -89,12 +93,11 @@ class ModelsViewModel @Inject constructor(
     fun removeCleanup(m: CleanupModel) { downloads.remove(CleanupPacks.idOf(m)); if (settings.cleanupModel == m.id) { settings.cleanupModel = "auto"; cleanupChoice.value = "auto" } }
     fun useCleanup(m: CleanupModel) { settings.cleanupModel = m.id; cleanupChoice.value = m.id }
 
-    private val selection = MutableStateFlow(store.selected)
     private val phone = MutableStateFlow(store.measures())
     /** The model being measured on this phone right now, if any. */
     val measuringId = MutableStateFlow<String?>(null)
 
-    val page: StateFlow<ModelsPage> = combine(downloads.progress, downloads.errors, downloads.changes, selection, combine(language, phone) { l, p -> l to p }) { prog, err, _, _, (lang, ph) ->
+    val page: StateFlow<ModelsPage> = combine(downloads.progress, downloads.errors, downloads.changes, store.changes, combine(language, phone) { l, p -> l to p }) { prog, err, _, _, (lang, ph) ->
         val installed = ModelCatalog.all.filter { store.isInstalled(it.id) }.map { it.id }.toSet()
         // "In use" is the model the next recording uses, so it follows the language in Settings, not the chip: whatever the page is showing.
         val heroLang = ModelLanguage.of(settings.language)
@@ -106,7 +109,8 @@ class ModelsViewModel @Inject constructor(
         val sections = ModelSections.of(ModelCatalog.all, lang, store.hardware(), ph).map { (s, ms) -> s to ms.map { row(it, lang) } }
         val inUse = ModelCatalog.find(activeId)?.takeIf { it.id in installed }?.let { row(it, heroLang) }
         val others = ModelCatalog.all.filter { it.id in installed && it.id != inUse?.info?.id && ModelCatalog.isSupported(it) && it.hears(settings.language) }.map { row(it, heroLang) }
-        ModelsPage(inUse, others, sections)
+        val auto = AutoProfile.of(store.autoProfile).takeIf { it != AutoProfile.Manual }?.let { AutoBanner(store.autoProfile, (store.resolve(settings.language) as? app.talkto.speech.ModelStore.Pick.Auto)?.id?.let { id -> ModelCatalog.find(id)?.name }) }
+        ModelsPage(inUse, others, sections, auto)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelsPage(null, emptyList(), emptyList()))
 
     /** Runs the test clip through every downloaded model that can run for real here, one after another, and keeps the numbers. */
@@ -125,6 +129,14 @@ class ModelsViewModel @Inject constructor(
 
     fun download(id: String) = downloads.start(id)
     fun cancel(id: String) = downloads.cancel(id)
-    fun remove(id: String) { downloads.remove(id); if (selection.value == id) selection.value = store.selected }
-    fun use(id: String) { store.selected = id; selection.value = id }
+    fun remove(id: String) { downloads.remove(id) }
+    /** Choosing a model turns Auto off: with Auto on the pick would be ignored and the page would say one thing while recordings did another. */
+    fun use(id: String) { store.autoProfile = "manual"; store.selected = id }
+    /** The banner's action: stop letting Auto choose. If nothing of the user's own was ever chosen, the model Auto is using becomes the choice. */
+    fun useOwnChoice() {
+        val now = (store.resolve(settings.language) as? app.talkto.speech.ModelStore.Pick.Auto)?.id
+        val own = store.selected
+        if (own == null || !store.isInstalled(own)) now?.let { store.selected = it }
+        store.autoProfile = "manual"
+    }
 }

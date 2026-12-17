@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "Pick up the parcel at 17.00.",
+ "tasks": [
+  {
+   "title": "Pick up the parcel",
+   "due": "2026-12-16T17:00",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

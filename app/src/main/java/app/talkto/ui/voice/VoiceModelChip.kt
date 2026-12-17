@@ -1,0 +1,26 @@
+package app.talkto.ui.voice
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import app.talkto.R
+import app.talkto.voice.VoiceController
+
+/**
+ * One line that says which model is hearing this recording when it is not the user's own pick: the demo voice (no speech engine on this device), or the
+ * downloaded model that took over because the pick cannot hear the language. Shown on the live page, the Tasks panel and the bubble panel; tag `voice-model-chip`.
+ */
+@Composable
+fun VoiceModelChip(note: VoiceController.ModelNote?, color: Color, modifier: Modifier = Modifier) {
+    if (note == null) return
+    val language = stringResource(if (note.language == "bn") R.string.models_language_bn else R.string.models_language_en)
+    val text = if (note.demo) stringResource(R.string.voice_model_chip_demo) else stringResource(R.string.voice_model_chip_fallback, note.used, note.wanted.orEmpty(), language)
+    Text(text, modifier.testTag("voice-model-chip").padding(top = 2.dp), color = color, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}

@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "Submit the report by 9 a.m. Friday.",
+ "tasks": [
+  {
+   "title": "Submit the report",
+   "due": "2026-12-18T09:00",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

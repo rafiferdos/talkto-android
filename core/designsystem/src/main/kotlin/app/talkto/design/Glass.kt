@@ -20,7 +20,8 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
 /**
- * Frosted glass, used in exactly two places: the bar at the top of a screen and the floating dock. Both blur what scrolls under them.
+ * Frosted glass, used in exactly two places: the bar at the top of a screen and the floating dock (both blur what scrolls under them), and one moment: the Tasks
+ * page blurs its whole content while a recording runs (0.8 "recording focus", see DESIGN.md).
  * [rememberGlass] makes the state, [glassSource] marks the scrolling content, [glass] puts the blur on a bar. Below Android 12 Haze draws a plain scrim instead.
  */
 @Composable fun rememberGlass(): HazeState = rememberHazeState()

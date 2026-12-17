@@ -123,6 +123,66 @@ class TasksScreenTest {
         assertFalse("the recording never took the app to the live page", opened)
     }
 
+    private fun speak() {
+        compose.onNodeWithTag("tasks-mic").performClick()
+        waitFor("tasks-live-panel")
+        compose.waitUntil(20_000) { controller.live.value.segments.isNotEmpty() }
+        compose.onNodeWithTag("tasks-stop").performClick()
+    }
+    private fun every() = runBlocking { tasks.all() }
+
+    @Test fun a_time_said_the_way_an_engine_writes_it_is_not_lost() {   // 0.8 P1: "5 p.m." used to cut the sentence in two
+        show(said = "Call the dentist at 5 p.m. tomorrow.")
+        speak()
+        waitFor("tasks-review")
+        val t = open().single()
+        assertEquals("Call the dentist", t.title)
+        val want = LocalDate.now().plusDays(1).atTime(17, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals(want, t.dueAt); assertTrue(t.dueHasTime)
+    }
+
+    @Test fun saying_mark_it_done_finishes_that_task_and_makes_no_new_one_and_undo_reopens_it() {
+        val milk = seed("Buy milk")
+        show(said = "mark buy milk done")
+        speak()
+        waitFor("tasks-review")
+        compose.waitUntil(5_000) { every().single().done }
+        assertEquals(1, every().size)
+        compose.onNodeWithTag("tasks-undo").performClick()
+        compose.waitUntil(5_000) { !every().single().done }
+        assertEquals(milk.id, every().single().id)
+    }
+
+    @Test fun saying_move_it_to_friday_changes_the_day_and_keeps_one_task() {
+        seed("Call the dentist") { copy(dueAt = tomorrow()) }
+        show(said = "move dentist to friday")
+        speak()
+        waitFor("tasks-review")
+        val t = every().single()
+        assertEquals(java.time.DayOfWeek.FRIDAY, java.time.Instant.ofEpochMilli(t.dueAt!!).atZone(ZoneId.systemDefault()).dayOfWeek)
+    }
+
+    @Test fun two_tasks_that_fit_are_asked_about_never_guessed_and_nothing_new_is_made() {
+        val mom = seed("Call mom"); seed("Call dad")
+        show(said = "mark call done")
+        speak()
+        waitFor("tasks-which")
+        assertEquals(2, every().size); assertTrue(every().none { it.done })
+        compose.onNodeWithTag("tasks-which-${mom.id}").performClick()
+        compose.waitUntil(5_000) { every().single { it.id == mom.id }.done }
+        assertEquals(2, every().size)
+    }
+
+    @Test fun an_edit_that_names_no_task_asks_instead_of_adding() {
+        seed("Buy milk")
+        show(said = "delete the gym")
+        speak()
+        waitFor("tasks-which")
+        assertEquals(1, every().size)
+        compose.onNodeWithTag("tasks-which-dismiss").performClick()
+        waitGone("tasks-which")
+    }
+
     @Test fun undo_on_the_strip_takes_the_new_tasks_back() {
         show(said = "water the plants and call the bank")
         compose.onNodeWithTag("tasks-mic").performClick()

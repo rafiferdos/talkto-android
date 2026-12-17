@@ -57,7 +57,8 @@ class ModelStoreTest {
 
     @Test fun the_active_model_always_speaks_the_language_and_is_empty_when_none_does() {   // 0.7 P1 bug I
         val bangla = Pack("bangla-vosk", "bn", mapOf("m.bin" to "x"))
-        val store = ModelStore(context, root, listOf(bangla))
+        val store = ModelStore(context, root, KittenPacks.all + bangla)
+        install(store, "kitten-asr-small-enhanced")   // 0.8: a pick that is not downloaded is not used, so Kitten is really there
         store.selected = "kitten-asr-small-enhanced"; store.autoProfile = "manual"
         assertEquals("kitten-asr-small-enhanced", store.active("en"))
         assertEquals("", store.active("bn"))                         // Kitten cannot, and no Bangla model is downloaded
@@ -65,7 +66,51 @@ class ModelStoreTest {
         assertEquals("bangla-vosk", store.active("bn"))              // the downloaded Bangla model takes over
         assertEquals("kitten-asr-small-enhanced", store.active("en"))
         store.selected = "bangla-vosk"
-        assertEquals("", store.active("en"))                         // a Bangla-only choice cannot do English either
+        assertEquals("kitten-asr-small-enhanced", store.active("en"))   // 0.8: a Bangla-only choice gives way to the downloaded model that hears English (the screens say so)
+        assertEquals(ModelStore.Pick.Fallback("kitten-asr-small-enhanced", "bangla-vosk"), store.resolve("en"))
+    }
+
+    private fun install(store: ModelStore, id: String) {
+        val pack = (KittenPacks.all + SherpaPacks.all).first { it.engineId == id }
+        for (name in pack.sha256.keys) File(store.packDir(id)!!, name).apply { parentFile!!.mkdirs(); writeText("x") }
+    }
+
+    @Test fun there_is_no_default_model_a_deleted_pick_is_not_replaced_and_Auto_only_picks_when_it_is_on() {   // 0.8 P1
+        context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val store = ModelStore(context, root)
+        assertEquals(null, store.selected)
+        assertEquals("", store.active("en"))
+        assertEquals(ModelStore.Pick.None(ModelStore.Pick.Reason.NotChosen), store.resolve("en"))
+        install(store, "kitten-asr-tiny"); install(store, "kitten-asr-small-enhanced")
+        assertEquals("", store.active("en"))                            // downloaded, but never chosen: nothing is guessed
+        store.selected = "kitten-asr-tiny"
+        assertEquals("kitten-asr-tiny", store.active("en"))
+        store.autoProfile = "quality"
+        assertEquals(ModelStore.Pick.Auto::class, store.resolve("en")::class)   // Auto on: Auto decides, whatever was picked
+        store.autoProfile = "manual"
+        store.remove("kitten-asr-tiny")
+        assertEquals(ModelStore.Pick.None(ModelStore.Pick.Reason.Deleted, "kitten-asr-tiny"), store.resolve("en"))   // the other downloaded model does not take over
+        assertEquals("", store.active("en"))
+    }
+
+    @Test fun a_pick_that_cannot_hear_the_language_falls_back_and_says_so() {
+        context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val store = ModelStore(context, root)
+        install(store, "kitten-asr-small-enhanced"); install(store, "indic-bn")
+        store.selected = "kitten-asr-small-enhanced"
+        assertEquals(ModelStore.Pick.Fallback("indic-bn", "kitten-asr-small-enhanced"), store.resolve("bn"))
+        assertEquals(ModelStore.Pick.Chosen("kitten-asr-small-enhanced"), store.resolve("en"))
+    }
+
+    @Test fun an_install_that_worked_on_the_old_default_keeps_it_once() {
+        val prefs = context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        install(ModelStore(context, root), "kitten-asr-small-enhanced")   // the first store (marker written, nothing installed yet when it started)
+        prefs.edit().clear().commit()
+        val migrated = ModelStore(context, root)
+        assertEquals("kitten-asr-small-enhanced", migrated.selected)       // downloaded and never chosen: the old default stays
+        prefs.edit().clear().commit(); prefs.edit().putBoolean("model_migrated", true).commit()
+        assertEquals(null, ModelStore(context, root).selected)             // marker set: a later download is not chosen behind the user's back
     }
 
     @Test fun every_catalogue_model_has_a_pinned_pack_and_every_sherpa_pack_a_catalogue_entry_and_a_family() {   // 0.7 P10

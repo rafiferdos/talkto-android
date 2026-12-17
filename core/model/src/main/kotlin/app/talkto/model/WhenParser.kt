@@ -83,6 +83,9 @@ object WhenParser {
     private val rNoon = r("""$BS(?:at\s+)?(noon|midday|midnight)$BE""")
     private val rAmPm = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$BE""")
     private val rColon = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2}):(\d{2})$BE""")
+    private val rDot = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2})\.(\d{2})$BE(?!\s*(?:%|kg|km|g|mg|ml|l|dollars?|usd|bdt|taka|tk|rupees?))""")   // "17.00": only with at/by/around or an hour past noon (a bare "5.30" is a number)
+    private val clockWords = mapOf("one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12)
+    private val rHalfPast = r("""$BS(?:(?:at|by|around)\s+)?(half|quarter)\s+(past|to)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$BE""")
     private val rAt = r("""$BS(?:at|by|around)\s+(\d{1,2})(?:\s*o'?clock)?(?![\d:])(?!\s*(?:st|nd|rd|th)$BE)$BE""")
     private val rClockBn = r("""$BS(?:($BN_PERIODS)$BN_SUFFIX\s*)?(?:(সাড়ে|সওয়া|পৌনে)\s*)?(\d{1,2})(?::(\d{2}))?\s*(?:টায়|টার|টা)(?:\s*সময়ে?)?$BE""")
     private val rClockRoman = r("""$BS(?:($ROMAN_PERIODS)\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:tay|ta)$BE""")
@@ -171,6 +174,18 @@ object WhenParser {
         if (hour == null) find(rColon)?.let { m ->
             val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].toInt()
             if (h < 24 && mi < 60) { hour = h; minute = mi; known = h == 0 || h >= 13 } else claimed.removeAt(claimed.lastIndex)
+        }
+        if (hour == null) find(rDot)?.let { m ->
+            val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].toInt()
+            val said = m.value.startsWith("at") || m.value.startsWith("by") || m.value.startsWith("around")
+            if (h < 24 && mi < 60 && (said || h >= 13)) { hour = h; minute = mi; known = h == 0 || h >= 13 } else claimed.removeAt(claimed.lastIndex)
+        }
+        if (hour == null) find(rHalfPast)?.let { m ->
+            val n = m.groupValues[3].toIntOrNull() ?: clockWords[m.groupValues[3]]!!
+            val quarter = m.groupValues[1] == "quarter"
+            if (n !in 1..12 || (m.groupValues[2] == "to" && !quarter)) { claimed.removeAt(claimed.lastIndex) }
+            else if (m.groupValues[2] == "to") { hour = if (n == 1) 12 else n - 1; minute = 45 }
+            else { hour = n; minute = if (quarter) 15 else 30 }
         }
         if (hour == null) find(rAt)?.let { m ->
             val h = m.groupValues[1].toInt()

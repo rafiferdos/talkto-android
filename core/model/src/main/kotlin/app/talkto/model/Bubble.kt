@@ -20,4 +20,20 @@ object BubbleMath {
 
     /** The voice panel's bands, tallest first: [count] windows anchored at the top that shrink evenly to one [count]th of [panelH]. Stacked blurs make the top the blurriest. */
     fun bandHeights(panelH: Int, count: Int): List<Int> = List(count) { panelH * (count - it) / count }
+
+    /**
+     * The blur radius of each band in dp, band 0 (the tallest, reaching the panel's lower edge) first. Blurs stack, so a band's radius is the step the eye sees at its lower edge:
+     * the tallest has the smallest ([maxDp]/[count], under 1 dp for the defaults) and each shorter one adds the same amount, so no edge is a line and the last edge is invisible.
+     */
+    fun bandRadii(count: Int, maxDp: Float): List<Float> = List(count) { maxDp * (it + 1) / count }
+
+    /** The tint behind each band (0..[maxAlpha] of 255, never 0 because a blur needs a window that is not completely clear): the tallest, at the lower edge, is the faintest. */
+    fun bandAlphas(count: Int, maxAlpha: Int): List<Int> = List(count) { maxOf(1, maxAlpha * (it + 1) / count) }
+
+    /** The rows of the bubble's long-press menu: the start action a tap does *not* do (a tap that dictates offers "Save as note", a tap that saves a note offers "Dictate"), then Live type and Hide. */
+    enum class MenuRow { Note, Dictate, LiveType, Hide }
+    fun menuRows(tap: String): List<MenuRow> = listOf(if (tap == "note") MenuRow.Dictate else MenuRow.Note, MenuRow.LiveType, MenuRow.Hide)
+    const val MENU_ROW_DP = 48
+    const val MENU_PAD_DP = 16
+    fun menuHeightDp(rows: Int): Int = rows * MENU_ROW_DP + MENU_PAD_DP
 }

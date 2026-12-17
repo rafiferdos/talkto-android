@@ -71,3 +71,9 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Cleanup server on your own network (`http://192.168...:11434/v1`, Settings > AI): a cleanup works; `http://10.example.com` is refused.
 - Tap a reminder notification, change the task, Save: the sheet does not open again.
 - Swipe a repeating task right: it moves to its next time; Undo puts back today's time.
+
+## 0.8 P1
+- Models: turn Settings > Speed and quality to Quality, press Use on a model that Auto would not pick: a recording uses that model (the live page shows no chip), and the Auto banner is gone. Delete the chosen model: the next recording says no model is chosen and offers the Models page. With Bangla set and Kitten chosen: the live page, Tasks panel and bubble panel show "Using X: Kitten ... doesn't hear বাংলা".
+- Tasks recording: tap the orb on the X200: it flies to the middle and grows, the page blurs, the words and the Stop pill sit below it; tap the orb or Stop; it flies back. Check the blur on the real GPU and the 60 fps flight. Try with animations off in Settings: it fades in place.
+- Say on the phone, with Kitten: "Call the dentist at 5 p.m. tomorrow." (one task due tomorrow 17:00), "mark buy milk done" (no new task), "move the dentist to Friday", "two tasks both named Call" then "mark call done" (asks which).
+- Bubble: long-press shows "Dictate" or "Save as note" (the one the tap does not do), Live type, Hide bubble. The blur behind the voice panel ends softly with no line mid-screen (OriginOS and another phone if available).

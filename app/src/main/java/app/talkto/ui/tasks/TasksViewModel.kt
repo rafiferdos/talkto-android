@@ -35,6 +35,7 @@ class TasksViewModel @Inject constructor(
     val voice: StateFlow<VoiceState> = controller.state
     val live: StateFlow<LiveTranscript> = controller.live
     val origin: StateFlow<Origin> = controller.originFlow
+    val modelNote = controller.modelNote
 
     /** Begins a recording for this page (the caller has the microphone permission). */
     fun start() = controller.requestStart(origin = Origin.Tasks)
@@ -49,6 +50,11 @@ class TasksViewModel @Inject constructor(
     /** Brings back a task that was swiped away (it gets a new id; its alarm is set again). */
     fun restore(t: Task) { viewModelScope.launch { capture.save(t.copy(id = 0)) } }
     fun undo(ids: List<Long>) { viewModelScope.launch { capture.undo(ids) } }
+    fun undo(s: TaskCapture.Status.Changed) { viewModelScope.launch { capture.undo(s) } }
+    /** The person picked which task a spoken change meant. */
+    fun choose(p: TaskCapture.Pending, t: Task) { viewModelScope.launch { capture.choose(p, t) } }
+    /** A spoken change named no task: keep the words as a new task. */
+    fun addAsNew(p: TaskCapture.Pending) { viewModelScope.launch { capture.addAsNew(p) } }
     fun dismissStatus() = capture.clear()
 
     /** True when alarms are on time (the exact-alarm permission); false when they may be a few minutes late. */

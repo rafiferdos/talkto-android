@@ -9,6 +9,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import app.talkto.design.Motion
+import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -129,6 +144,8 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
 
     var editing by remember { mutableStateOf<Task?>(null) }
     var strip by remember { mutableStateOf<Strip?>(null) }
+    var which by remember { mutableStateOf<TaskCapture.Pending?>(null) }
+    val modelNote by vm.modelNote.collectAsStateWithLifecycle()
     var highlight by remember { mutableStateOf(emptySet<Long>()) }
     var showDone by rememberSaveable { mutableStateOf(false) }
     var explain by remember { mutableStateOf(false) }
@@ -151,6 +168,14 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
                 vm.dismissStatus()
                 if (st.reminder) explainReminders()
             }
+            is TaskCapture.Status.Changed -> {
+                val n = st.changed.size + st.added.size
+                if (n > 0) strip = Strip(context.getString(R.string.tasks_changed, st.added.size, st.changed.size), "tasks-review", 6_000) { vm.undo(st) }
+                highlight = (st.added + st.changed).toSet()
+                which = st.pending
+                vm.dismissStatus()
+                if (st.reminder) explainReminders()
+            }
             is TaskCapture.Status.Nothing -> { strip = Strip(context.getString(R.string.tasks_nothing), "tasks-review", 4_000); vm.dismissStatus() }
             else -> Unit
         }
@@ -165,11 +190,12 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     TalktoScreen(
         stringResource(R.string.tasks_title), stringResource(R.string.navigate_back), onBack, Modifier.testTag("tasks-screen"),
         floating = {
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            RecordingStage(
+                glass, recording != null && mine, recording?.level ?: 0f, recording?.seconds ?: 0, live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), modelNote, reduced, onMic, vm::stop,
+            ) {
+                which?.let { WhichPanel(it, vm, onGone = { which = null }) }
                 strip?.let { s -> StripBar(s) { strip = null } }
-                if (mine && recording != null) LivePanel(live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), recording.seconds)
-                else if (status is TaskCapture.Status.Finding || (mine && voice is VoiceState.Transcribing)) FindingPanel()
-                Mic(glass, recording != null && mine, recording?.level ?: 0f, reduced, onMic, vm::stop)
+                if (status is TaskCapture.Status.Finding || (mine && voice is VoiceState.Transcribing)) FindingPanel()
             }
         },
     ) { slot ->
@@ -325,21 +351,6 @@ private fun StripBar(s: Strip, onGone: () -> Unit) {
     }
 }
 
-/** The words as they are heard, three lines at most, with the running time. The app stays on the Tasks page: this is the whole recording UI. */
-@Composable
-private fun LivePanel(text: String, seconds: Int) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth().testTag("tasks-live-panel"), shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainerHigh) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            Text(
-                text.ifBlank { stringResource(R.string.tasks_listening) }, Modifier.weight(1f).testTag("tasks-live-text"), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.StartEllipsis,
-                style = MaterialTheme.typography.bodyLarge, color = if (text.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
-            )
-            Text("%d:%02d".format(seconds / 60, seconds % 60), fontFamily = TalktoMono, fontSize = 13.sp, color = scheme.onSurfaceVariant)
-        }
-    }
-}
-
 @Composable
 private fun FindingPanel() {
     Surface(Modifier.fillMaxWidth().testTag("tasks-finding"), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -347,18 +358,92 @@ private fun FindingPanel() {
     }
 }
 
-/** The page's own microphone, a single orb on a glass pill: tap to start, tap to stop. */
+/**
+ * The recording moment. Idle, the orb sits on a glass pill at the bottom. When a recording starts the orb flies to the middle of the screen and grows
+ * (64 to 220 dp, weighty springs), the page behind blurs under an ink scrim, and the words appear under it with the time and a filled Stop pill. Tapping the orb
+ * or the pill stops; the orb then flies back. With reduced motion the orb stays where it is and the blur and words fade in.
+ * [below] is what sits above the pill at the bottom (strips, the "which one?" question).
+ */
 @Composable
-private fun Mic(glass: dev.chrisbanes.haze.HazeState, recording: Boolean, level: Float, reduced: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
-    Box(
-        Modifier.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).padding(8.dp)
-            .size(64.dp).clip(CircleShape).testTag(if (recording) "tasks-stop" else "tasks-mic")
-            .clickable(onClickLabel = stringResource(if (recording) R.string.tasks_stop else R.string.tasks_mic), onClick = if (recording) onStop else onStart)
-            .semantics { contentDescription = if (recording) "Stop" else "Add tasks by voice" },
-        contentAlignment = Alignment.Center,
-    ) {
-        TalktoOrb(level, Modifier.fillMaxSize(), mode = if (recording) OrbMode.Listening else OrbMode.Idle, animate = recording && !reduced)
-        if (recording) Icon(Lucide.Square, null, Modifier.size(20.dp), tint = Color.White)
+private fun BoxScope.RecordingStage(
+    glass: dev.chrisbanes.haze.HazeState, recording: Boolean, level: Float, seconds: Int, text: String, modelNote: app.talkto.voice.VoiceController.ModelNote?, reduced: Boolean,
+    onStart: () -> Unit, onStop: () -> Unit, below: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val p by animateFloatAsState(if (recording) 1f else 0f, if (reduced) tween(150) else Motion.weighty(), label = "tasks-stage")
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    var slot by remember { mutableStateOf<Offset?>(null) }
+    val fly = if (reduced) 0f else p
+    Box(Modifier.matchParentSize().onGloballyPositioned { origin = it.positionInRoot(); box = it.size }) {
+        if (p > 0.001f) Box(
+            Modifier.fillMaxSize().graphicsLayer { alpha = p.coerceIn(0f, 1f) }.glass(glass, strength = 0.35f, blur = 28).background(scheme.surface.copy(alpha = 0.55f))
+                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}).testTag("tasks-recording-scrim"),
+        )
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            below()
+            Box(
+                Modifier.size(80.dp).clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).onGloballyPositioned { slot = it.boundsInRoot().center },
+            )
+        }
+        slot?.let { c ->
+            val rest = with(density) { 64.dp.toPx() }
+            val big = with(density) { 220.dp.toPx() }
+            val size = rest + (big - rest) * fly
+            val home = c - origin
+            val middle = Offset(box.width / 2f, box.height * 0.36f)
+            val centre = androidx.compose.ui.geometry.lerp(home, middle, fly)
+            Box(
+                Modifier.offset { IntOffset((centre.x - size / 2).roundToInt(), (centre.y - size / 2).roundToInt()) }.size(with(density) { size.toDp() }).clip(CircleShape)
+                    .testTag(if (recording) "tasks-orb" else "tasks-mic")
+                    .clickable(onClickLabel = stringResource(if (recording) R.string.tasks_stop else R.string.tasks_mic), onClick = if (recording) onStop else onStart)
+                    .semantics { contentDescription = if (recording) "Stop" else "Add tasks by voice" },
+            ) { TalktoOrb(level, Modifier.fillMaxSize(), mode = if (recording) OrbMode.Listening else OrbMode.Idle, animate = recording && !reduced) }
+            // the words sit where the orb ends up, so with reduced motion (the orb stays down) they and Stop are still on screen
+            if (p > 0.001f) Column(
+                Modifier.fillMaxWidth().padding(horizontal = 32.dp).offset { IntOffset(0, (middle.y + big / 2 + with(density) { 16.dp.toPx() }).roundToInt()) }.graphicsLayer { alpha = p.coerceIn(0f, 1f) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("%d:%02d".format(seconds / 60, seconds % 60), fontFamily = TalktoMono, fontSize = 15.sp, color = scheme.onSurfaceVariant)
+                app.talkto.ui.voice.VoiceModelChip(modelNote, scheme.onSurfaceVariant)
+                Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("tasks-live-panel"), contentAlignment = Alignment.Center) {
+                    Text(
+                        text.ifBlank { stringResource(R.string.tasks_listening) }, Modifier.testTag("tasks-live-text"), maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.StartEllipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge, color = if (text.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
+                    )
+                }
+                Surface(
+                    onClick = onStop, Modifier.heightIn(min = 48.dp).testTag("tasks-stop"), shape = CircleShape, color = scheme.inverseSurface, contentColor = scheme.inverseOnSurface,
+                ) {
+                    Row(Modifier.padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(14.dp).background(scheme.inverseOnSurface, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+                        Text(stringResource(R.string.tasks_stop), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A spoken change that needs an answer: which task it meant, or whether to keep the words as a new task. */
+@Composable
+private fun WhichPanel(p: TaskCapture.Pending, vm: TasksViewModel, onGone: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().testTag("tasks-which"), shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainerHigh) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                stringResource(if (p.needsTime) R.string.tasks_which_time else if (p.candidates.isEmpty()) R.string.tasks_which_none else R.string.tasks_which, p.phrase),
+                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface,
+            )
+            if (!p.needsTime) p.candidates.forEach { t ->
+                TextButton({ vm.choose(p, t); onGone() }, Modifier.fillMaxWidth().testTag("tasks-which-${t.id}")) { Text(t.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!p.needsTime && p.alone) TextButton({ vm.addAsNew(p); onGone() }, Modifier.testTag("tasks-which-new")) { Text(stringResource(R.string.tasks_which_new)) }
+                TextButton(onGone, Modifier.testTag("tasks-which-dismiss")) { Text(stringResource(R.string.dialog_cancel)) }
+            }
+        }
     }
 }
 

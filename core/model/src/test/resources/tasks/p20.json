@@ -1,0 +1,12 @@
+{
+ "lang": "en",
+ "transcript": "Get snacks, e.g. chips and nuts, at 6 p.m. today.",
+ "tasks": [
+  {
+   "title": "Get snacks, e.g. chips and nuts",
+   "due": "2026-12-16T18:00",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "lang": "en",
+ "transcript": "Send the slides at 5 p.m. Call Sara tomorrow.",
+ "tasks": [
+  {
+   "title": "Send the slides",
+   "due": "2026-12-16T17:00",
+   "remind": false,
+   "repeat": null
+  },
+  {
+   "title": "Call Sara",
+   "due": "2026-12-17",
+   "remind": false,
+   "repeat": null
+  }
+ ]
+}

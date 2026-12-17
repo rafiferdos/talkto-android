@@ -19,18 +19,20 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 
 /** One utterance with what it means, written by hand from the meaning (not from what the code gives). */
-data class EvalCase(val id: String, val lang: String, val transcript: String, val tasks: List<Expected>) {
+data class EvalCase(val id: String, val lang: String, val transcript: String, val tasks: List<Expected>, val reply: String? = null) {
     data class Expected(val title: String, val due: String?, val remind: Boolean, val repeat: String?)
 
     companion object {
         val ids = (1..25).map { "e%02d".format(it) } + (1..15).map { "b%02d".format(it) }
+        /** Written the way engines punctuate (capitals, full stops, "5 p.m."); some carry a model reply to read instead of the plain reader. */
+        val punctuated = (1..20).map { "p%02d".format(it) }
         fun load(id: String): EvalCase {
             val text = EvalCase::class.java.getResourceAsStream("/tasks/$id.json")!!.readBytes().toString(Charsets.UTF_8)
             val o = Json.parseToJsonElement(text).jsonObject
             return EvalCase(id, o["lang"]!!.jsonPrimitive.content, o["transcript"]!!.jsonPrimitive.content, (o["tasks"] as JsonArray).map {
                 val t = it as JsonObject
                 Expected(t["title"]!!.jsonPrimitive.content, t["due"]?.jsonPrimitive?.contentOrNull, t["remind"]!!.jsonPrimitive.boolean, t["repeat"]?.jsonPrimitive?.contentOrNull)
-            })
+            }, o["reply"]?.jsonPrimitive?.contentOrNull)
         }
     }
 }
@@ -88,6 +90,18 @@ class TaskEvalTest {
         assertEquals(0, s.wrongReminders)
         // measured: count 92.5, title 97.7, time 100, repeat 100; the misses are a non-task said aloud (e20, b11) and "আর" (and) used inside one task (b08)
         assertTrue(s.count >= 90.0 && s.title >= 95.0 && s.due >= 95.0 && s.repeat >= 95.0, s.toString())
+    }
+}
+
+/** P1: the 20 fixtures a real engine produces (capitals, full stops, "5 p.m.", "17.00", "half past five"); every one must come out exactly as meant. */
+class PunctuatedEvalTest {
+    @Test fun `punctuated speech reads exactly`() {
+        val cases = EvalCase.punctuated.map(EvalCase::load)
+        val log = mutableListOf<String>()
+        val s = Eval.score(cases, { c -> if (c.reply != null) TaskExtraction.fromReply(c.reply, c.transcript, Eval.now).orEmpty() else TaskExtraction.fallback(c.transcript, Eval.now) }) { log += it }
+        println("PUNCTUATED: $s")
+        assertEquals(20, cases.size)
+        assertTrue(s.countOk == 20 && s.titleOk == s.tasks && s.dueOk == s.tasks && s.repeatOk == s.tasks && s.reminderOk == 20, s.toString() + "\n" + log.joinToString("\n"))
     }
 }
 

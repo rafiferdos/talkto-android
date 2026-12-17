@@ -1,0 +1,13 @@
+{
+ "lang": "en",
+ "transcript": "Send the invoice on Friday.",
+ "tasks": [
+  {
+   "title": "Send the invoice",
+   "due": "2026-12-18",
+   "remind": false,
+   "repeat": null
+  }
+ ],
+ "reply": "{\"tasks\": [{\"title\": \"Send the invoice\", \"when_phrase\": \"next week sometime\", \"remind_phrase\": \"\", \"repeat\": \"\", \"priority\": 0, \"steps\": []}]}"
+}

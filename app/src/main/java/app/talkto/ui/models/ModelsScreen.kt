@@ -92,7 +92,7 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
             item { Tabs(tab, vm) }
             if (tab == 0) {
                 item { LanguageSwitch(language, vm) }
-                item { InUse(page.inUse, page.switchTo, vm) }
+                item { InUse(page.inUse, page.switchTo, vm, page.auto) }
                 item { MeasureRow(vm) }
                 if (page.sections.isEmpty()) item { Text(stringResource(R.string.models_no_match), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 for ((section, rows) in page.sections) {
@@ -142,11 +142,19 @@ private val monoLabel = TextStyle(fontFamily = TalktoMono, fontSize = 11.sp, fon
 
 /** The model that hears the next recording: a ruled block, not a card. */
 @Composable
-private fun InUse(row: ModelRow?, others: List<ModelRow>, vm: ModelsViewModel) {
+private fun InUse(row: ModelRow?, others: List<ModelRow>, vm: ModelsViewModel, auto: AutoBanner? = null) {
     val scheme = MaterialTheme.colorScheme
     HorizontalDivider(Modifier.padding(top = 12.dp), color = ruleColor())
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).testTag("models-inuse"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.models_inuse_label), style = monoLabel, color = scheme.onSurfaceVariant)
+        if (auto != null) {
+            // Auto decides while it is on: say so, and offer the way back to the user's own pick
+            val profile = stringResource(if (auto.profile == "speed") R.string.models_auto_speed else R.string.models_auto_quality)
+            Column(Modifier.testTag("models-auto-banner"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (auto.choosing != null) stringResource(R.string.models_auto_choosing, profile, auto.choosing) else stringResource(R.string.models_auto_none, profile), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+                TextButton({ vm.useOwnChoice() }, Modifier.testTag("models-auto-own")) { Text(stringResource(R.string.models_auto_own)) }
+            }
+        }
         if (row == null) {
             Text(stringResource(R.string.models_inuse_none), Modifier.testTag("models-inuse-none"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         } else {

@@ -197,6 +197,32 @@ class ModelsScreenTest {
         assertEquals("kitten-asr-tiny", store.selected)
     }
 
+    @Test fun Use_while_Auto_is_on_turns_Auto_off_so_the_next_recording_uses_the_pick_and_the_banner_says_Auto_is_choosing() {   // 0.8 P1
+        install("kitten-asr-small-enhanced"); install("kitten-asr-tiny")
+        store.selected = "kitten-asr-small-enhanced"; store.autoProfile = "quality"
+        show("en")
+        compose.waitUntil(3_000) { exists("models-auto-banner") }
+        compose.onNodeWithTag("models-auto-banner").assertExists()
+        val autoPick = (store.resolve("en") as ModelStore.Pick.Auto).id
+        val other = if (autoPick == "kitten-asr-tiny") "kitten-asr-small-enhanced" else "kitten-asr-tiny"   // Auto may pick either on this phone: Use the other one
+        scrollTo("model-card-$other")
+        compose.onNodeWithTag("use-$other").performClick()
+        compose.waitUntil(3_000) { store.selected == other }
+        assertEquals("manual", store.autoProfile)
+        assertEquals(other, store.active("en"))
+        compose.waitUntil(3_000) { !exists("models-auto-banner") }
+    }
+
+    @Test fun the_banner_action_gives_the_choice_back() {
+        install("kitten-asr-small-enhanced")
+        store.selected = null; store.autoProfile = "speed"
+        show("en")
+        compose.waitUntil(3_000) { exists("models-auto-own") }
+        compose.onNodeWithTag("models-auto-own").performClick()
+        compose.waitUntil(3_000) { store.autoProfile == "manual" }
+        assertEquals("kitten-asr-small-enhanced", store.selected)   // nothing of its own was chosen: the model Auto was using becomes the choice
+    }
+
     @Test fun the_cleanup_tab_still_lists_cleanup_models() {
         show("en")
         compose.onNodeWithTag("models-tab-1").performClick()
