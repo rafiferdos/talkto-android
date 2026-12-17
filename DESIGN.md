@@ -210,7 +210,7 @@ Lucide, 14 to 22dp, tinted onSurfaceVariant by default.
 Under 300ms for UI motion (rise 220ms, fade 150ms, exit 140ms, ease-out cubic-bezier(0.2, 0, 0, 1)); springs for what has weight (damping 0.8, stiffness 500); nothing grows from zero scale (pop starts at 92%); Material Expressive motion scheme, standard when animations are removed.
 
 ### Format bar, task row, model row, settings row (0.7)
-Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above the keyboard with grouped Lucide buttons (active = accent icon on a 16% accent container). A task row is a ruled row: 24dp neutral check circle, title, a meta line (mono due chip, `Bell`, `Repeat`, steps count, `!` to `!!!`); done is neutral, never accent. A model row is a ruled row with three neutral meters (accuracy, speed, size, mono values; an unmeasured value shows "not measured", never a guess). A settings category is a ruled row with a 22dp Lucide icon, title, summary and chevron.
+Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above the keyboard with grouped Lucide buttons (active = accent icon on a 16% accent container). A task row is a ruled row: 24dp neutral check circle, title, a meta line (mono due chip, `Bell`, `Repeat`, sub-task count, `p1` to `p3`, labels, deadline); done is neutral, never accent. A model row is a ruled row with three neutral meters (accuracy, speed, size, mono values; an unmeasured value shows "not measured", never a guess). A settings category is a ruled row with a 22dp Lucide icon, title, summary and chevron.
 
 ## Themes (0.7)
 

@@ -15,10 +15,10 @@ Several effects are separated by `;`.
 | quick-add-marks | #project, @label, priority in one sentence | done | add book flights to project Work label travel priority 1 | Book flights.project=Work; Book flights~travel; Book flights.priority=3 | QuickAddTest.typed_marks_are_read_and_taken_out_of_the_title |
 | complete | Complete a task | done | mark call mom as done | done=Call mom | TasksParityTest.complete_and_undo |
 | reopen | Reopen a completed task | done | reopen pay rent | open=Pay rent | TodoistParityTest.every_done_row_does_what_it_says |
-| delete | Delete a task | done | delete the task water the plants | gone=Water the plants | TasksParityTest.priority_and_delete_then_undo |
+| delete | Delete a task | done | delete the task water the plants | gone=Water the plants | VoiceGrammarTest.a_task_is_deleted_by_voice |
 | rename | Edit a task's title | done | rename call mom to call dad | added=Call dad; gone=Call mom | TasksParityTest.edit_a_task |
 | description | Task description | done | add a note to call mom: ask about the visit | Call mom.detail=Ask about the visit | VoiceGrammarTest.the_new_frames_read_as_edits |
-| reschedule | Reschedule | done | move call mom to friday | Call mom.due=2026-12-18 | TasksParityTest.a_reminder_before_the_due_time |
+| reschedule | Reschedule | done | move call mom to friday | Call mom.due=2026-12-18 | VoiceGrammarTest.a_task_is_moved_to_a_day_by_voice |
 | priority | Priorities p1 to p4 | done | make call mom priority 1 | Call mom.priority=3 | TaskEngineTest.priorities_and_labels |
 | subtasks | Sub-tasks | done | add a sub-task to call mom: find the number | subtasks:Call mom=1 | TasksParityTest.a_sub_task_and_a_comment |
 | comments | Comments, typed or spoken (audio kept) | done | comment on call mom: she is away till five | comments:Call mom=1 | TasksParityTest.a_sub_task_and_a_comment |

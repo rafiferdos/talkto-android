@@ -169,6 +169,9 @@ class VoiceGrammarTest {
     private val bn = P2.board.copy(tasks = P2.board.tasks + Task(9, "রিপোর্ট লেখা", dueAt = P2.ms(12, 16, 18), dueHasTime = true, createdAt = 9))
     private fun said(text: String) = P2.run(text, bn).board.titled("রিপোর্ট লেখা")
 
+    @Test fun bangla_show_upcoming() { assertEquals("upcoming", P2.run("আসছে কাজ দেখাও").view?.key) }
+    @Test fun a_task_is_moved_to_a_day_by_voice() { assertEquals(P2.ms(12, 18), P2.run("move call mom to friday").board.titled("Call mom").dueAt) }
+    @Test fun a_task_is_deleted_by_voice() { assertNull(P2.run("delete the task water the plants").board.tasks.firstOrNull { it.title == "Water the plants" }) }
     @Test fun bangla_label() { assertEquals(listOf("অফিস"), said("রিপোর্ট লেখা তে অফিস লেবেল দাও").labels) }
     @Test fun bangla_sub_task() { assertEquals(1, P2.run("রিপোর্ট লেখা তে সাবটাস্ক যোগ করো: তথ্য আনা", bn).board.subtasks(9).size) }
     @Test fun bangla_duration() { assertEquals(30, said("রিপোর্ট লেখা ৩০ মিনিট লাগবে").durationMin) }

@@ -137,7 +137,7 @@ class TasksShotsTest {
         val (_, vm) = show()
         runBlocking {
             val capture = TaskCapture(VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(), store, settings, CleanupService(settings, store, UnavailableLocalCleanup)), TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict, settings)
-            for (line in listOf("create project Home", "create section Kitchen in project Home", "add paint the door to project Home label diy priority 1", "add fix the tap to project Home section Kitchen"))
+            for (line in listOf("create project Home", "create section Kitchen in project Home", "add paint the door to project Home label diy priority 1 tomorrow", "add fix the tap to project Home section Kitchen today"))
                 capture.add(line, plain = true)
         }
         val home = runBlocking { tasks.board() }.projectNamed("Home")!!

@@ -400,6 +400,11 @@ private fun MonthCalendar(p: Project, s: PageScope) {
             Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             TextButton({ month = month.plusMonths(1) }, Modifier.testTag("calendar-next")) { Text("›") }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            java.time.DayOfWeek.entries.forEach {
+                Text(it.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()), Modifier.weight(1f), fontFamily = TalktoMono, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
         val blanks = month.atDay(1).dayOfWeek.value - 1   // Monday first
         val cells = List<LocalDate?>(blanks) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
         cells.chunked(7).forEach { week ->
