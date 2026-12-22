@@ -44,8 +44,8 @@ class BubbleMathTest {
 
     @Test
     fun `the menu offers the start action the tap does not do, then Live type and Hide`() {
-        assertEquals(listOf(BubbleMath.MenuRow.Note, BubbleMath.MenuRow.LiveType, BubbleMath.MenuRow.Hide), BubbleMath.menuRows("dictate"))
-        assertEquals(listOf(BubbleMath.MenuRow.Dictate, BubbleMath.MenuRow.LiveType, BubbleMath.MenuRow.Hide), BubbleMath.menuRows("note"))
-        assertEquals(3 * 48 + 16, BubbleMath.menuHeightDp(BubbleMath.menuRows("dictate").size))
+        assertEquals(listOf(BubbleMath.MenuRow.Note, BubbleMath.MenuRow.LiveType, BubbleMath.MenuRow.Meeting, BubbleMath.MenuRow.Hide), BubbleMath.menuRows("dictate"))
+        assertEquals(listOf(BubbleMath.MenuRow.Dictate, BubbleMath.MenuRow.LiveType, BubbleMath.MenuRow.Meeting, BubbleMath.MenuRow.Hide), BubbleMath.menuRows("note"))
+        assertEquals(4 * 48 + 16, BubbleMath.menuHeightDp(BubbleMath.menuRows("dictate").size))
     }
 }

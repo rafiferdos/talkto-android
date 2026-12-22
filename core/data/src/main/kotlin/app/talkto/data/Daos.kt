@@ -127,3 +127,48 @@ interface DictationDao {
     @Query("SELECT * FROM words ORDER BY find COLLATE NOCASE") suspend fun words(): List<WordRow>
     @Query("SELECT COUNT(*) FROM words WHERE find = :find AND id != :exceptId") suspend fun wordClashes(find: String, exceptId: Long): Int
 }
+
+/** Each write names its columns: the work in the background and the open page change the same meeting at the same time. */
+@Dao
+interface MeetingDao {
+    @Insert suspend fun insert(row: MeetingRow): Long
+    @Insert suspend fun insertSegments(rows: List<MeetingSegmentRow>): List<Long>
+    @Insert suspend fun insertMark(row: MeetingMarkRow): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putSpeaker(row: MeetingSpeakerRow)
+
+    @Query("SELECT * FROM meetings WHERE id = :id") suspend fun get(id: Long): MeetingRow?
+    @Query("SELECT id FROM meetings WHERE uid = :uid") suspend fun idOf(uid: String): Long?
+    @Query("SELECT * FROM meetings ORDER BY created_at DESC, id DESC") suspend fun all(): List<MeetingRow>
+    @Query("""SELECT * FROM meetings WHERE title LIKE :p ESCAPE '\' OR notes LIKE :p ESCAPE '\' OR summary LIKE :p ESCAPE '\' OR app LIKE :p ESCAPE '\'
+        OR id IN (SELECT meeting_id FROM meeting_segments WHERE text LIKE :p ESCAPE '\') OR id IN (SELECT meeting_id FROM meeting_speakers WHERE name LIKE :p ESCAPE '\')
+        OR id IN (SELECT meeting_id FROM meeting_marks WHERE note LIKE :p ESCAPE '\') ORDER BY created_at DESC, id DESC""")
+    suspend fun search(p: String): List<MeetingRow>
+    @Query("SELECT * FROM meeting_segments WHERE meeting_id = :id ORDER BY start_ms, id") suspend fun segments(id: Long): List<MeetingSegmentRow>
+    @Query("SELECT * FROM meeting_speakers WHERE meeting_id = :id") suspend fun speakers(id: Long): List<MeetingSpeakerRow>
+    @Query("SELECT * FROM meeting_marks WHERE meeting_id = :id ORDER BY at_ms, id") suspend fun marks(id: Long): List<MeetingMarkRow>
+    @Query("SELECT * FROM meetings WHERE status IN ('Waiting', 'Working') OR (status = 'Ready' AND step = 'Better') ORDER BY created_at, id") suspend fun unfinished(): List<MeetingRow>
+    @Query("SELECT * FROM meetings WHERE status = 'Recording'") suspend fun cutOff(): List<MeetingRow>
+    @Query("SELECT * FROM meetings WHERE audio_path IS NOT NULL AND created_at < :before AND status = 'Ready'") suspend fun withAudioBefore(before: Long): List<MeetingRow>
+    @Query("SELECT COUNT(*) FROM meeting_segments WHERE meeting_id = :id AND text IS NULL") suspend fun linesLeft(id: Long): Int
+    @Query("SELECT parts FROM meetings WHERE id = :id") suspend fun parts(id: Long): String?
+
+    @Query("UPDATE meetings SET title = :title, updated_at = :now WHERE id = :id") suspend fun setTitle(id: Long, title: String, now: Long)
+    @Query("UPDATE meetings SET notes = :notes, updated_at = :now WHERE id = :id") suspend fun setNotes(id: Long, notes: String, now: Long)
+    @Query("UPDATE meetings SET language = :language WHERE id = :id") suspend fun setLanguage(id: Long, language: String)
+    @Query("UPDATE meetings SET duration_ms = :ms, audio_path = :audio WHERE id = :id") suspend fun setAudio(id: Long, audio: String?, ms: Long)
+    @Query("UPDATE meetings SET status = :status, step = :step, tries = :tries, error = :error WHERE id = :id") suspend fun setProgress(id: Long, status: String, step: String, tries: Int, error: String?)
+    @Query("UPDATE meetings SET speech_model = :model WHERE id = :id") suspend fun setSpeechModel(id: Long, model: String?)
+    @Query("UPDATE meetings SET parts = :parts WHERE id = :id") suspend fun setParts(id: Long, parts: String?)
+    @Query("UPDATE meetings SET summary = :summary, summary_edited = :edited, offer = :offer, updated_at = :now WHERE id = :id") suspend fun setSummary(id: Long, summary: String?, edited: Boolean, offer: String?, now: Long)
+    @Query("UPDATE meeting_segments SET text = :text, language = :language WHERE id = :id") suspend fun setText(id: Long, text: String, language: String?)
+    @Query("UPDATE meeting_segments SET language = :language WHERE id = :id") suspend fun setLineLanguage(id: Long, language: String)
+    @Query("UPDATE meeting_segments SET mark = :mark WHERE id = :id") suspend fun setMark(id: Long, mark: String?)
+    @Query("UPDATE meeting_segments SET speaker = :speaker WHERE id = :id") suspend fun setSpeaker(id: Long, speaker: Int)
+    @Query("UPDATE meeting_segments SET speaker = :into WHERE meeting_id = :id AND speaker = :from") suspend fun moveSpeaker(id: Long, from: Int, into: Int)
+    @Query("UPDATE meeting_marks SET note = :note WHERE id = :id") suspend fun setMarkNote(id: Long, note: String?)
+
+    @Query("DELETE FROM meeting_segments WHERE meeting_id = :id") suspend fun deleteSegments(id: Long)
+    @Query("DELETE FROM meeting_speakers WHERE meeting_id = :id AND speaker = :speaker") suspend fun deleteSpeaker(id: Long, speaker: Int)
+    @Query("DELETE FROM meeting_marks WHERE id = :id") suspend fun deleteMark(id: Long)
+    @Query("DELETE FROM meetings WHERE id = :id") suspend fun delete(id: Long)
+}

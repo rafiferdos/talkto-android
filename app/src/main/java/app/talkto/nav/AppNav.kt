@@ -47,10 +47,14 @@ object Routes {
     const val HOME = "home"
     const val LABELS = "labels/edit"
     const val MODELS = "models"
-    const val SETTINGS = "settings"
+    const val SETTINGS = "settings?page={page}"
+    fun settings(page: String = "") = "settings?page=$page"
     const val HISTORY = "history"
     const val WORDS = "words"
     const val LIVE = "live"
+    const val MEETINGS = "meetings"
+    const val MEETING = "meeting/{id}"
+    fun meeting(id: Long) = "meeting/$id"
     const val TASKS = "tasks?open={open}"
     fun tasks(open: Long = 0) = "tasks?open=$open"
     const val NOTE = "note/{id}?kind={kind}&label={label}"
@@ -86,6 +90,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 onRequestHandled()
             }
             is app.talkto.LaunchRequest.OpenTask -> { nav.navigate(Routes.tasks(request.id)) { launchSingleTop = true }; onRequestHandled() }
+            is app.talkto.LaunchRequest.OpenMeeting -> { nav.navigate(if (request.id == 0L) Routes.MEETINGS else Routes.meeting(request.id)) { launchSingleTop = true }; onRequestHandled() }
             is app.talkto.LaunchRequest.OpenNote -> { nav.navigate(Routes.note(request.id)); onRequestHandled() }
             null -> Unit
         }
@@ -97,7 +102,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
     val reduced = app.talkto.design.LocalReducedMotion.current
     val ms = 260
     val touched = androidx.compose.runtime.remember { TouchedAt() }
-    fun grows(route: String?) = !reduced && (route == Routes.LIVE || route == Routes.NOTE)
+    fun grows(route: String?) = !reduced && (route == Routes.LIVE || route == Routes.NOTE || route == Routes.MEETING)
     NavHost(
         nav, startDestination = if (settings.onboarded) Routes.HOME else Routes.ONBOARDING,
         modifier = Modifier.pointerInput(Unit) {
@@ -128,10 +133,11 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 onEditLabels = { nav.navigate(Routes.LABELS) },
                 onVoice = { startVoice() },
                 onModels = { nav.navigate(Routes.MODELS) },
-                onSettings = { nav.navigate(Routes.SETTINGS) },
+                onSettings = { nav.navigate(Routes.settings()) },
                 onHistory = { nav.navigate(Routes.HISTORY) },
                 onWords = { nav.navigate(Routes.WORDS) },
                 onTasks = { nav.navigate(Routes.tasks()) { launchSingleTop = true } },
+                onMeetings = { nav.navigate(Routes.MEETINGS) { launchSingleTop = true } },
             )
         }
         composable(Routes.LIVE) {
@@ -151,10 +157,12 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
         ) { entry ->
             app.talkto.ui.tasks.TasksRoute(onBack = { back() }, openTask = entry.arguments?.getLong("open") ?: 0L)
         }
+        composable(Routes.MEETINGS) { app.talkto.ui.meeting.MeetingsScreen(onBack = { back() }, onOpen = { nav.navigate(Routes.meeting(it)) { launchSingleTop = true } }, onSettings = { nav.navigate(Routes.settings("notetaker")) }) }
+        composable(Routes.MEETING, arguments = listOf(navArgument("id") { type = NavType.LongType })) { app.talkto.ui.meeting.MeetingScreen(onBack = { back() }, onModels = { nav.navigate(Routes.MODELS) }) }
         composable(Routes.LABELS) { EditLabelsScreen(onBack = { back() }) }
-        composable(Routes.HISTORY) { HistoryScreen(onBack = { back() }, onSettings = { nav.navigate(Routes.SETTINGS) }) }
+        composable(Routes.HISTORY) { HistoryScreen(onBack = { back() }, onSettings = { nav.navigate(Routes.settings()) }) }
         composable(Routes.WORDS) { WordListScreen(onBack = { back() }) }
-        composable(Routes.SETTINGS) { SettingsScreen(onBack = { back() }, onModels = { nav.navigate(Routes.MODELS) }) }
+        composable(Routes.SETTINGS, arguments = listOf(navArgument("page") { type = NavType.StringType; defaultValue = "" })) { e -> SettingsScreen(onBack = { back() }, onModels = { nav.navigate(Routes.MODELS) }, open = e.arguments?.getString("page")?.ifEmpty { null }) }
         composable(Routes.MODELS) { ModelsScreen(onBack = { back() }) }
         composable(
             Routes.NOTE,
@@ -164,7 +172,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 navArgument("label") { type = NavType.StringType; defaultValue = "" },
             ),
         ) {
-            EditorScreen(onBack = { back() }, onVoice = { id -> startVoice.append(id) }, onSettings = { nav.navigate(Routes.SETTINGS) }, onMakeTasks = { text ->
+            EditorScreen(onBack = { back() }, onVoice = { id -> startVoice.append(id) }, onSettings = { nav.navigate(Routes.settings()) }, onMakeTasks = { text ->
                 scope.launch {
                     val made = makeTasks.make(text)
                     if (made is app.talkto.tasks.TaskCapture.Status.Added) nav.navigate(Routes.tasks()) { launchSingleTop = true }

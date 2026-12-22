@@ -62,6 +62,9 @@ class ModelDownloads @Inject constructor(private val store: ModelStore, private 
 
 data class CleanupRow(val model: CleanupModel, val installed: Boolean, val progress: Float?, val error: String?, val chosen: Boolean, val auto: Boolean)
 
+/** One model of the Notetaker and what it does there ([job] is a string resource). */
+data class MeetingModelRow(val job: Int, val packId: String, val name: String, val mb: Int, val installed: Boolean, val progress: Float?, val error: String?, val tooBig: Boolean)
+
 /** One card on the Models page: the model, where it stands, and its three meters (accuracy, speed, size) for the language the page is showing. */
 data class ModelRow(
     val info: ModelInfo, val installed: Boolean, val progress: Float?, val inUse: Boolean, val error: String?, val supported: Boolean, val partial: Boolean,
@@ -93,6 +96,12 @@ class ModelsViewModel @Inject constructor(
         val auto = CleanupModels.pick(CleanupHardware.totalMb, settings.language).id
         CleanupModels.all.filter { it.offered(CleanupHardware.totalMb) || choice == it.id }.map { m -> val id = CleanupPacks.idOf(m); CleanupRow(m, store.isInstalled(id), prog[id], err[id], choice == m.id, m.id == auto) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val meeting = app.talkto.meeting.MeetingModels(store, settings)
+    /** What the Notetaker uses, one row per job. */
+    val meetingRows: StateFlow<List<MeetingModelRow>> = combine(downloads.progress, downloads.errors, downloads.changes, store.changes) { prog, err, _, _ ->
+        meeting.jobs().map { j -> MeetingModelRow(j.job, j.packId, j.name, j.mb, store.isInstalled(j.packId), prog[j.packId], err[j.packId], j.tooBig) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun downloadCleanup(m: CleanupModel) = downloads.start(CleanupPacks.idOf(m))
     fun cancelCleanup(m: CleanupModel) = downloads.cancel(CleanupPacks.idOf(m))
     fun removeCleanup(m: CleanupModel) { downloads.remove(CleanupPacks.idOf(m)); if (settings.cleanupModel == m.id) { settings.cleanupModel = "auto"; cleanupChoice.value = "auto" } }

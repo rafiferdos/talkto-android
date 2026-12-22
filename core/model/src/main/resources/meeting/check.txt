@@ -1,0 +1,6 @@
+You get a numbered list of possible tasks from a meeting. Decide which ones are real.
+
+A real task is work that a person still has to do after the meeting is over, like sending, buying, booking, calling, writing, preparing or finding out something.
+Not real: what people did in the room (drawing, sitting down, holding a pen, starting a topic, showing slides, ending the meeting), what they thought, wondered, considered or suggested, and what they already know or have.
+
+Write only the numbers of the real tasks, separated by commas. If none is real, write NONE.

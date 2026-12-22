@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" android:maxSdkVersion="34" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -16,6 +18,14 @@
     <!-- Task reminders: on-time alarms need the "Alarms & reminders" permission, which the person grants (see docs/deviations.md); without it they may be a few minutes late. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- To name the app a call is in. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:name=".TalktoApp"
@@ -157,5 +167,23 @@
             android:name=".voice.RecordingService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- The notetaker: records a meeting (microphone), then reads it (media processing; Android 14 and older call that data sync). -->
+        <service
+            android:name=".meeting.MeetingService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaProcessing|dataSync" />
+        <service
+            android:name=".meeting.MeetingJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Invisible and instant, like VoiceTrampolineActivity: a tap on the orb or a notification may start the microphone only from a visible window. -->
+        <activity
+            android:name=".meeting.MeetingStartActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Talkto.Trampoline" />
     </application>
 </manifest>

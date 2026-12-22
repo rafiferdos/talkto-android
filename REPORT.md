@@ -19,6 +19,42 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 1.0.0 added (Notetaker)
+- **Notetaker:** records a meeting for up to four hours straight to disk and writes it down on the phone: speakers, words, then a summary that comes first on the page, with decisions, actions, open questions and key points. Every statement plays the moment it came from; important lines are coloured; actions go to Tasks after a look.
+- **It notices meetings:** calls (when a call app takes the phone into call mode) and calendar meetings. The floating orb shows "Meeting detected", a tap opens one blurred card, and nothing is recorded without a tap. "Never for this app" is remembered. When the call ends it offers to stop.
+- **When it works is yours:** quick now and better later, only when the phone is free, only on the charger, or on "Run now", with the memory to keep free. It steps aside for calls, recordings, dictation, heat and a low battery, and says what it is waiting for.
+- **Home:** the dock is Notetaker, orb, Tasks; the new-note button is a round plus apart at the right.
+- **Models page:** a Notetaker tab with one model per job.
+
+### Measured on the Redmi K50i, 2026-12-22 and 23
+Times, memory and accuracy: `docs/results/meeting-eval.md`. Calls: `docs/results/call-recording.md`. In short: a 60.8 minute recording was written down and summarised in 9 min 45 s with at least 672 MB left free.
+
+| Survives | Result |
+|---|---|
+| App crashed while the summary was being written | came back by itself and went on from the saved part (18 %, later 27 %) |
+| App crashed while telling speakers apart, and while writing down the words | nothing brought it back at first; now a job at Android's scheduler does (started by hand in the test, it is due after ten minutes). The words went on at line 177 of 243, and both meetings ended complete |
+| The scheduler's safety job fired twice during a running recording (emulator) | the recording went on without a gap and the job stayed ready; a crash after that was repaired by it |
+| App crashed seven seconds into a recording | the seven seconds were kept and read |
+| Ten minutes of recording with the screen locked, the phone told it had no charger and in its deep sleep | 611.7 s kept of 612 s by the clock; Android's own estimate of the battery used is 1 mAh |
+| "Only when the phone is free", 17.5 minutes of sound | started by the scheduler, not by a tap, with 512 MB to keep free; the summary followed the two crashes above |
+| Recording started while the summary model was answering | recording ran within a second; the model's memory was free about two seconds later |
+| Dictation started while the summary model was answering | dictation started at once; the summary went on after it |
+
+Frames finished within 8 ms on the optimised build (target 95 %, as for 0.9):
+
+| | Within 8 ms | 95 % of frames | Slowest | Target |
+|---|---:|---:|---:|---|
+| Start sheet, open and close | 95.8 % | 8 ms | 97 ms | met |
+| Meeting list, scrolling | 90.3 % | 9 ms | 30 ms | missed |
+| Meeting page of an hour (930 lines), scrolling | 71 to 75 % | 11 ms | 20 ms | missed |
+| Orb: pill and card, open and close | 69.5 % | 36 ms | 109 ms | missed |
+
+Android itself counted 41 of 1,527 frames of the meeting page as late (2.7 %). The card's slow frames are its first ones, when its window is made.
+
+Found by these runs and fixed before release: "only when the phone is free" could wait for ever on an 8 GB phone; a crash could leave a meeting unfinished until talkto was opened; the meeting notice was shown twice; overview sentences could miss their link; "I'll press the button" woke the phone every five minutes for nothing; a phone that lost power right after a download or after packing a recording could keep a cut-short file (tried by switching the emulator off hard: the model is now whole or not there); a long meeting's summary left out its end; a recording started during a summary began several seconds late; a recording that began while a crash was being cleaned up could have been deleted; a meeting that ended during a question waited for the next start of the app; the last letters of a title could be lost; the keyboard and the Refine microphone did not know that a meeting was recording.
+
+Not verified: a real call with another person, a real meeting that mixes Bangla and English, the X200, Gemma 4 E4B on a phone with 16 GB.
+
 ## What 0.9.0 changed (0.8 design kept and improved, new orbs, smoothness, heard twice)
 - **Undone:** an OriginOS-styled 0.9 was built, tried and rejected; the 0.8 design is back. Kept from it: one Back per screen, typing never hidden behind the editor's bar, solid bars, the recording notification, the lit Quick Settings tile.
 - **Orbs:** Strands and the nine Kraft looks are gone. Five new ones drawn by our own shaders (Pearl is the default, then Eclipse, Halo, Droplet, Ember) and the seven from Mirage.

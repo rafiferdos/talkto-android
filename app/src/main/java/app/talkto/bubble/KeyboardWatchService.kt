@@ -36,6 +36,9 @@ object KeyboardWatch {
     /** Types [text] into the focused text field of the app in front, at the cursor. False if there is none, or it is a password field. */
     fun insert(text: String): InsertResult = service?.insert(text, null, false) ?: InsertResult.NoField
 
+    /** The app in front, so a call can be named; nothing in its window is read. */
+    fun frontApp(): String? = service?.rootInActiveWindow?.packageName?.toString()
+
     /** The editable, non-password field that has input focus now, or null. */
     fun focusedField(): FieldRef? = service?.focusedRef()
 
@@ -45,10 +48,14 @@ object KeyboardWatch {
 
 /**
  * Tells the bubble when a keyboard is open, so it can show only while you type, and types a finished dictation into the focused field.
+ * With the service on, Android also lets talkto record a meeting while a call runs, and a call can be named after the app in front.
  * It reads window types (is there an input-method window?) and, only to type, the focused field; it never stores or sends anything.
  */
+@dagger.hilt.android.AndroidEntryPoint
 class KeyboardWatchService : AccessibilityService() {
-    override fun onServiceConnected() { KeyboardWatch.service = this; refresh() }
+    @javax.inject.Inject lateinit var meetings: app.talkto.meeting.MeetingWatch
+
+    override fun onServiceConnected() { KeyboardWatch.service = this; refresh(); meetings.start(this) }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) refresh()
@@ -56,7 +63,7 @@ class KeyboardWatchService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    override fun onDestroy() { if (KeyboardWatch.service === this) KeyboardWatch.service = null; KeyboardWatch.set(false); super.onDestroy() }
+    override fun onDestroy() { meetings.stop(this); if (KeyboardWatch.service === this) KeyboardWatch.service = null; KeyboardWatch.set(false); super.onDestroy() }
 
     private fun refresh() { KeyboardWatch.set(windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) }
 

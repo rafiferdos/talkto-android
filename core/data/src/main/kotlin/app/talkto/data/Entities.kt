@@ -190,3 +190,61 @@ data class NoteLabelName(
     @ColumnInfo(name = "note_id") val noteId: Long,
     val name: String,
 )
+
+// ---- meetings (1.0): their own tables; nothing older refers to them ----
+
+@Entity(tableName = "meetings", indices = [Index("uid", unique = true), Index(value = ["created_at"], name = "idx_meetings_created")])
+data class MeetingRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val uid: String,
+    val title: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long,
+    val origin: String,
+    val app: String?,
+    val language: String,
+    @ColumnInfo(name = "audio_path") val audioPath: String?,
+    val status: String,
+    val step: String,
+    val tries: Int,
+    val error: String?,
+    @ColumnInfo(name = "speech_model") val speechModel: String?,
+    /** JSON of [app.talkto.model.MeetingSummary]. */
+    val summary: String?,
+    @ColumnInfo(name = "summary_edited") val summaryEdited: Boolean,
+    val offer: String?,
+    /** The statements of the parts already read, a JSON list per part, so a stopped summary goes on where it was. */
+    val parts: String?,
+    val notes: String,
+)
+
+@Entity(
+    tableName = "meeting_speakers", primaryKeys = ["meeting_id", "speaker"],
+    foreignKeys = [ForeignKey(MeetingRow::class, parentColumns = ["id"], childColumns = ["meeting_id"], onDelete = ForeignKey.CASCADE)],
+)
+data class MeetingSpeakerRow(@ColumnInfo(name = "meeting_id") val meetingId: Long, val speaker: Int, val name: String)
+
+@Entity(
+    tableName = "meeting_segments",
+    foreignKeys = [ForeignKey(MeetingRow::class, parentColumns = ["id"], childColumns = ["meeting_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["meeting_id", "start_ms"])],
+)
+data class MeetingSegmentRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "meeting_id") val meetingId: Long,
+    @ColumnInfo(name = "start_ms") val startMs: Long,
+    @ColumnInfo(name = "end_ms") val endMs: Long,
+    val speaker: Int,
+    /** Null until it was heard. */
+    val text: String?,
+    val language: String?,
+    val mark: String?,
+)
+
+@Entity(
+    tableName = "meeting_marks",
+    foreignKeys = [ForeignKey(MeetingRow::class, parentColumns = ["id"], childColumns = ["meeting_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("meeting_id")],
+)
+data class MeetingMarkRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, @ColumnInfo(name = "meeting_id") val meetingId: Long, @ColumnInfo(name = "at_ms") val atMs: Long, val note: String?)

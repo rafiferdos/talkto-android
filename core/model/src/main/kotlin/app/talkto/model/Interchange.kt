@@ -19,7 +19,7 @@ object Interchange {
     const val FORMAT = "talkto-export-v1"
 
     /** [board] holds the Tasks area; its ids only tie rows of one file together (a task to its project, section and parent). */
-    class Snapshot(val notes: List<Note>, val dictations: List<DictationRecord>, val words: List<WordEntry>, val board: TaskBoard = TaskBoard()) {
+    class Snapshot(val notes: List<Note>, val dictations: List<DictationRecord>, val words: List<WordEntry>, val board: TaskBoard = TaskBoard(), val meetings: List<Meeting> = emptyList()) {
         val tasks get() = board.tasks
     }
 
@@ -31,6 +31,7 @@ object Interchange {
             s.board.sections.mapNotNull { x -> s.board.project(x.projectId)?.let { SectionDto(it.name, x.name, x.sort) } },
             s.board.labels.map { LabelDto(it.name, it.color, it.favorite) },
             s.board.activity.map { a -> ActivityDto(a.kind, a.title, a.at, a.priority, s.board.project(a.projectId)?.name ?: Project.inbox.name) },
+            s.meetings.map(::meetingDto),
         ),
     )
 
@@ -41,7 +42,7 @@ object Interchange {
         val format = (root["format"] as? JsonPrimitive)?.contentOrNull
         require(format == FORMAT) { "unsupported export format: $format" }
         val f = json.decodeFromJsonElement<File>(root)
-        Snapshot(f.notes.map(::note), f.dictations.map(::dictation), f.words.map { WordEntry(it.find, it.replace) }, board(f))
+        Snapshot(f.notes.map(::note), f.dictations.map(::dictation), f.words.map { WordEntry(it.find, it.replace) }, board(f), f.meetings.map(::meeting))
     } catch (e: IllegalArgumentException) {
         throw e                                  // includes SerializationException, which extends it, and the require above
     } catch (e: DateTimeException) {
@@ -53,7 +54,7 @@ object Interchange {
         val notes: List<NoteDto> = emptyList(), val dictations: List<DictationDto> = emptyList(), val words: List<WordDto> = emptyList(),
         val tasks: List<TaskDto> = emptyList(),
         val projects: List<ProjectDto> = emptyList(), val sections: List<SectionDto> = emptyList(), val taskLabels: List<LabelDto> = emptyList(),
-        val activity: List<ActivityDto> = emptyList(),
+        val activity: List<ActivityDto> = emptyList(), val meetings: List<MeetingDto> = emptyList(),
     )
 
     @Serializable private class ProjectDto(val name: String, val color: String = "grey", val favorite: Boolean = false, val archived: Boolean = false, val parent: String? = null, val view: String = "list", val sort: Int = 0)
@@ -94,6 +95,23 @@ object Interchange {
         val model: String = "", val audioPath: String? = null, val latencyMs: Long = 0, val status: String = "ok", val error: String? = null,
         val enrichText: String? = null, val origin: String = "app",
     )
+
+    /** The line ids tie the summary to its lines inside this file only. */
+    @Serializable private class LineDto(val id: Long, val startMs: Long, val endMs: Long, val speaker: Int, val text: String? = null, val language: String? = null, val mark: String? = null)
+    @Serializable private class MarkDto(val atMs: Long, val note: String? = null)
+    @Serializable private class MeetingDto(
+        val uid: String, val title: String = "", val createdAt: Long, val updatedAt: Long = 0, val durationMs: Long = 0, val origin: String = "room", val app: String? = null, val language: String = "en",
+        val audioPath: String? = null, val speechModel: String? = null, val summary: MeetingSummary? = null, val summaryEdited: Boolean = false, val notes: String = "",
+        val names: Map<Int, String> = emptyMap(), val lines: List<LineDto> = emptyList(), val marks: List<MarkDto> = emptyList(),
+    )
+
+    private fun meetingDto(m: Meeting) = MeetingDto(m.uid, m.title, m.createdAt, m.updatedAt, m.durationMs, m.origin, m.app, m.language, m.audioPath, m.speechModel, m.summary, m.summaryEdited, m.notes, m.names,
+        m.lines.map { LineDto(it.id, it.startMs, it.endMs, it.speaker, it.text, it.language, it.mark) }, m.marks.map { MarkDto(it.atMs, it.note) })
+
+    /** A meeting from a file is as finished as it was; work that had not been done is not started here. */
+    private fun meeting(d: MeetingDto) = Meeting(0, d.uid.ifBlank { UUID.randomUUID().toString() }, d.title, d.createdAt, d.updatedAt, d.durationMs, d.origin, d.app, d.language, d.audioPath?.takeIf(FileStore::isSafeRelative),
+        MeetingStatus.Ready, MeetingStep.Done, 0, null, d.speechModel, d.summary, d.summaryEdited, null, d.notes, d.names,
+        d.lines.map { MeetingLine(it.id, it.startMs, it.endMs, it.speaker, it.text, it.language, it.mark) }, d.marks.map { MeetingMark(0, it.atMs, it.note) })
 
     private fun noteDto(n: Note) = NoteDto(
         n.uid, n.title, n.body, if (n.kind == NoteKind.List) "list" else "text", n.color, n.pinned, n.archived,

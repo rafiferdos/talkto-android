@@ -2,7 +2,6 @@ package app.talkto.bubble
 
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.drawable.GradientDrawable
 import android.view.VelocityTracker
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
@@ -20,6 +19,7 @@ import com.composables.icons.lucide.AudioLines
 import com.composables.icons.lucide.EyeOff
 import com.composables.icons.lucide.Keyboard
 import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.Trash2
@@ -47,7 +47,6 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -156,6 +155,10 @@ import kotlin.math.hypot
 class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
     @Inject lateinit var controller: VoiceController
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var meetings: app.talkto.meeting.MeetingController
+    @Inject lateinit var watch: app.talkto.meeting.MeetingWatch
+    /** Everything the orb does for meetings: the pill beside it and the two cards. */
+    private var meeting: MeetingOverlay? = null
 
     private enum class Phase { Idle, Menu, Listening, Working, Result }
 
@@ -196,7 +199,6 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private var session = false
     private var inApp = false
     private var keyboardOpen = false
-    private var blurOn = false
     /** Live type: the field it started in until the recording begins, then the typist that fills it. */
     private var pendingTarget: FieldRef? = null
     private var typer: LiveTyper? = null
@@ -301,6 +303,8 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         bubble = view
         registry.currentState = Lifecycle.State.RESUMED
         scope.launch { controller.live.collect { typer?.onLive(it) } }
+        meeting = MeetingOverlay(this, wm, scope, meetings, watch, settings, ::host, { MeetingOverlay.Orb(params.x, params.y, sizePx, view.visibility == View.VISIBLE && phase == Phase.Idle && !dragging && flight?.isActive != true) }) { applyVisibility() }.also { it.start() }
+        watch.start(this)
         scope.launch { combine(controller.state, AppVisibility.foreground, KeyboardWatch.open) { s, fg, kb -> Triple(s, fg, kb) }.collect { (s, fg, kb) -> keyboardOpen = kb; onState(s, fg) } }
     }
 
@@ -362,14 +366,17 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
      */
     private fun applyVisibility() {
         val typingOnly = settings.bubbleMode == "typing" && watching()
-        val busy = session || phase != Phase.Idle
+        val busy = session || phase != Phase.Idle || meeting?.active == true
         bubble?.visibility = if (inApp || (typingOnly && !keyboardOpen && !busy)) View.GONE else View.VISIBLE
+        watch.orbShows = !inApp   // an offer brings the orb back also in "only while typing" mode
+        meeting?.place()
     }
 
     private fun enterPhase(p: Phase) {
         if (phase == p) return
         phase = p
         applyChips()
+        meeting?.place()
     }
 
     private fun autoDismiss(ms: Long) { timer?.cancel(); timer = scope.launch { delay(ms); dismissResult() } }
@@ -432,22 +439,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
      */
     private fun showPanel() {
         if (card != null) return
-        blurOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wm.isCrossWindowBlurEnabled
-        card = Dialog(ContextThemeWrapper(this, R.style.Theme_Talkto_Blur)).apply {
-            window?.apply {
-                setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-                addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-                setGravity(Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-                attributes = attributes.apply { y = statusBarPx + dp(8) }
-                setBackgroundDrawable(GradientDrawable().apply { cornerRadius = dp(CARD_RADIUS_DP).toFloat(); setColor((if (blurOn) CARD_ALPHA_BLUR else CARD_ALPHA) shl 24 or CARD_INK); setStroke(dp(1), 0x24FFFFFF) })
-                if (ValueAnimator.areAnimatorsEnabled()) setWindowAnimations(R.style.Animation_Talkto_Card)
-            }
-            setContentView(host { CardContent() })
-            window?.setLayout(screenW - dp(24), WindowManager.LayoutParams.WRAP_CONTENT)
-            if (blurOn) window?.setBackgroundBlurRadius(dp(28))   // needs the content to be set
-            setCancelable(false)
-            show()
-        }
+        card = blurCard(this, host { CardContent() }, statusBarPx + dp(8))
     }
 
     private fun hidePanel() { card?.let { runCatching { it.dismiss() } }; card = null }
@@ -468,12 +460,12 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         flight?.cancel()
         fun place(at: Offset) { params.x = at.x.roundToInt(); params.y = at.y.roundToInt(); runCatching { wm.updateViewLayout(view, params) } }
         val end = Offset(toX.toFloat(), toY.toFloat())
-        if (!ValueAnimator.areAnimatorsEnabled()) { orbScale = scale; place(end); then(); return }
+        if (!ValueAnimator.areAnimatorsEnabled()) { orbScale = scale; place(end); then(); meeting?.place(); return }
         flight = scope.launch(AndroidUiDispatcher.Main) {
             launch { animate(orbScale, scale, animationSpec = spring(0.82f, 300f)) { v, _ -> orbScale = v } }
             animate(Offset.VectorConverter, Offset(params.x.toFloat(), params.y.toFloat()), end, velocity, spring(0.80f, 300f, Offset(1f, 1f))) { v, _ -> place(v) }
             then()
-        }
+        }.also { it.invokeOnCompletion { e -> if (e == null) scope.launch { meeting?.place() } } }
     }
 
     private fun applyChips() {
@@ -548,7 +540,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             is VoiceState.Recording -> stringResource(if (s.paused) R.string.live_paused else R.string.bubble_listening)
             VoiceState.Transcribing -> stringResource(R.string.bubble_working)
             is VoiceState.Done -> stringResource(resultNote ?: R.string.bubble_saved)
-            is VoiceState.Failed -> stringResource(when (s.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Engine -> R.string.voice_error_engine; Failure.Language -> R.string.voice_error_language; else -> R.string.voice_error_mic })
+            is VoiceState.Failed -> stringResource(when (s.kind) { Failure.Meeting -> R.string.voice_error_meeting; Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Engine -> R.string.voice_error_engine; Failure.Language -> R.string.voice_error_language; else -> R.string.voice_error_mic })
             VoiceState.NoModel -> stringResource(R.string.bubble_no_model)
             VoiceState.Idle -> ""
         }
@@ -600,6 +592,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                     BubbleMath.MenuRow.Note -> MenuRow(Lucide.FilePlus, stringResource(R.string.bubble_tap_note), "bubble-menu-note") { closeMenu(); startListening(asNote = true) }
                     BubbleMath.MenuRow.Dictate -> MenuRow(Lucide.AudioLines, stringResource(R.string.bubble_tap_dictate), "bubble-menu-dictate") { closeMenu(); startListening(asNote = false) }
                     BubbleMath.MenuRow.LiveType -> MenuRow(Lucide.Keyboard, stringResource(if (watching()) R.string.bubble_menu_livetype else R.string.bubble_menu_livetype_enable), "bubble-menu-livetype") { closeMenu(); startLiveType() }
+                    BubbleMath.MenuRow.Meeting -> MenuRow(Lucide.NotebookPen, stringResource(R.string.bubble_menu_meeting), "bubble-menu-meeting") { closeMenu(); if (meeting?.onTap() != true) meeting?.ask(null) }
                     BubbleMath.MenuRow.Hide -> MenuRow(Lucide.EyeOff, stringResource(R.string.bubble_menu_hide), "bubble-menu-hide") { settings.bubbleOn = false; stopSelf() }
                 }
             }
@@ -656,7 +649,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
 
     private fun onTap() {
         when (phase) {
-            Phase.Idle -> startListening()
+            Phase.Idle -> if (meeting?.onTap() != true) startListening()
             Phase.Menu -> closeMenu()
             Phase.Listening -> controller.stop()
             Phase.Result -> dismissResult()
@@ -695,7 +688,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                     track(e)
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     if (!canDrag()) { if (hypot(dx, dy) > slop) { slid = true; v.removeCallbacks(longPress) }; return true }
-                    if (!moved && hypot(dx, dy) > slop) { moved = true; dragging = true; v.removeCallbacks(longPress); if (phase == Phase.Menu) closeMenu(); showTarget() }
+                    if (!moved && hypot(dx, dy) > slop) { moved = true; dragging = true; meeting?.place(); v.removeCallbacks(longPress); if (phase == Phase.Menu) closeMenu(); showTarget() }
                     if (moved) {
                         params.x = (startX + dx).toInt().coerceIn(0, screenW - sizePx)
                         params.y = (startY + dy).toInt().coerceIn(0, screenH - sizePx)
@@ -741,6 +734,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         flight?.cancel(); timer?.cancel(); hideTarget(); releaseWake()
         chips?.let { runCatching { wm.removeView(it) } }; chips = null
         hidePanel()
+        meeting?.stop(); watch.stop(this); watch.orbShows = false
         bubble?.let { runCatching { wm.removeView(it) } }; bubble = null
         registry.currentState = Lifecycle.State.DESTROYED
         scope.cancel(); vmStore.clear()
@@ -751,10 +745,6 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         const val ACTION_STOP = "app.talkto.STOP_BUBBLE"
         const val CHANNEL = "bubble"
         private const val NOTIFICATION_ID = 3
-        private const val CARD_RADIUS_DP = 28
-        private const val CARD_INK = 0x0B0D14
-        private const val CARD_ALPHA_BLUR = 0xC7   // white words keep 8:1 over a white app
-        private const val CARD_ALPHA = 0xF7
         private const val CARD_TEXT_PERCENT = 34
         /** How far ahead (seconds) a thrown orb is looked at to pick the side it lands on. */
         private const val THROW_S = 0.12f

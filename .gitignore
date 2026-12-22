@@ -27,3 +27,7 @@ app/build/
 
 # Native libraries are rebuilt by scripts/engine/build-android.ps1 -Step install
 **/jniLibs/
+
+# Tool caches
+.serena/
+__pycache__/

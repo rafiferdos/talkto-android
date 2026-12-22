@@ -21,7 +21,8 @@ object AppModule {
     @Provides @Singleton fun notes(db: TalktoDatabase): NoteRepository = NoteRepository(db)
     @Provides @Singleton fun dictations(db: TalktoDatabase): DictationRepository = DictationRepository(db)
     @Provides @Singleton fun tasks(db: TalktoDatabase): TaskRepository = TaskRepository(db)
-    @Provides @Singleton fun backup(db: TalktoDatabase, n: NoteRepository, d: DictationRepository, t: TaskRepository): BackupRepository = BackupRepository(db, n, d, t)
+    @Provides @Singleton fun meetings(db: TalktoDatabase): app.talkto.data.MeetingRepository = app.talkto.data.MeetingRepository(db)
+    @Provides @Singleton fun backup(db: TalktoDatabase, n: NoteRepository, d: DictationRepository, t: TaskRepository, m: app.talkto.data.MeetingRepository): BackupRepository = BackupRepository(db, n, d, t, m)
 
     /** Pictures and recordings live under the app's private files folder, always referred to by relative path. */
     @Provides @Singleton fun files(@ApplicationContext c: Context): FileStore = FileStore(c.filesDir)

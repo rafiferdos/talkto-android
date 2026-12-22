@@ -82,7 +82,7 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - Emulator test: `ReminderAlarmTest` grants `POST_NOTIFICATIONS` and `appops set ... SCHEDULE_EXACT_ALARM allow` through the shell, sets an alarm 60 s ahead, checks `dumpsys alarm`, waits for it in `dumpsys notification` (takes about a minute).
 
 ## Tasks page (0.7 P8), rules worth keeping
-- The dock's right button is `open-tasks` (Lucide `ListTodo`, `Routes.tasks(open)`); "New checklist" moved into the drawer and keeps the tag `new-list` (tests open the drawer first). `HomeRoute`/`HomeScreen` take `onTasks` last.
+- The dock is `open-meetings`, the orb, `open-tasks` (Lucide `ListTodo`, `Routes.tasks(open)`), with the round plus `new-text` apart at the right (1.0); "New checklist" moved into the drawer and keeps the tag `new-list` (tests open the drawer first). `HomeRoute`/`HomeScreen` take `onTasks` last.
 - Tasks tags: `tasks-screen`, `tasks-summary`, `tasks-section-overdue|today|upcoming|someday|done`, `task-<id>`, `task-check-<id>`, `task-due-<id>`, `task-bell-<id>`, `task-repeat-<id>`, `task-new-field`, `tasks-mic`/`tasks-stop`, `tasks-live-panel`, `tasks-review`, `tasks-undo`, `task-edit-*`, `reminder-permission-sheet`. Rows merge their children, so a test looks for facts inside a row (bell, due chip) with `useUnmergedTree = true`.
 - A recording for the Tasks page is `Origin.Tasks` (key `tasks`): `persist` saves the dictation only (no note, no AI cleanup) and `Done.origin` says so. `VoiceController.originFlow` lets `AppNav` keep it off the live page and `VoiceHost` hide its card and "saved" message. A failed one is heard again as `Tasks` (`retryWith` reads the failed row's origin).
 - `TaskCapture` (singleton) turns the words into tasks, whichever screen is open: it collects `controller.state`, keyed on `dictationId` so nothing is added twice, reads the text from the dictation row, then `TaskExtractor` (typed lines use the plain reader). Every task write goes through `TaskCapture` (`save`, `setDone`, `delete`, `undo`) so `ReminderScheduler` always follows; never call `TaskRepository` and forget the alarm. A repeating task checked off moves to its next time instead of finishing.
@@ -151,6 +151,21 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, bubble, waves, tone
 - `scripts\eval-tasks.ps1` serves each GGUF alone with llama-server on port 8080 (thinking off through `LLAMA_ARG_CHAT_TEMPLATE_KWARGS`), runs `TaskEvalLlmTest` and writes `docs/results/tasks-eval.md`. Gradle restores a test from the build cache when only env vars change: run it with `--no-build-cache`.
 - Emulator data partition is about 10 GB: a 4 to 5 GB GGUF does not fit beside the app. Load-together tests with MoE files need a larger partition (a wipe, so asked first).
 - PowerShell reads `"$name:"` as a drive variable: write `"${name}:"`.
+
+## 1.0 rules worth keeping (Notetaker)
+- `meeting/` is separate from `VoiceController`: `MeetingController` records (sound goes straight to disk, `DiskRecorder`), `MeetingProcessor` works in steps (Speakers, Words, Summary, Better), each saved, one model in memory at a time. `MeetingWork` is the only thing that starts it. `MeetingGate` (core:model) decides whether the phone has room.
+- One owner of the microphone: every path that opens it checks `MeetingMic.busy` (VoiceController, keyboard, Refine). A new recorder must too.
+- Memory numbers in `MeetingModels.needMb` are measured (`docs/results/meeting-eval.md`), not file sizes. A model that `MeetingGate.fits` refuses is not used and the user is told; it is never waited for.
+- A summary statement must cite lines that exist; actions the second question doubts are shown as "possible", never dropped. A summary the user edited is never overwritten (`Meeting.offer`).
+- Calls: without the accessibility service Android gives silence; with it the K50i's hardware still removes the other person (`docs/results/call-recording.md`). Never claim both sides are recorded.
+- A recording starts from `MeetingStartActivity` (a visible activity, or Android refuses the microphone service). `MeetingWatch` runs while the bubble or the accessibility service does.
+- Room is schema v6 (four meeting tables). R8 keeps `SpeakerTurns$Step` by name.
+- Try it on a phone: `tools/fakecall` pretends to be a call app, `MeetingBenchActivity` runs a WAV through the real pipeline (`--es wav <file in the external files folder> --es lang en|bn|mix`, logcat tag `Meeting`). UI tests must ask for `UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`, or the phone owner's own services are switched off while they run.
+- Memory to keep free starts at 512 MB on a phone under 10 GB (`MeetingGate.defaultKeepMb`): with 1 GB the quick model could never start by itself on an 8 GB phone. Put the speech model away before asking `MeetingGate` for room (`MeetingProcessor.room`), or its own memory keeps the summary waiting.
+- `MeetingWork.safetyNet(true)` is set while something is recorded or read: Android does not restart the service after a crash in every state, the job does. It re-arms itself while something runs (`MeetingWork.busy`), has no battery or charger condition, and `drain()` answers false only for work a later try could do (never for "asked" or "too big"). Its work shows no notification (Android refuses a foreground service from there).
+- Try a phone that is locked: `am start -f 0x10008000 -n app.talkto.debug/app.talkto.gallery.MeetingBenchActivity` with `--ez list true`, `--es queue <wav> --es mode WhenFree`, `--es drop <ids>` (deletes meetings), `--es parts <id>` (the model's raw answers, saves nothing). Never `-S`: it stops the work.
+- A finished file gets its real name through `File.sealAs` (bytes on the disk first); never a bare `renameTo` for a model or a recording.
+- `libtalkto_diarize.so` comes from `pwsh scripts\build-diarize.ps1` (git-ignored like the other jniLibs).
 
 ## 0.9 rules worth keeping (design kept from 0.8, new orbs, smoothness, heard-twice dictation)
 - An OriginOS-styled 0.9 was built and rejected by the user ("isn't looking good"). It must not come back. Show the user an early build of any new look.

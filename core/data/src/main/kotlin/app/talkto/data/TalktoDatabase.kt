@@ -11,15 +11,17 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 @Database(
     entities = [NoteRow::class, NoteItemRow::class, LabelRow::class, NoteLabelRow::class, NoteImageRow::class, DictationRow::class, WordRow::class, TaskRow::class,
-        ProjectRow::class, SectionRow::class, TaskLabelRow::class, TaskLabelLink::class, CommentRow::class, ReminderRow::class, ActivityRow::class],
-    version = 5,
+        ProjectRow::class, SectionRow::class, TaskLabelRow::class, TaskLabelLink::class, CommentRow::class, ReminderRow::class, ActivityRow::class,
+        MeetingRow::class, MeetingSpeakerRow::class, MeetingSegmentRow::class, MeetingMarkRow::class],
+    version = 6,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4, spec = Migration3To4::class), AutoMigration(from = 4, to = 5, spec = Migration4To5::class)],   // 2: dictations gained enrich_text and origin; 3: notes gained body_html; 4: notes gained model and language, new tasks table; 5: projects, sections, labels, sub-tasks, comments, reminders, activity
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4, spec = Migration3To4::class), AutoMigration(from = 4, to = 5, spec = Migration4To5::class), AutoMigration(from = 5, to = 6)],   // 2: dictations gained enrich_text and origin; 3: notes gained body_html; 4: notes gained model and language, new tasks table; 5: projects, sections, labels, sub-tasks, comments, reminders, activity
 )
 abstract class TalktoDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao
     abstract fun dictations(): DictationDao
     abstract fun tasks(): TaskDao
+    abstract fun meetings(): MeetingDao
 
     companion object {
         const val FILE_NAME = "talkto.db"

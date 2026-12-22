@@ -1,0 +1,9 @@
+You get the notes of a whole meeting. Each note ends with the transcript lines it comes from.
+
+Write exactly this:
+TITLE: a title of at most seven words
+OVERVIEW: two to four sentences that say what the meeting was about and what came out of it. End every sentence with the line numbers of the notes it uses, like [12, 40].
+
+Rules:
+- Only use what the notes say. Never guess.
+- Write in {LANGUAGE}.

@@ -84,8 +84,10 @@ class SettingsScreenTest {
         return TaskCapture(controller, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict, settings)
     }
 
+    private val meeting by lazy { app.talkto.ui.meeting.MeetingFixture(fx) }
+
     private fun showSettings() {
-        val vm = SettingsViewModel(settings, CleanupService(settings, store, UnavailableLocalCleanup), store, fx.repo, dict, capture(), scheduler)
+        val vm = SettingsViewModel(settings, CleanupService(settings, store, UnavailableLocalCleanup), store, fx.repo, dict, capture(), scheduler, meeting.repo, meeting.work, meeting.models, meeting.downloads)
         compose.setContent {
             val t by settings.theme.collectAsState()
             TalktoTheme(t) { CompositionLocalProvider(LocalReducedMotion provides true) { SettingsScreen(onBack = {}, vm = vm) } }

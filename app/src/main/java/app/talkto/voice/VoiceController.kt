@@ -67,7 +67,7 @@ sealed interface VoiceState {
     data object NoModel : VoiceState
 }
 
-enum class Failure { TooShort, Silent, Empty, Microphone, Engine, Language }
+enum class Failure { Meeting, TooShort, Silent, Empty, Microphone, Engine, Language }
 
 /** Where a dictation was started. Inside the app it makes a note; from the bubble, the keyboard or the tile it goes to the history only. */
 enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile"), BubbleNote("app"), Tasks("tasks"), LiveType("livetype") }   // BubbleNote: recorded in the bubble but kept as a note, so its history row is a plain app dictation
@@ -146,6 +146,7 @@ class VoiceController @Inject constructor(
     private fun langNow() = language.ifBlank { langSetting() }
     /** The model the next recording would use, or the reason it cannot start (null when it can). */
     private fun cannotStart(): VoiceState? {
+        if (app.talkto.meeting.MeetingMic.busy) return VoiceState.Failed(Failure.Meeting)   // one owner of the microphone
         val pick = store.resolve(langSetting())
         val m = pick.id
         return when {

@@ -1,0 +1,426 @@
+package app.talkto.ui.meeting
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.talkto.R
+import app.talkto.design.LocalReducedMotion
+import app.talkto.design.TalktoMono
+import app.talkto.design.TalktoScreen
+import app.talkto.design.ruleColor
+import app.talkto.meeting.MeetingRecording
+import app.talkto.model.LineColours
+import app.talkto.model.LineKind
+import app.talkto.model.Meeting
+import app.talkto.model.MeetingLine
+import app.talkto.model.MeetingNotes
+import app.talkto.model.MeetingStatus
+import app.talkto.model.MeetingStep
+import app.talkto.model.SummaryItem
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.EllipsisVertical
+import com.composables.icons.lucide.FastForward
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageCircleQuestionMark
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Play
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Star
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** Everything the page can do; the defaults let a test draw it with only what it checks. */
+class MeetingActions(
+    val onTitle: (String) -> Unit = {}, val onNotes: (String) -> Unit = {}, val onRunNow: () -> Unit = {}, val onDownload: () -> Unit = {}, val onOffer: (Boolean) -> Unit = {},
+    val onLine: (MeetingLine) -> Unit = {}, val onItem: (Int) -> Unit = {}, val onSentence: (Int) -> Unit = {}, val onSpeaker: (Int) -> Unit = {}, val onTasks: () -> Unit = {}, val onDeleteMark: (Long) -> Unit = {},
+)
+
+private sealed interface Sheet { data class Line(val id: Long) : Sheet; data class Item(val index: Int) : Sheet; data class Sentence(val index: Int) : Sheet; data class Speaker(val speaker: Int) : Sheet; data object Tasks : Sheet; data object Ask : Sheet; data object Delete : Sheet }
+
+/** One meeting: while it is recorded the controls, afterwards the summary first and the transcript under it. */
+@Composable
+fun MeetingScreen(onBack: () -> Unit, onModels: () -> Unit, vm: MeetingViewModel = hiltViewModel()) {
+    val meeting by vm.meeting.collectAsStateWithLifecycle()
+    val gone by vm.gone.collectAsStateWithLifecycle()
+    val recording by vm.controller.state.collectAsStateWithLifecycle()
+    LaunchedEffect(gone) { if (gone) onBack() }
+    val m = meeting ?: return Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    val on = (recording as? MeetingRecording.On)?.takeIf { it.id == m.id }
+    if (on != null) RecordingPage(m, on, vm.controller.micLevel, onBack, { vm.mark(it) }, vm.controller::togglePause, vm.controller::stop, vm.controller::discard, { vm.notes(it) }, { vm.deleteMark(it) })
+    else Page(m, vm, onBack, onModels)
+}
+
+@Composable
+private fun Page(m: Meeting, vm: MeetingViewModel, onBack: () -> Unit, onModels: () -> Unit) {
+    val now by vm.now.collectAsStateWithLifecycle()
+    val waiting by vm.waiting.collectAsStateWithLifecycle()
+    val needs by vm.needs.collectAsStateWithLifecycle()
+    val added by vm.added.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var sheet by remember { mutableStateOf<Sheet?>(null) }
+    val file = remember(m.audioPath) { vm.file(m) }
+    val markdown = markdownOf(m)
+    val name = meetingTitle(m)
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri -> if (uri != null) runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(markdown.toByteArray()) } } }
+    val tasksMade = added?.let { stringResource(R.string.meeting_tasks_added, it) }
+    LaunchedEffect(added) { if (tasksMade != null) { android.widget.Toast.makeText(context, tasksMade, android.widget.Toast.LENGTH_SHORT).show(); vm.added.value = null } }
+    MeetingContent(
+        m, statusText(m, now, waiting), now?.takeIf { it.id == m.id }?.progress, needs, file, onBack,
+        MeetingActions(vm::title, vm::notes, vm::runNow, vm::download, vm::answerOffer, { sheet = Sheet.Line(it.id) }, { sheet = Sheet.Item(it) }, { sheet = Sheet.Sentence(it) }, { sheet = Sheet.Speaker(it) }, { sheet = Sheet.Tasks }, vm::deleteMark),
+        menu = { close ->
+            @Composable fun entry(label: String, tag: String, go: () -> Unit) = DropdownMenuItem({ Text(label) }, { close(); go() }, Modifier.testTag(tag))
+            entry(stringResource(R.string.meeting_share), "meeting-share") { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, name).putExtra(Intent.EXTRA_TEXT, markdown), null)) }
+            entry(stringResource(R.string.meeting_export), "meeting-export") { export.launch(name.replace(Regex("""[\\/:*?"<>|]"""), " ").take(60) + ".md") }
+            if (m.status != MeetingStatus.Working && m.lines.any { it.text != null }) {
+                vm.models.quick()?.let { q -> entry(stringResource(R.string.meeting_again, q.name), "meeting-again") { vm.again(MeetingStep.Summary) } }
+                vm.models.better()?.let { b -> entry(stringResource(R.string.meeting_again, b.name), "meeting-again-better") { vm.again(MeetingStep.Better) } }
+            }
+            if (m.status != MeetingStatus.Working && m.audioPath != null) entry(stringResource(R.string.meeting_hear_again), "meeting-hear-again") { vm.again(MeetingStep.Speakers) }
+            entry(stringResource(R.string.meeting_delete), "meeting-delete") { sheet = Sheet.Delete }
+        },
+        onAsk = if (m.lines.any { !it.text.isNullOrBlank() }) ({ sheet = Sheet.Ask }) else null,
+    )
+    val close = { sheet = null }
+    when (val s = sheet) {
+        is Sheet.Line -> m.lines.firstOrNull { it.id == s.id }?.let { l -> LineSheet(m, l, close, { vm.markLine(l.id, it) }, { vm.lineSpeaker(l.id, it) }, { vm.lineText(l.id, it, l.language) }) } ?: close()
+        is Sheet.Item -> m.summary?.items?.getOrNull(s.index)?.let { i -> StatementSheet(i.text, i.kind, close) { t, k -> vm.editItem(s.index, t, k ?: i.kind) } } ?: close()
+        is Sheet.Sentence -> m.summary?.overview?.getOrNull(s.index)?.let { o -> StatementSheet(o.text, null, close) { t, _ -> vm.editSentence(s.index, t) } } ?: close()
+        is Sheet.Speaker -> SpeakerSheet(m, s.speaker, close, { vm.rename(s.speaker, it) }) { vm.merge(s.speaker, it) }
+        Sheet.Tasks -> TasksSheet(remember { vm.drafts(m) }, close, vm::addTasks)
+        Sheet.Ask -> { val answers by vm.answers.collectAsStateWithLifecycle(); AskSheet(m, answers, vm.canAsk, vm::ask, onModels, close) }
+        Sheet.Delete -> AlertDialog(close, confirmButton = { TextButton({ close(); vm.delete() }, Modifier.testTag("meeting-delete-ok")) { Text(stringResource(R.string.meeting_delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(close) { Text(stringResource(R.string.tasks_settings_cancel)) } }, title = { Text(stringResource(R.string.meeting_delete_ask)) }, text = { Text(stringResource(R.string.meeting_delete_text)) })
+        null -> Unit
+    }
+}
+
+@Composable
+private fun markdownOf(m: Meeting): String {
+    val title = meetingTitle(m); val words = LineKind.entries.associateWith { stringResource(MeetingColours.names(it)) }
+    val overview = stringResource(R.string.meeting_overview); val transcript = stringResource(R.string.meeting_transcript); val notes = stringResource(R.string.meeting_my_notes)
+    return remember(m, title) { MeetingNotes.markdown(m, title, dateText(m), words, overview, transcript, notes) }
+}
+
+private fun dateText(m: Meeting): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(Instant.ofEpochMilli(m.createdAt).atZone(ZoneId.systemDefault()))
+
+private class Block(val key: String, val content: @Composable () -> Unit)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MeetingContent(
+    m: Meeting, status: String?, progress: Float?, needs: MeetingNeeds, file: File?, onBack: () -> Unit, act: MeetingActions,
+    menu: @Composable (close: () -> Unit) -> Unit = {}, onAsk: (() -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val reduced = LocalReducedMotion.current
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    /** Null shows every line; "marked" the moments marked while recording. */
+    var only by rememberSaveable { mutableStateOf<String?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val lines = remember(m.lines) { m.lines.filter { !it.text.isNullOrBlank() }.sortedBy { it.startMs } }
+    val kinds = remember(lines, m.summary) { LineColours.of(lines, m.summary) }
+    val marked = remember(lines, m.marks) { m.marks.mapNotNull { k -> lines.lastOrNull { it.startMs <= k.atMs }?.id }.toSet() }
+    val total = maxOf(m.durationMs, lines.lastOrNull()?.endMs ?: 0)
+    val tape = remember(lines, kinds, m.marks, total) { Tape.of(lines, kinds, m.marks.map { it.atMs }, total) }
+    val player = rememberMeetingPlayer(file) { lines }
+    val shown = remember(lines, kinds, marked, only, query, searching) {
+        val q = query.trim().takeIf { searching && it.isNotEmpty() }
+        lines.filter { l -> (when (only) { null -> true; "marked" -> l.id in marked; else -> kinds[l.id]?.name == only }) && (q == null || l.text!!.contains(q, true) || m.nameOf(l.speaker).contains(q, true)) }
+    }
+    val blocks = ArrayList<Block>()
+    var topPx by remember { mutableStateOf(0) }
+
+    /** Goes to where a statement was said, and plays it. */
+    fun jump(ids: List<Long>) {
+        val line = lines.firstOrNull { it.id in ids } ?: return
+        only = null; searching = false
+        scope.launch {
+            delay(30)   // the filter is gone from the list only after it was drawn again
+            val i = blocks.indexOfFirst { it.key == "line-${line.id}" }
+            if (i >= 0) if (reduced) list.scrollToItem(i, -topPx - 40) else list.animateScrollToItem(i, -topPx - 40)
+        }
+        player?.playFrom(line.startMs)
+    }
+
+    fun add(key: String, content: @Composable () -> Unit) { blocks += Block(key, content) }
+    val side = Modifier.padding(horizontal = 20.dp)
+    add("head") {
+        Column(side, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            EditableTitle(m, act.onTitle)
+            Text(listOfNotNull(dateText(m), MeetingNotes.clock(total), m.app).joinToString("  "), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+        }
+    }
+    if (status != null || (needs.missing.isNotEmpty() && m.summary == null)) add("status") {
+        Column(side.padding(top = 14.dp).testTag("meeting-status"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(status, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (m.status == MeetingStatus.Failed) scheme.error else scheme.onSurfaceVariant)
+                if (progress == null && !unheard(m)) OutlinedButton(act.onRunNow, Modifier.testTag("meeting-run-now")) { Text(stringResource(if (m.status == MeetingStatus.Failed) R.string.meeting_try_again else R.string.meeting_run_now)) }
+            }
+            if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
+            if (m.summary == null) MissingModels(needs, act.onDownload)
+        }
+    }
+    m.offer?.let { add("offer") {
+        Column(side.padding(top = 16.dp).fillMaxWidth().clip(MaterialTheme.shapes.large).background(scheme.surfaceContainerHigh).padding(16.dp).testTag("meeting-offer"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.meeting_offer), style = MaterialTheme.typography.bodyMedium)
+            Text(it.overview.joinToString(" ") { s -> s.text }, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ act.onOffer(true) }, Modifier.testTag("meeting-offer-take")) { Text(stringResource(R.string.meeting_offer_take)) }
+                OutlinedButton({ act.onOffer(false) }, Modifier.testTag("meeting-offer-keep")) { Text(stringResource(R.string.meeting_offer_keep)) }
+            }
+        }
+    } }
+    m.summary?.let { s ->
+        if (s.overview.isNotEmpty()) add("overview") {
+            Column(side.padding(top = 18.dp).testTag("meeting-overview"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                s.overview.forEachIndexed { i, o -> Statement(o.text, null, null, timesOf(o.lines, lines), { jump(o.lines) }, { act.onSentence(i) }, "overview-$i", big = true) }
+            }
+        }
+        fun section(key: String, title: Int, kind: LineKind, items: List<SummaryItem>) {
+            if (items.isEmpty()) return
+            add("section-$key") { SectionHead(stringResource(title), MeetingColours.of(kind), items.size) { if (key == "action" && items.any { it.taskId == null }) TextButton(act.onTasks, Modifier.testTag("meeting-add-tasks")) { Text(stringResource(R.string.meeting_add_tasks)) } } }
+            for (item in items) { val i = s.items.indexOf(item); add("item-$i") { Box(side) { Statement(item.text, item.who, item.whenSaid, timesOf(item.lines, lines), { jump(item.lines) }, { act.onItem(i) }, "item-$i", done = item.taskId != null) } } }
+        }
+        section("decision", R.string.meeting_decisions, LineKind.Decision, s.of(LineKind.Decision))
+        section("action", R.string.meeting_actions, LineKind.Action, s.of(LineKind.Action))
+        section("question", R.string.meeting_questions, LineKind.Question, s.of(LineKind.Question))
+        section("key", R.string.meeting_keys, LineKind.Key, s.of(LineKind.Key))
+        section("possible", R.string.meeting_possible, LineKind.Action, s.possible)
+    }
+    if (lines.isNotEmpty()) add("speakers") {
+        Column {
+            SectionHead(stringResource(R.string.meeting_speakers), null, m.lines.map { it.speaker }.distinct().size)
+            FlowRow(side, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val talk = lines.groupBy { it.speaker }.mapValues { (_, l) -> l.sumOf { it.endMs - it.startMs } }; val all = talk.values.sum().coerceAtLeast(1)
+                for ((sp, ms) in talk) Row(
+                    Modifier.clip(CircleShape).background(scheme.surfaceContainer).combinedClickable(onClickLabel = stringResource(R.string.meeting_rename)) { act.onSpeaker(sp) }.heightIn(min = 48.dp).padding(start = 10.dp, end = 16.dp).testTag("speaker-$sp"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) { SpeakerMark(m.nameOf(sp), sp); Text(m.nameOf(sp), style = MaterialTheme.typography.labelLarge); Text("${ms * 100 / all} %", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant) }
+            }
+        }
+    }
+    add("notes") { Column { SectionHead(stringResource(R.string.meeting_my_notes), null, null); OwnNotes(m, act.onNotes, side) } }
+    if (m.marks.isNotEmpty()) for (k in m.marks) add("mark-${k.id}") { Box(side) { Statement(k.note ?: stringResource(R.string.meeting_marked_moment), null, null, listOf(k.atMs), { player?.playFrom((k.atMs - 5_000).coerceAtLeast(0)) }, { act.onDeleteMark(k.id) }, "mark-${k.id}", star = true, longLabel = stringResource(R.string.meeting_mark_remove)) } }
+    if (lines.isNotEmpty()) {
+        add("transcript") {
+            Column {
+                Box(Modifier.testTag("transcript-head")) { SectionHead(stringResource(R.string.meeting_transcript), null, null) }
+                if (searching) OutlinedTextField(query, { query = it }, side.fillMaxWidth().padding(bottom = 8.dp).testTag("meeting-search"), singleLine = true, shape = CircleShape, placeholder = { Text(stringResource(R.string.meeting_search)) })
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(only == null, { only = null }, { Text(stringResource(R.string.meeting_all)) }, Modifier.testTag("filter-all"))
+                    for (k in LineKind.entries) if (kinds.values.any { it == k }) FilterChip(only == k.name, { only = if (only == k.name) null else k.name }, { Text(stringResource(MeetingColours.names(k))) }, Modifier.testTag("filter-${k.name.lowercase()}"), leadingIcon = { Dot(MeetingColours.of(k)) })
+                    if (marked.isNotEmpty()) FilterChip(only == "marked", { only = if (only == "marked") null else "marked" }, { Text(stringResource(R.string.meeting_marked)) }, Modifier.testTag("filter-marked"), leadingIcon = { Dot(MeetingColours.MARKED) })
+                }
+                if (shown.isEmpty()) Text(stringResource(R.string.empty_search), side.padding(top = 16.dp), color = scheme.onSurfaceVariant)
+            }
+        }
+        shown.forEachIndexed { i, l ->
+            val prev = shown.getOrNull(i - 1)
+            val head = prev == null || prev.speaker != l.speaker || l.startMs - prev.endMs > 20_000
+            add("line-${l.id}") { TranscriptLine(m, l, head, kinds[l.id], l.id in marked, player, { player?.playFrom(l.startMs) }, { act.onLine(l) }) }
+        }
+    }
+
+    TalktoScreen("", stringResource(R.string.navigate_back), onBack, Modifier.testTag("meeting-screen"),
+        actions = {
+            if (onAsk != null) IconButton(onAsk, Modifier.testTag("meeting-ask")) { Icon(Lucide.MessageCircleQuestionMark, stringResource(R.string.meeting_ask), Modifier.size(22.dp)) }
+            if (lines.isNotEmpty()) IconButton({
+                searching = !searching; query = ""
+                if (searching) scope.launch { delay(30); blocks.indexOfFirst { it.key == "transcript" }.takeIf { it >= 0 }?.let { list.scrollToItem(it, -topPx) } }
+            }, Modifier.testTag("meeting-search-open")) { Icon(Lucide.Search, stringResource(R.string.meeting_search), Modifier.size(22.dp)) }
+            Box {
+                IconButton({ menuOpen = true }, Modifier.testTag("meeting-menu")) { Icon(Lucide.EllipsisVertical, stringResource(R.string.meeting_more), Modifier.size(22.dp)) }
+                DropdownMenu(menuOpen, { menuOpen = false }) { menu { menuOpen = false } }
+            }
+        },
+        floating = { if (player != null) PlayerBar(player, tape, total, Modifier.align(Alignment.BottomCenter)) },
+    ) { slot ->
+        topPx = with(LocalDensity.current) { slot.topPad.roundToPx() }
+        LazyColumn(slot.source.fillMaxSize().testTag("meeting-page"), list, PaddingValues(top = slot.topPad + 8.dp, bottom = 200.dp)) { items(blocks, key = { it.key }) { it.content() } }
+    }
+}
+
+private fun timesOf(ids: List<Long>, lines: List<MeetingLine>): List<Long> = lines.filter { it.id in ids }.map { it.startMs }
+
+@Composable
+private fun Dot(c: Color) = Box(Modifier.size(10.dp).clip(CircleShape).background(c))
+
+@Composable
+private fun SectionHead(title: String, colour: Color?, count: Int?, action: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 26.dp, bottom = 6.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (colour != null) Dot(colour)
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+        if (count != null) Text("%02d".format(count), fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1f)); action()
+    }
+}
+
+@Composable
+private fun EditableTitle(m: Meeting, onTitle: (String) -> Unit) {
+    val shown = meetingTitle(m)
+    // The field owns its text: the saved title comes back a moment later and must not take the last letters away. Until it is touched it follows the title a summary gives.
+    var text by rememberSaveable { mutableStateOf(m.title) }
+    var touched by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(m.title) { if (!touched) text = m.title }
+    val style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+    Box {
+        if (text.isEmpty()) Text(shown, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BasicTextField(text, { text = it.replace("\n", " "); touched = true; onTitle(text) }, Modifier.fillMaxWidth().testTag("meeting-title"), textStyle = style, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
+    }
+}
+
+@Composable
+private fun OwnNotes(m: Meeting, onNotes: (String) -> Unit, modifier: Modifier = Modifier) {
+    var text by rememberSaveable { mutableStateOf(m.notes) }
+    val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    Box(modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        if (text.isEmpty()) Text(stringResource(R.string.meeting_notes_hint), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BasicTextField(text, { text = it; onNotes(it) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("meeting-notes"), textStyle = style, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
+    }
+}
+
+/** One line of the summary. A tap goes to the place it was said, a long press edits it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Statement(text: String, who: String?, whenSaid: String?, times: List<Long>, onOpen: () -> Unit, onEdit: () -> Unit, tag: String, big: Boolean = false, done: Boolean = false, star: Boolean = false, longLabel: String? = null) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).combinedClickable(onClickLabel = stringResource(R.string.meeting_hear), onLongClickLabel = longLabel ?: stringResource(R.string.meeting_edit), onLongClick = onEdit, onClick = onOpen).heightIn(min = 44.dp).padding(vertical = 7.dp).testTag(tag),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (star) Icon(Lucide.Star, null, Modifier.padding(top = 2.dp).size(16.dp), tint = MeetingColours.MARKED)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(text, style = if (big) MaterialTheme.typography.bodyLarge.copy(lineHeight = 25.sp) else MaterialTheme.typography.bodyLarge)
+            if (who != null || whenSaid != null || done) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(listOfNotNull(who, whenSaid).joinToString(", "), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+                if (done) { Icon(Lucide.Check, null, Modifier.size(14.dp), tint = scheme.primary); Text(stringResource(R.string.meeting_in_tasks), style = MaterialTheme.typography.labelMedium, color = scheme.primary) }
+            }
+        }
+        times.firstOrNull()?.let { Text(MeetingNotes.clock(it), Modifier.padding(top = 4.dp), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant) }
+    }
+}
+
+/** A line of the transcript: the speaker once per turn, and marker-pen ink under the words when the line matters. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TranscriptLine(m: Meeting, l: MeetingLine, head: Boolean, kind: LineKind?, marked: Boolean, player: MeetingPlayer?, onPlay: () -> Unit, onEdit: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val active by remember(player, l) { derivedStateOf { player?.playing == true && player.positionMs in l.startMs until l.endMs } }
+    val ink = kind?.let { MeetingColours.marker(MeetingColours.of(it)) }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Column(Modifier.fillMaxWidth().combinedClickable(onClickLabel = stringResource(R.string.meeting_hear), onLongClickLabel = stringResource(R.string.meeting_edit), onLongClick = onEdit, onClick = onPlay)
+        .drawBehind { if (active) drawRect(scheme.primary, size = Size(3.dp.toPx(), size.height)) }.padding(start = 20.dp, end = 20.dp, top = if (head) 14.dp else 2.dp, bottom = 4.dp).testTag("line-${l.id}")) {
+        if (head) Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SpeakerMark(m.nameOf(l.speaker), l.speaker)
+            Text(m.nameOf(l.speaker), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(MeetingNotes.clock(l.startMs), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+        }
+        if (kind != null || marked) Row(Modifier.padding(start = 36.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (kind != null) { Dot(MeetingColours.of(kind)); Text(stringResource(MeetingColours.name(kind)), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant) }
+            if (marked) { Icon(Lucide.Star, null, Modifier.size(13.dp), tint = MeetingColours.MARKED); Text(stringResource(R.string.meeting_marked), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant) }
+        }
+        Text(l.text.orEmpty(), Modifier.padding(start = 36.dp).drawBehind {
+            val t = layout
+            if (ink != null && t != null) for (i in 0 until t.lineCount) {
+                val x = t.getLineLeft(i) - 5.dp.toPx(); val w = t.getLineRight(i) - t.getLineLeft(i) + 10.dp.toPx()
+                drawRoundRect(ink, Offset(x, t.getLineTop(i) + 1.dp.toPx()), Size(w, t.getLineBottom(i) - t.getLineTop(i) - 1.dp.toPx()), CornerRadius(5.dp.toPx()))
+            }
+        }, style = MaterialTheme.typography.bodyLarge, onTextLayout = { layout = it })
+    }
+}
+
+/** Play, the tape to seek on, the time, the speed and skipping silence. */
+@Composable
+private fun PlayerBar(p: MeetingPlayer, tape: Tape, total: Long, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth().background(scheme.surfaceContainerLow)) {
+        HorizontalDivider(color = ruleColor())
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MeetingTape(tape, { p.positionMs.toFloat() / total.coerceAtLeast(1) }, stringResource(R.string.meeting_position), { p.seek((it * total).toLong()) }, Modifier.fillMaxWidth())
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledIconButton(p::toggle, Modifier.size(48.dp).testTag("meeting-play")) { Icon(if (p.playing) Lucide.Pause else Lucide.Play, stringResource(if (p.playing) R.string.live_pause else R.string.meeting_play), Modifier.size(20.dp)) }
+                val second by remember(p) { derivedStateOf { p.positionMs / 1000 } }
+                Text("${MeetingNotes.clock(second * 1000)} / ${MeetingNotes.clock(total)}", Modifier.weight(1f), fontFamily = TalktoMono, fontSize = 13.sp, maxLines = 1)
+                TextButton(p::nextSpeed, Modifier.testTag("meeting-speed")) { Text(if (p.speed % 1f == 0f) "${p.speed.toInt()}×" else "${p.speed}×", fontFamily = TalktoMono) }
+                FilterChip(p.skipSilence, { p.skipSilence = !p.skipSilence }, { Text(stringResource(R.string.meeting_skip_silence)) }, Modifier.testTag("meeting-skip"), leadingIcon = { Icon(Lucide.FastForward, null, Modifier.size(16.dp)) })
+            }
+        }
+    }
+}

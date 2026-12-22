@@ -87,6 +87,7 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
     val page by vm.page.collectAsStateWithLifecycle()
     val language by vm.language.collectAsStateWithLifecycle()
     val cleanupRows by vm.cleanupRows.collectAsStateWithLifecycle()
+    val meetingRows by vm.meetingRows.collectAsStateWithLifecycle()
     val tab by vm.tab.collectAsStateWithLifecycle()
     var removing by remember { mutableStateOf<ModelInfo?>(null) }
     var details by remember { mutableStateOf<String?>(null) }
@@ -103,6 +104,9 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
                     item(key = "head-${section.key}") { SectionHead(section, rows.size) }
                     items(rows, key = { "${section.key}-${it.info.id}" }) { r -> ModelCard(r, vm, onDetails = { details = r.info.id }) }
                 }
+            } else if (tab == 2) {
+                item { Text(stringResource(R.string.meeting_models_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(meetingRows, key = { "meeting-${it.job}" }) { r -> MeetingModelCard(r, { vm.download(r.packId) }, { vm.cancel(r.packId) }, { vm.remove(r.packId) }) }
             } else {
                 item { Text(stringResource(R.string.cleanup_intro), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 item { Text(stringResource(R.string.cleanup_engine_note), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
@@ -127,8 +131,8 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
 @Composable
 private fun Tabs(tab: Int, vm: ModelsViewModel) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("models-kind")) {
-        listOf(R.string.models_tab_speech, R.string.models_tab_cleanup).forEachIndexed { i, label ->
-            SegmentedButton(tab == i, { vm.tab.value = i }, SegmentedButtonDefaults.itemShape(i, 2), modifier = Modifier.testTag("models-tab-$i")) { Text(stringResource(label)) }
+        listOf(R.string.models_tab_speech, R.string.models_tab_cleanup, R.string.meetings_title).forEachIndexed { i, label ->
+            SegmentedButton(tab == i, { vm.tab.value = i }, SegmentedButtonDefaults.itemShape(i, 3), modifier = Modifier.testTag("models-tab-$i")) { Text(stringResource(label), maxLines = 1) }
         }
     }
 }
@@ -342,6 +346,25 @@ private fun CleanupCard(r: CleanupRow, vm: ModelsViewModel) {
                     r.error?.let { Text(stringResource(R.string.models_failed, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Button({ vm.downloadCleanup(m) }, Modifier.testTag("download-cleanup-${m.id}")) { Text(stringResource(R.string.models_download, sizeText(m.downloadMb))) }
                 }
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
+    }
+}
+
+/** A model of the Notetaker: first what it does, then its name and size. */
+@Composable
+private fun MeetingModelCard(r: MeetingModelRow, onDownload: () -> Unit, onCancel: () -> Unit, onRemove: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().testTag("meeting-model-${r.packId}")) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(r.job), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(r.name + " · " + sizeText(r.mb), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            if (r.tooBig) Text(stringResource(R.string.meeting_model_too_big), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            when {
+                r.progress != null -> { if (r.progress >= 0) LinearProgressIndicator({ r.progress }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth()); OutlinedButton(onCancel) { Text(stringResource(R.string.models_cancel)) } }
+                r.installed -> Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.meeting_model_ready), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = scheme.primary); TextButton(onRemove) { Text(stringResource(R.string.models_remove, r.name)) } }
+                else -> { r.error?.let { Text(stringResource(R.string.models_failed, it), color = scheme.error, style = MaterialTheme.typography.bodySmall) }; OutlinedButton(onDownload, Modifier.testTag("download-meeting-${r.packId}")) { Text(stringResource(R.string.models_download, sizeText(r.mb))) } }
             }
         }
         HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())

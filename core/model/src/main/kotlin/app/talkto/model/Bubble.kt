@@ -19,8 +19,8 @@ object BubbleMath {
     fun dockY(screenH: Int, size: Int, bottom: Int): Int = screenH - bottom - size
 
     /** The rows of the bubble's long-press menu: the start action a tap does *not* do (a tap that dictates offers "Save as note", a tap that saves a note offers "Dictate"), then Live type and Hide. */
-    enum class MenuRow { Note, Dictate, LiveType, Hide }
-    fun menuRows(tap: String): List<MenuRow> = listOf(if (tap == "note") MenuRow.Dictate else MenuRow.Note, MenuRow.LiveType, MenuRow.Hide)
+    enum class MenuRow { Note, Dictate, LiveType, Meeting, Hide }
+    fun menuRows(tap: String): List<MenuRow> = listOf(if (tap == "note") MenuRow.Dictate else MenuRow.Note, MenuRow.LiveType, MenuRow.Meeting, MenuRow.Hide)
     const val MENU_ROW_DP = 48
     const val MENU_PAD_DP = 16
     fun menuHeightDp(rows: Int): Int = rows * MENU_ROW_DP + MENU_PAD_DP

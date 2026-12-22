@@ -39,6 +39,7 @@ private class TestServer(val files: Map<String, ByteArray>, var cutFirstGetAt: I
         if (method == "HEAD") { out.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray()); return@use }
         synchronized(ranges) { ranges += range }
         val from = range?.toInt() ?: 0
+        if (from >= body.size && range != null) { out.write("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\n\r\n".toByteArray()); return@use }
         val part = body.copyOfRange(from, body.size)
         out.write((if (range != null) "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-${body.size - 1}/${body.size}\r\n" else "HTTP/1.1 200 OK\r\n").plus("Content-Length: ${part.size}\r\n\r\n").toByteArray())
         val cut = cutFirstGetAt?.takeIf { range == null && part.size > it }
@@ -205,11 +206,40 @@ class ModelStoreTest {
         assertEquals(sha(big), sha(File(root, "t/int4/encoder.gguf").readBytes()))
     }
 
+    @Test fun a_file_that_was_whole_when_the_app_died_is_checked_and_used() = runBlocking {
+        val s = store(mapOf("encoder.gguf" to big))
+        File(root, "t/int4").mkdirs(); File(root, "t/int4/encoder.gguf.part").writeBytes(big)
+        s.download("test").toList()
+        assertTrue(s.isInstalled("test"))
+    }
+
     @Test fun a_file_that_fails_its_checksum_is_removed_and_reported() = runBlocking {
         val s = store(mapOf("manifest.json" to small, "encoder.gguf" to big), sums = mapOf("manifest.json" to sha(small), "encoder.gguf" to "00".repeat(32)))
         try { s.download("test").toList(); fail("a bad checksum must not install") } catch (e: DownloadException) { assertTrue(e.message!!.contains("checksum")) }
         assertFalse(s.isInstalled("test"))
         assertFalse(File(root, "t/int4/encoder.gguf").exists()); assertFalse(File(root, "t/int4/encoder.gguf.part").exists())
+    }
+
+    @Test fun a_packed_model_is_unpacked_checked_and_its_archive_deleted() = runBlocking {   // 1.0: the speaker model
+        fun packed(vararg files: Pair<String, ByteArray>) = java.io.ByteArrayOutputStream().also { bytes ->
+            org.apache.commons.compress.archivers.tar.TarArchiveOutputStream(org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream(bytes)).use { tar ->
+                for ((name, b) in files) { tar.putArchiveEntry(org.apache.commons.compress.archivers.tar.TarArchiveEntry(name).apply { size = b.size.toLong() }); tar.write(b); tar.closeArchiveEntry() }
+            }
+        }.toByteArray()
+        fun store(tar: ByteArray, sum: String = sha(tar), file: String = sha(big)): ModelStore {
+            server?.close(); server = TestServer(mapOf("/x.tar.bz2" to tar))
+            return ModelStore(context, root, listOf(Pack("packed", "meeting/x", mapOf("m.onnx" to file), archive = app.talkto.speech.Archive("http://127.0.0.1:${server!!.port}/x.tar.bz2", sum))))
+        }
+        val good = packed("dir/README.md" to small, "../../evil.txt" to small, "dir/m.onnx" to big)
+        for (make in listOf({ store(good, sum = "00".repeat(32)) }, { store(good, file = "00".repeat(32)) }, { store(packed("dir/other" to big)) })) {
+            val bad = make()
+            try { bad.download("packed").toList(); fail("must not install") } catch (e: DownloadException) { }
+            assertFalse(bad.isInstalled("packed"))
+        }
+        val s = store(good)
+        val seen = s.download("packed").toList()
+        assertTrue(s.isInstalled("packed")); assertEquals(sha(big), sha(File(root, "meeting/x/m.onnx").readBytes()))
+        assertEquals("only the listed file is left", listOf("m.onnx"), File(root, "meeting/x").list()!!.toList()); assertEquals(seen.last().total, seen.last().done)
     }
 
     @Test fun plain_http_to_a_remote_host_is_refused() = runBlocking {

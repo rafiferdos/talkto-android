@@ -12,6 +12,9 @@
             android:name="app.talkto.gallery.EngineBenchActivity"
             android:exported="true"
             android:label="talkto engine bench" />
+        <activity android:name="app.talkto.gallery.MeetingBenchActivity" android:exported="true" />
+        <activity android:name="app.talkto.gallery.MicProbeActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service android:name="app.talkto.gallery.MicProbeService" android:exported="false" android:foregroundServiceType="microphone" />
         <activity android:name="app.talkto.gallery.LiveTypeTargetActivity" android:exported="false" />
     </application>
 </manifest>

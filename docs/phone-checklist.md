@@ -105,3 +105,8 @@ Queued because the phone is not connected and speech does not run on the emulato
 - Task voice commands with the MoE model: "buy milk tomorrow at five" makes one task; "mark buy milk done" completes it, with no new task.
 - A crash while loading a GGUF: the next try must say "stopped the app before"; clear the app data to try it again.
 - Measured MoE speed and memory on the X200 are not in any results file; add them to REPORT.md after this check.
+## 1.0 (Notetaker)
+- A real WhatsApp or Discord call on loudspeaker with talkto's accessibility service on: the orb offers to record, and the transcript shows whether the other person is heard. Test every new phone; on the K50i a pretend call recorded the user's side only.
+- A meeting in a room that mixes Bangla and English inside sentences: read the transcript next to the sound.
+- The X200 (never tested with 1.0): record ten minutes with the screen locked (OriginOS stops background apps), and let Gemma 4 E4B write the better summary; note its time and the memory left free.
+- An hour of recording and reading without a charger: note the battery before and after.

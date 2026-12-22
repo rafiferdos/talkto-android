@@ -324,8 +324,8 @@ class DictationRepository(private val db: TalktoDatabase) {
 class ImportResult(val notesAdded: Int, val notesSkipped: Int, val dictationsAdded: Int, val wordsAdded: Int, val tasksAdded: Int = 0)
 
 /** Reads and writes `talkto-export-v1.json` (see docs/interchange.md). Importing never changes or deletes anything already here. */
-class BackupRepository(private val db: TalktoDatabase, private val notes: NoteRepository, private val dictations: DictationRepository, private val tasks: TaskRepository = TaskRepository(db)) {
-    suspend fun snapshot(): Interchange.Snapshot = Interchange.Snapshot(notes.all(), dictations.all(), dictations.words(), tasks.board())
+class BackupRepository(private val db: TalktoDatabase, private val notes: NoteRepository, private val dictations: DictationRepository, private val tasks: TaskRepository = TaskRepository(db), private val meetings: MeetingRepository = MeetingRepository(db)) {
+    suspend fun snapshot(): Interchange.Snapshot = Interchange.Snapshot(notes.all(), dictations.all(), dictations.words(), tasks.board(), meetings.allFull())
 
     suspend fun export(app: String, now: Instant = Instant.now()): String = Interchange.encode(snapshot(), now, app)
 
@@ -346,6 +346,7 @@ class BackupRepository(private val db: TalktoDatabase, private val notes: NoteRe
             val have = dictations.words().map { it.find.lowercase() }.toMutableSet()
             var words = 0
             for (w in s.words) if (w.find.isNotBlank() && have.add(w.find.lowercase())) { dictations.addWord(w.find, w.replace); words++ }
+            for (m in s.meetings) meetings.import(m)
             ImportResult(added, s.notes.size - added, dictationsAdded, words, tasksAdded)
         }
     }

@@ -11,6 +11,8 @@
 
 - **sherpa-onnx** 2.0.4 (k2-fsa; `libsherpa-onnx-jni.so`, its Kotlin API files, the prebuilt Android libraries): Apache-2.0. **ONNX Runtime** (`libonnxruntime.so`, Microsoft): MIT.
 - **LiteRT-LM** 0.20.1 (`litertlm-android`, Google; pulls in LiteRT 2.4.1, Gson and kotlin-reflect): Apache-2.0.
+- **Speaker model runner** (`libtalkto_diarize.so`): sherpa-onnx source files (commit e7160abf, k2-fsa, Apache-2.0) with a small JNI layer of this project. The model it runs, **Nemotron 3 Diarization** (NVIDIA, OpenMDW 1.1), is downloaded by the user.
+- **Apache Commons Compress** 1.28.0 (unpacks that download): Apache-2.0.
 - **compose-rich-editor** 1.3.0 (Mohamed Rejeb): Apache-2.0.
 
 Speech and cleanup models are downloaded by the user from Hugging Face and never ship in the APK; each model's licence is shown on its card. Speech: Whisper (MIT), Parakeet v3 (CC-BY-4.0), Qwen3 ASR (Apache-2.0), SenseVoice (FunAudioLLM model licence), Omnilingual ASR (Apache-2.0, Meta), Dolphin (Apache-2.0, DataoceanAI), IndicConformer (MIT, AI4Bharat), Bangla Vosk (Apache-2.0, Alpha Cephei), FastConformer Bangla (CC-BY-4.0: the model `stt_bn_fastconformer_ctc_large` by SayedShaun, changed only by an ONNX export and int8 quantisation, no retraining, by Sporer, Hugging Face repository `Sporer/sherpa-onnx-nemo-fastconformer-ctc-bn-int8`), Kitten (no licence stated by the authors). Cleanup: Qwen3 and Qwen2.5 (Apache-2.0), Gemma 4 (Apache-2.0), Phi-4 mini (MIT).

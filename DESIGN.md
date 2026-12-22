@@ -142,6 +142,9 @@ Each tone is a solid background, with text chosen at build time as white or ink 
 ### Project and label colours (0.8)
 Nine named colours (grey, red, orange, yellow, green, teal, blue, purple, pink; `projectColor` in `TaskViewPages.kt`), chosen by the user. They are data, like the content palette: shown only as the 10dp dot beside a project or label name and in the colour picker, never as text, fill or status.
 
+### Kinds of meeting lines (1.0)
+Decision (green), Action (blue), Open question (violet), Key point (amber) and Marked by you (pink); values in `MeetingColours` (`MeetingParts.kt`). They appear only as a line's tint, its dot, a tick on the tape and the filter chips of a meeting.
+
 ### Named Rules
 **The One Ramp Rule.** Every neutral comes from the nine-step ramp of the current theme (six themes since 0.7, see Themes). No stray greys, no cream, no pastel. User content colours (text colour and highlight in the editor) are data, not UI, and come from the content palette.
 **The Live Signal Rule.** The accent marks live and active state only. It never decorates. One sanctioned exception: a theme preview tile shows that theme's default accent as an 8dp dot, because the accent is what the tile is previewing. A diff never uses the accent (insertion: `surfaceContainerHighest` fill and 2dp `onSurface` underline; deletion: strikethrough in `onSurfaceVariant`).
@@ -198,7 +201,7 @@ Solid tone background, text in the contrast-picked ink or white, SemiBold, with 
 Glass bar. Home: menu button, 56dp pill search (surfaceContainerHigh at 85%), list-view toggle, filter chips below (Material FilterChip; tone chips carry a 10dp tone dot). Secondary screens (`TalktoScreen`): back arrow, display-face title (headlineSmall ExtraBold, one line), actions, and a hairline underneath.
 
 ### Dock
-A floating glass pill at the bottom: text-note and list-note icon buttons (52dp, 22dp Lucide icons) flanking the 76dp orb, which is the single primary action (record). The pill is solid (surface at 92 %, no blur): text must never show through it.
+A floating pill at the bottom centre: Notetaker and Tasks icon buttons (52dp, 22dp Lucide icons) flanking the 76dp orb, which is the single primary action (record). A new text note is a separate round plus at the far right (1.0). The pill is solid (surface at 92 %, no blur): text must never show through it.
 
 ### Orbs and waves
 Five looks of our own (AGSL, `OrbShaders.kt`): Pearl (the default), Eclipse, Halo, Droplet, Ember; and seven from Mirage. All take the same three-colour palette, drift toward the current tone and swell with the voice. The waves behind the live page are drawn at a third of the screen's resolution, 60 times a second, with their dark shade in the same picture. Loops stop under reduced motion; a parked orb is a still picture.
@@ -214,6 +217,13 @@ Under 300ms for UI motion (rise 220ms, fade 150ms, exit 140ms, ease-out cubic-be
 
 ### Format bar, task row, model row, settings row (0.7)
 Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above the keyboard with grouped Lucide buttons (active = accent icon on a 16% accent container). A task row is a ruled row: 24dp neutral check circle, title, a meta line (mono due chip, `Bell`, `Repeat`, sub-task count, `p1` to `p3`, labels, deadline); done is neutral, never accent. A model row is a ruled row with three neutral meters (accuracy, speed, size, mono values; an unmeasured value shows "not measured", never a guess). A settings category is a ruled row with a 22dp Lucide icon, title, summary and chevron.
+
+### Notetaker (1.0)
+- **Coloured line:** the words of an important line sit on a tint of their kind (`MeetingColours.marker`: 26 % over the ground in dark, 30 % in light) with the kind's name and a 10dp dot above it, so colour is never the only sign. Text stays `onSurface`.
+- **Speaker mark:** a 26dp neutral rounded square with the first letter of the name. Speakers have no colour: colour here means "what kind of line".
+- **Tape:** one lane per speaker (neutral bars) under coloured ticks for the important lines, above the player. It is the page's map: drag or tap to go there.
+- **Statement row:** body text, the time it was said in mono at the right; the whole row plays that moment.
+- **Orb pill and card:** the pill slides out beside the floating orb ("Meeting detected", the running time, "The call ended"); a tap opens one blurred card (`blurCard`) with one accent button.
 
 ## Themes (0.7)
 

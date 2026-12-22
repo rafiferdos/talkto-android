@@ -64,8 +64,9 @@ class ThemeShotsTest {
         val store = ModelStore(fx.context); val tasks = TaskRepository(fx.db); val dict = DictationRepository(fx.db); val scheduler = ReminderScheduler(fx.context, tasks)
         val controller = VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = listOf("x"), pauseMs = 20), store, settings, CleanupService(settings, store, UnavailableLocalCleanup))
             .also { it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) } }
+        val meeting = app.talkto.ui.meeting.MeetingFixture(fx)
         val vm = SettingsViewModel(settings, CleanupService(settings, store, UnavailableLocalCleanup), store, fx.repo, dict,
-            TaskCapture(controller, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict, settings), scheduler)
+            TaskCapture(controller, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, scheduler, dict, settings), scheduler, meeting.repo, meeting.work, meeting.models, meeting.downloads)
         settings.update(ThemeSettings(ThemeMode.Dark, dynamicColor = false))
         compose.setContent {
             val t by settings.theme.collectAsState()

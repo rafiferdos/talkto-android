@@ -5,3 +5,7 @@
 # sherpa-onnx (speech models) and LiteRT-LM (cleanup models): both are reached from native code, which finds classes, fields and methods by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep class com.google.ai.edge.litertlm.** { *; }
+
+# The speaker model reports its progress by calling step() from native code, by name.
+-keep interface app.talkto.speech.SpeakerTurns$Step { *; }
+-keepclassmembers class * implements app.talkto.speech.SpeakerTurns$Step { boolean step(long); }

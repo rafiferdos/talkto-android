@@ -177,6 +177,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
         }
+        if (app.talkto.meeting.MeetingMic.busy) { phase = Phase.Error; message = getString(R.string.voice_error_meeting); return }
         val model = store.active(settings.language)
         if (model.isEmpty()) { phase = Phase.Error; message = getString(R.string.voice_error_language); return }
         if (!engine.isDemo(model) && !store.isInstalled(model)) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }

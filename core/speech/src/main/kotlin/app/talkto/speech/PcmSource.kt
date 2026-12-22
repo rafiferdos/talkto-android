@@ -15,6 +15,8 @@ interface PcmSource {
     /** Blocks until some audio is there; returns the byte count, or 0 or less for "nothing yet". */
     fun read(buf: ByteArray): Int
     fun stop()
+    /** True while Android gives this app silence because another app (a call) has the microphone. */
+    val silenced: Boolean get() = false
 }
 
 /** The input devices worth offering: the phone's own microphones, wired, USB and Bluetooth headsets. */
@@ -58,6 +60,8 @@ class MicSource(private val preferred: android.media.AudioDeviceInfo? = null, pr
     }
 
     override fun read(buf: ByteArray): Int = record?.read(buf, 0, buf.size) ?: 0
+
+    override val silenced: Boolean get() = runCatching { record?.activeRecordingConfiguration?.isClientSilenced }.getOrNull() ?: false
 
     override fun stop() { runCatching { record?.stop() }; runCatching { agc?.release() }; agc = null; record?.release(); record = null }
 }

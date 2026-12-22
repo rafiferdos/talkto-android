@@ -52,13 +52,14 @@ import com.composables.icons.lucide.ArchiveRestore
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Cpu
 import com.composables.icons.lucide.EllipsisVertical
-import com.composables.icons.lucide.FileText
 import com.composables.icons.lucide.History
 import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.ListTodo
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.NotebookText
 import com.composables.icons.lucide.Palette
 import com.composables.icons.lucide.Pencil
@@ -161,7 +162,8 @@ fun HomeRoute(
     onWords: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     onTasks: (() -> Unit)? = null,
-) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels, onSettings, onHistory, onWords, onTasks)
+    onMeetings: (() -> Unit)? = null,
+) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels, onSettings, onHistory, onWords, onTasks, onMeetings)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -176,6 +178,7 @@ fun HomeScreen(
     onHistory: (() -> Unit)? = null,
     onWords: (() -> Unit)? = null,
     onTasks: (() -> Unit)? = null,
+    onMeetings: (() -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -244,8 +247,8 @@ fun HomeScreen(
             }
             app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, headerPx) })
             if (showDock) Dock(
-                glass, onVoice, { kind -> onNewNote(kind, state.label) }, onTasks,
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).onSizeChanged { dockPx = it.height }
+                glass, onVoice, { onNewNote(NoteKind.Text, state.label) }, onTasks, onMeetings,
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 14.dp).onSizeChanged { dockPx = it.height }
                     .graphicsLayer { translationY = dockAway * (dockPx + 48.dp.toPx()); alpha = 1f - 0.6f * dockAway },
             )
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showDock) with(density) { dockPx.toDp() } + 28.dp else 12.dp))
@@ -593,18 +596,26 @@ private fun EmptyState(state: HomeUiState, topPad: androidx.compose.ui.unit.Dp) 
 
 // ---- the dock ---------------------------------------------------------------------------------------------------
 
-/** The one place a note starts: a text note and a list on either side, the orb (a voice note) between them, all on a pill of glass. */
+/** Where things start: the Notetaker, the orb (a voice note) and Tasks on a pill of glass in the middle, and a round plus of its own at the far right for a typed note. */
 @Composable
-private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, onNew: (NoteKind) -> Unit, onTasks: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, onNew: () -> Unit, onTasks: (() -> Unit)?, onMeetings: (() -> Unit)?, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Spacer(Modifier.weight(1f))
     Row(
-        modifier.clip(CircleShape).glass(glass, strength = 0.92f).border(1.dp, ruleColor(), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.clip(CircleShape).glass(glass, strength = 0.92f).border(1.dp, ruleColor(), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        IconButton({ onNew(NoteKind.Text) }, Modifier.size(52.dp).testTag("new-text")) { Icon(Lucide.FileText, stringResource(R.string.new_note_text), Modifier.size(22.dp), tint = scheme.onSurface) }
+        IconButton({ onMeetings?.invoke() }, Modifier.size(52.dp).testTag("open-meetings")) { Icon(Lucide.NotebookPen, stringResource(R.string.meetings_title), Modifier.size(22.dp), tint = scheme.onSurface) }
         if (onVoice != null) Box(
             Modifier.size(76.dp).clip(CircleShape).testTag("new-voice").clickable(onClickLabel = stringResource(R.string.new_voice), onClick = onVoice).semantics { contentDescription = "Voice note" },
         ) { TalktoOrb({ 0f }, Modifier.fillMaxSize(), animate = false) }
         IconButton({ onTasks?.invoke() }, Modifier.size(52.dp).testTag("open-tasks")) { Icon(Lucide.ListTodo, stringResource(R.string.tasks_open), Modifier.size(22.dp), tint = scheme.onSurface) }
+    }
+    Box(Modifier.weight(1f).padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.size(52.dp).clip(CircleShape).glass(glass, strength = 0.92f).border(1.dp, ruleColor(), CircleShape).clickable(onClickLabel = stringResource(R.string.new_note_text), onClick = onNew).testTag("new-text"), contentAlignment = Alignment.Center) {
+            Icon(Lucide.Plus, stringResource(R.string.new_note_text), Modifier.size(24.dp), tint = scheme.onSurface)
+        }
+    }
     }
 }

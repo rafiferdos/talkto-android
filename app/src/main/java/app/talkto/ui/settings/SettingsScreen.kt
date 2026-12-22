@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.bubble.BubbleService
@@ -74,6 +75,7 @@ import com.composables.icons.lucide.Keyboard
 import com.composables.icons.lucide.ListTodo
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Palette
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Shield
@@ -88,9 +90,15 @@ class SettingsViewModel @Inject constructor(
     val settings: SettingsRepository, val cleanup: app.talkto.cleanup.CleanupService, val store: app.talkto.speech.ModelStore,
     val notes: app.talkto.data.NoteRepository, val dictations: app.talkto.data.DictationRepository,
     val capture: app.talkto.tasks.TaskCapture, val scheduler: app.talkto.tasks.ReminderScheduler,
-) : ViewModel()
+    private val meetings: app.talkto.data.MeetingRepository, private val work: app.talkto.meeting.MeetingWork, val meetingModels: app.talkto.meeting.MeetingModels, private val downloads: app.talkto.ui.models.ModelDownloads,
+) : ViewModel() {
+    val meetingNeeds = kotlinx.coroutines.flow.combine(app.talkto.ui.meeting.needs(meetingModels, downloads) { settings.meetingLanguage }, settings.meetingChanges) { n, _ -> n.copy(missing = meetingModels.wanted().filter { !it.installed }) }
+    val meetingWaiting = kotlinx.coroutines.flow.combine(meetings.observeUnfinished(), work.waiting, work.now) { left, why, now -> NotetakerWaiting(left.size, left.firstNotNullOfOrNull { why[it.id] }, now != null) }
+    fun runMeetings() { viewModelScope.launch { meetings.unfinished().forEach { work.runNow(it.id) } } }
+    fun downloadMeetingModels() = meetingModels.wanted().filter { !it.installed }.forEach { downloads.start(it.packId) }
+}
 
-/** The nine categories of the top level. Every old group lives on exactly one page: Appearance (mode, theme, colour, animation), Voice (language, speed, microphone), Bubble (bubble, keep alive), Privacy (export, privacy). */
+/** The ten categories of the top level. Every old group lives on exactly one page: Appearance (mode, theme, colour, animation), Voice (language, speed, microphone), Bubble (bubble, keep alive), Privacy (export, privacy). */
 private enum class Cat(val id: String, val title: Int, val icon: ImageVector) {
     Appearance("appearance", R.string.settings_appearance, Lucide.Palette),
     Voice("voice", R.string.settings_cat_voice, Lucide.Mic),
@@ -98,6 +106,7 @@ private enum class Cat(val id: String, val title: Int, val icon: ImageVector) {
     Cleanup("cleanup", R.string.settings_cleanup, Lucide.Sparkles),
     Bubble("bubble", R.string.settings_cat_bubble, Lucide.CircleDot),
     Keyboard("keyboard", R.string.settings_cat_keyboard, Lucide.Keyboard),
+    Notetaker("notetaker", R.string.meetings_title, Lucide.NotebookPen),
     Tasks("tasks", R.string.settings_cat_tasks, Lucide.ListTodo),
     Privacy("privacy", R.string.settings_cat_privacy, Lucide.Shield),
     About("about", R.string.settings_cat_about, Lucide.Info);
@@ -112,23 +121,26 @@ private val entries: List<Pair<Int, Cat>> = listOf(
     R.string.settings_bubble to Cat.Bubble, R.string.bubble_size to Cat.Bubble, R.string.bubble_type_into_field to Cat.Bubble, R.string.settings_keepalive to Cat.Bubble,
     R.string.settings_keyboard to Cat.Keyboard, R.string.keyboard_colour to Cat.Keyboard,
     R.string.tasks_settings_allday to Cat.Tasks, R.string.tasks_settings_snooze_short to Cat.Tasks, R.string.tasks_settings_snooze_long to Cat.Tasks, R.string.tasks_settings_alarms to Cat.Tasks,
+    R.string.meeting_set_language to Cat.Notetaker, R.string.meeting_set_summary_language to Cat.Notetaker, R.string.meeting_set_when to Cat.Notetaker, R.string.meeting_set_better to Cat.Notetaker, R.string.meeting_set_keep_free to Cat.Notetaker,
+    R.string.meeting_set_detect to Cat.Notetaker, R.string.meeting_set_calendar to Cat.Notetaker, R.string.meeting_set_calls to Cat.Notetaker, R.string.meeting_set_audio to Cat.Notetaker,
     R.string.settings_export to Cat.Privacy, R.string.settings_privacy to Cat.Privacy,
 )
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
-    var page by rememberSaveable { mutableStateOf<String?>(null) }
+fun SettingsScreen(onBack: () -> Unit, onModels: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel(), open: String? = null) {
+    var page by rememberSaveable { mutableStateOf(open) }
     var query by rememberSaveable { mutableStateOf("") }
     val cat = Cat.entries.firstOrNull { it.id == page }
-    BackHandler(cat != null) { page = null }
+    val leave = { if (page == open) onBack() else page = null }   // opened on one page, Back leaves
+    BackHandler(cat != null) { leave() }
     if (cat == null) {
         SettingsList(vm, query, { query = it }, { page = it.id; query = "" }, onBack)
     } else {
-        TalktoScreen(stringResource(cat.title), stringResource(R.string.navigate_back), { page = null }) { slot ->
+        TalktoScreen(stringResource(cat.title), stringResource(R.string.navigate_back), leave) { slot ->
             Column(
                 slot.source.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = slot.topPad, bottom = 32.dp).testTag("settings-page-${cat.id}"),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) { Page(cat, vm, onModels) }
+            ) { Page(cat, vm, onModels) { page = it.id } }
         }
     }
 }
@@ -150,6 +162,7 @@ private fun SettingsList(vm: SettingsViewModel, query: String, onQuery: (String)
         Cat.Cleanup -> stringResource(if (vm.settings.cleanupOn) R.string.summary_on else R.string.summary_off)
         Cat.Bubble -> stringResource(if (bubbleOn) R.string.summary_bubble_on else R.string.summary_bubble_off)
         Cat.Keyboard -> stringResource(if (keyboardOn) R.string.summary_keyboard_on else R.string.summary_keyboard_off)
+        Cat.Notetaker -> stringResource(whenText(vm.settings.meetingWhen))
         Cat.Tasks -> clockText(vm.settings.allDayMinute) + ", " + stringResource(if (exact) R.string.summary_exact_on else R.string.summary_exact_off)
         Cat.Privacy -> stringResource(R.string.summary_privacy)
         Cat.About -> versionName(context)
@@ -203,7 +216,7 @@ private fun versionName(context: android.content.Context): String =
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun Page(cat: Cat, vm: SettingsViewModel, onModels: () -> Unit) {
+private fun Page(cat: Cat, vm: SettingsViewModel, onModels: () -> Unit, onPage: (Cat) -> Unit) {
     val context = LocalContext.current
     when (cat) {
         Cat.Appearance -> {
@@ -305,6 +318,18 @@ private fun Page(cat: Cat, vm: SettingsViewModel, onModels: () -> Unit) {
                 OutlinedButton({ context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker() }) { Text(stringResource(R.string.keyboard_choose)) }
             }
         } }
+        Cat.Notetaker -> {
+            var hears by remember { mutableStateOf(app.talkto.bubble.KeyboardWatch.isEnabled(context)) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { hears = app.talkto.bubble.KeyboardWatch.isEnabled(context); onPauseOrDispose { } }
+            val needs by vm.meetingNeeds.collectAsStateWithLifecycle(app.talkto.ui.meeting.MeetingNeeds())
+            val waiting by vm.meetingWaiting.collectAsStateWithLifecycle(NotetakerWaiting(0, null, false))
+            NotetakerSettings(
+                vm.settings, needs, waiting, { id -> app.talkto.model.CleanupModels.find(id)?.let { vm.store.isInstalled(app.talkto.speech.CleanupPacks.idOf(it)) } == true },
+                { id -> app.talkto.model.CleanupModels.find(id)?.let(vm.meetingModels::fits) != false },
+                hears, hears || (vm.settings.bubbleOn && Settings.canDrawOverlays(context)), vm::downloadMeetingModels, vm::runMeetings, onModels,
+                { runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, { onPage(Cat.Bubble) },
+            )
+        }
         Cat.Tasks -> {
             var exact by remember { mutableStateOf(vm.scheduler.exact) }
             androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { exact = vm.scheduler.exact; onPauseOrDispose { } }
@@ -327,9 +352,9 @@ private fun Page(cat: Cat, vm: SettingsViewModel, onModels: () -> Unit) {
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(label, Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
         Switch(checked, onChange, enabled = enabled)
     }
 }

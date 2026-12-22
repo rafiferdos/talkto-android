@@ -59,4 +59,16 @@ class MigrationTest {
         assertEquals(listOf(9000L), longs("SELECT remind_at FROM tasks WHERE id = 3"))
         v5.close()
     }
+
+    @Test fun version_5_becomes_6_with_empty_meeting_tables_and_every_older_row_as_it_was() = runTest {
+        val v5 = helper.createDatabase(5)
+        v5.prepare("INSERT INTO notes (id, title, body, kind, color, pinned, archived, created_utc, updated_utc, uid, sort_order, rev) VALUES (2, 'typed', 'b', 'text', 'Default', 0, 0, 'c', 'u', 'u2', 0, 0)").use { it.step() }
+        v5.prepare("INSERT INTO tasks (id, title, created_at, updated_at) VALUES (3, 'buy milk', 1, 1)").use { it.step() }
+        v5.close()
+        val v6 = helper.runMigrationsAndValidate(6, emptyList())
+        fun text(sql: String): String = v6.prepare(sql).use { it.step(); it.getText(0) }
+        assertEquals("typed", text("SELECT title FROM notes WHERE id = 2")); assertEquals("buy milk", text("SELECT title FROM tasks WHERE id = 3"))
+        for (t in listOf("meetings", "meeting_speakers", "meeting_segments", "meeting_marks")) assertEquals(t, 0L, v6.prepare("SELECT COUNT(*) FROM $t").use { it.step(); it.getLong(0) })
+        v6.close()
+    }
 }

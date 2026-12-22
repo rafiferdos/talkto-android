@@ -309,7 +309,7 @@ class LivePipelineTest {
 
     private fun cleaningController(reply: String?, seen: MutableList<String> = mutableListOf(), tidy: ((String) -> String)? = null): VoiceController {
         CleanupHardware.totalMb = 12_000
-        val store = ModelStore(fx.context)
+        val store = ModelStore(fx.context, java.io.File(fx.context.cacheDir, "cleanup-scratch"))   // never the real store: a placeholder there looks like a downloaded model
         val m = CleanupModels.pick(12_000, "en")
         java.io.File(store.packDir(CleanupPacks.idOf(m))!!, m.file).apply { parentFile!!.mkdirs(); writeText("stand-in for a model") }
         val local = object : LocalCleanup {

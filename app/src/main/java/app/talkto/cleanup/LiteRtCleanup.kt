@@ -70,18 +70,48 @@ class LiteRtCleanup(private val context: Context, private val useGpu: () -> Bool
         }
     }
 
-    private fun ensureLoaded(file: File): Engine {
-        val key = file.absolutePath
+    /** One question for a meeting: no cleanup wrapping, a fixed 4096-token window, and an exception (never a quiet null) when it fails. */
+    suspend fun ask(modelFile: File, prompt: String, text: String, limit: Int): String = mutex.withLock {
+        idle?.cancel()
+        try {
+            withContext(Dispatchers.Default) {
+                ensureLoaded(modelFile, MEETING_TOKENS).createConversation(ConversationConfig(
+                    systemInstruction = Contents.of(prompt), samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+                    thinkingConfig = ThinkingConfig(enableThinking = false), maxOutputToken = limit,
+                )).use { c ->
+                    synchronized(asking) { asking[0] = c }
+                    val answer = runCatching { c.sendMessage(text).toString() }
+                    val stopped = synchronized(asking) { val s = asking[0] == null; asking[0] = null; s }
+                    if (stopped) throw app.talkto.meeting.AskStopped()
+                    answer.getOrThrow()
+                }
+            }
+        } finally {
+            idle = scope.launch { delay(IDLE_MS); mutex.withLock { unloadNow() } }
+        }
+    }
+
+    /** The meeting question being answered; null again once it was stopped. */
+    private val asking = arrayOfNulls<com.google.ai.edge.litertlm.Conversation>(1)
+    /** Stops the answer to a meeting question now: [ask] throws [AskStopped]. */
+    fun stopAsking() { synchronized(asking) { asking[0]?.let { runCatching { it.cancelProcess() } }; asking[0] = null } }
+
+    /** Gives the memory back now, before a speech model loads. */
+    suspend fun unload() = mutex.withLock { idle?.cancel(); unloadNow() }
+
+    private fun ensureLoaded(file: File, tokens: Int? = null): Engine {
+        val path = file.absolutePath
+        val key = if (tokens == null) path else "$path#$tokens"
         engine?.let { if (loaded == key) return it }
         unloadNow()
         val cache = context.cacheDir.path
         if (useGpu() && !prefs.getBoolean(CRASHED, false)) {
             prefs.edit().putBoolean(CRASHED, true).commit()   // cleared below; if the process dies inside the GPU start it stays set
-            val gpu = runCatching { Engine(EngineConfig(modelPath = key, backend = Backend.GPU(), cacheDir = cache)).also { it.initialize() } }
+            val gpu = runCatching { Engine(EngineConfig(modelPath = path, backend = Backend.GPU(), maxNumTokens = tokens, cacheDir = cache)).also { it.initialize() } }
             prefs.edit().putBoolean(CRASHED, false).commit()
             gpu.getOrNull()?.let { engine = it; loaded = key; backendName = "GPU"; return it }
         }
-        val cpu = Engine(EngineConfig(modelPath = key, backend = Backend.CPU(threadCount = NativeSpeechEngine.performanceCores()), cacheDir = cache))
+        val cpu = Engine(EngineConfig(modelPath = path, backend = Backend.CPU(threadCount = NativeSpeechEngine.performanceCores()), maxNumTokens = tokens, cacheDir = cache))
         cpu.initialize()
         engine = cpu; loaded = key; backendName = "CPU"
         return cpu
@@ -96,6 +126,7 @@ class LiteRtCleanup(private val context: Context, private val useGpu: () -> Bool
 
     private companion object {
         const val IDLE_MS = 2 * 60 * 1000L
+        const val MEETING_TOKENS = 4096
         const val CRASHED = "gpu_start_crashed"
     }
 }

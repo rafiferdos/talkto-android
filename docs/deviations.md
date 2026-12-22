@@ -106,3 +106,8 @@ Where execution differs from `docs/plans/2026-12-13-talkto-android.md`, with the
 | 0.9 | OriginOS 7 native look | built, rejected by the user, removed; a backup is outside the project | the user wants the 0.8 design improved instead |
 | 0.9 | 95 % of frames within 8.3 ms everywhere | reached for the orb while it listens and closes; missed for opening and dragging it, scrolling Home and the live page (numbers in REPORT.md) | see REPORT.md |
 | 0.9 | frame times of 0.8 and 0.9 compared as debug builds | also measured on a non-debuggable, minified build (`-Pperf -PminifyDebug`) | a debuggable build is much slower than the app people use |
+| 1.0 | speakers with pyannote and a voice-print model | Nemotron 3 Diarization instead | measured 92.5 % against 45 to 66 % of words under the right person, and no voice prints are made |
+| 1.0 | mixed Bangla and English with one model | a language check for every turn (Whisper Tiny), then the best model of that language | 20 of 20 turns right on the phone; a sentence that mixes both languages is not measured |
+| 1.0 | the bigger summary model on an 8 GB phone | not used there (Gemma 4 E4B left 237 MB free); the page says so | it would slow down everything else on the phone |
+| 1.0 | both sides of a call through the loudspeaker | on the K50i only the user's side; the card says it may happen | the phone's sound hardware removes the other voice from every recording app |
+| 1.0 | 1 GB of memory kept free by default | 512 MB on phones with less than 10 GB, 1 GB above | with 1 GB the quick summary model could never start by itself on an 8 GB phone; it can be changed in Settings |

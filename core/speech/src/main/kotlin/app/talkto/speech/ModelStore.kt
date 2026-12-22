@@ -14,7 +14,10 @@ import java.net.URL
 import java.security.MessageDigest
 
 /** One downloadable Kitten pack: a folder of files on Hugging Face with the SHA-256 the engine's release manifest pins. */
-class Pack(val engineId: String, val folder: String, val sha256: Map<String, String>, val urls: Map<String, String> = emptyMap())
+class Pack(val engineId: String, val folder: String, val sha256: Map<String, String>, val urls: Map<String, String> = emptyMap(), val archive: Archive? = null)
+
+/** A pack that is only published as one .tar.bz2: it is downloaded, checked and unpacked, then deleted. The files are found in it by name. */
+class Archive(val url: String, val sha256: String)
 
 object KittenPacks {
     // KittenML/multimodal.cpp-ggufs at the revision the desktop engine is pinned to (tools/gguf-release.json).
@@ -52,7 +55,7 @@ data class DownloadProgress(val done: Long, val total: Long, val file: String)
 class DownloadException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 /** Models live in `filesDir/models/<pack folder>`. Downloads resume from `.part` files and are verified before they are renamed into place. */
-class ModelStore(context: Context, private val root: File = File(context.filesDir, "models"), private val packs: List<Pack> = KittenPacks.all + SherpaPacks.all + CleanupPacks.all, private val urlOf: (Pack, String) -> String = KittenPacks::url) {
+class ModelStore(context: Context, private val root: File = File(context.filesDir, "models"), private val packs: List<Pack> = KittenPacks.all + SherpaPacks.all + CleanupPacks.all + SpeakerPacks.all, private val urlOf: (Pack, String) -> String = KittenPacks::url) {
     /** The model older versions used when nothing was chosen. */
     companion object {
         private const val OLD_DEFAULT = "kitten-asr-small-enhanced"
@@ -205,6 +208,7 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
     fun download(engineId: String): Flow<DownloadProgress> = flow {
         val p = packs.firstOrNull { it.engineId == engineId } ?: throw DownloadException("Unknown model $engineId")
         val dir = File(root, p.folder).also { it.mkdirs() }
+        if (p.archive != null) { unpacked(p, p.archive, dir) { emit(it) }; return@flow }
         val sizes = p.sha256.keys.associateWith { remoteSize(urlOf(p, it)) }
         val total = sizes.values.sum()
         val need = sizes.filter { !File(dir, it.key).isFile }.values.sum()
@@ -218,11 +222,41 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
             val part = File(dir, "$name.part")
             fetch(urlOf(p, name), part) { got -> emit(DownloadProgress(base + got, total, name)) }
             if (hex(part) != sha) { part.delete(); throw DownloadException("$name failed its checksum; it was removed, try again") }
-            if (!part.renameTo(target)) throw DownloadException("Could not store $name")
+            if (!part.sealAs(target)) throw DownloadException("Could not store $name")
             base += target.length()
         }
         emit(DownloadProgress(total, total, ""))
     }.flowOn(Dispatchers.IO)
+
+    private suspend fun unpacked(p: Pack, a: Archive, dir: File, emit: suspend (DownloadProgress) -> Unit) {
+        if (isInstalled(p.engineId)) return
+        val total = remoteSize(a.url)
+        // the archive and what comes out of it are both on disk for a moment; a packed model is about half its size
+        if (dir.usableSpace < total * 3 + 64L * 1024 * 1024) throw DownloadException("Not enough free space: needs ${total * 3 / 1_000_000} MB")
+        val part = File(dir, "pack.tar.bz2.part")
+        emit(DownloadProgress(part.length(), total, ""))
+        fetch(a.url, part) { got -> emit(DownloadProgress(got, total, p.sha256.keys.first())) }
+        if (hex(part) != a.sha256) { part.delete(); throw DownloadException("The download failed its checksum; it was removed, try again") }
+        val tar = org.apache.commons.compress.archivers.tar.TarArchiveInputStream(
+            org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream(part.inputStream().buffered(1 shl 16)))
+        tar.use {
+            while (true) {
+                val entry = tar.nextEntry ?: break
+                val name = entry.name.substringAfterLast('/')
+                val sha = p.sha256[name]?.takeIf { entry.isFile } ?: continue   // only the names the pack lists, never a path from the archive
+                val out = File(dir, "$name.part")
+                out.outputStream().use { o ->
+                    val buf = ByteArray(1 shl 16)
+                    while (true) { currentCoroutineContext().ensureActive(); val n = tar.read(buf); if (n < 0) break; o.write(buf, 0, n) }
+                }
+                if (hex(out) != sha) { out.delete(); part.delete(); throw DownloadException("$name failed its checksum; it was removed, try again") }
+                if (!out.sealAs(File(dir, name))) throw DownloadException("Could not store $name")
+            }
+        }
+        part.delete()
+        if (!isInstalled(p.engineId)) throw DownloadException("The download did not hold the expected files")
+        emit(DownloadProgress(total, total, ""))
+    }
 
     private fun remoteSize(url: String): Long {
         val c = open(url, "HEAD", 0)
@@ -233,6 +267,7 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
         val have = if (part.isFile) part.length() else 0L
         val c = open(url, "GET", have)
         try {
+            if (have > 0 && c.responseCode == 416) { onBytes(have); return }   // the file was already whole when the app died; its checksum is looked at next
             val resumed = c.responseCode == 206
             if (c.responseCode !in 200..299) throw DownloadException("Download failed: HTTP ${c.responseCode}")
             val append = resumed && have > 0

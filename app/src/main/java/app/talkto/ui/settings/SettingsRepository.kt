@@ -162,6 +162,47 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         get() = prefs.getInt("snooze_long", 60).takeIf { it in SNOOZE_LONG } ?: 60
         set(v) { prefs.edit().putInt("snooze_long", v).apply() }
 
+    // ---- notetaker ----
+    /** Bumped by every notetaker setting, so the page and the detector follow a change at once. */
+    val meetingChanges = MutableStateFlow(0)
+    private fun put(change: android.content.SharedPreferences.Editor.() -> Unit) { prefs.edit().apply(change).apply(); meetingChanges.value++ }
+    var meetingWhen: app.talkto.model.MeetingWhen
+        get() = prefs.getString("meeting_when", null)?.let { s -> app.talkto.model.MeetingWhen.entries.firstOrNull { it.name == s } } ?: app.talkto.model.MeetingWhen.QuickThenBetter
+        set(v) = put { putString("meeting_when", v.name) }
+    /** The model that writes the better summary: "auto", "off" or a summary model's id. */
+    var meetingBetter: String
+        get() = prefs.getString("meeting_better", "auto")!!
+        set(v) = put { putString("meeting_better", v) }
+    /** Memory that stays free for other apps while a model runs in the background, in MB. */
+    var meetingKeepFreeMb: Int
+        get() = prefs.getInt("meeting_keep_free", app.talkto.model.MeetingGate.defaultKeepMb(app.talkto.model.CleanupHardware.totalMb)).coerceIn(256, 4096)
+        set(v) = put { putInt("meeting_keep_free", v.coerceIn(256, 4096)) }
+    /** What meetings are spoken in: "en", "bn" or "mix". Until it is chosen it follows the dictation language. */
+    var meetingLanguage: String
+        get() = prefs.getString("meeting_language", null)?.takeIf { it in MEETING_LANGUAGES } ?: when (language) { "bn" -> "bn"; "auto" -> "mix"; else -> "en" }
+        set(v) = put { putString("meeting_language", v) }
+    /** What the summary is written in: "auto" (what most of the meeting was spoken in), "en" or "bn". */
+    var meetingSummaryLanguage: String
+        get() = prefs.getString("meeting_summary_language", "auto")!!
+        set(v) = put { putString("meeting_summary_language", v) }
+    var meetingDetect: Boolean
+        get() = prefs.getBoolean("meeting_detect", true)
+        set(v) = put { putBoolean("meeting_detect", v) }
+    var meetingCalendar: Boolean
+        get() = prefs.getBoolean("meeting_calendar", false)
+        set(v) = put { putBoolean("meeting_calendar", v) }
+    var meetingPhoneCalls: Boolean
+        get() = prefs.getBoolean("meeting_phone_calls", false)
+        set(v) = put { putBoolean("meeting_phone_calls", v) }
+    /** Packages the user said "never for this app" to. */
+    var meetingBlocked: Set<String>
+        get() = prefs.getStringSet("meeting_blocked", emptySet())!!.toSet()
+        set(v) = put { putStringSet("meeting_blocked", v) }
+    /** "always", "30" (days) or "delete" (once it was read). */
+    var meetingKeepAudio: String
+        get() = prefs.getString("meeting_keep_audio", "always")!!
+        set(v) = put { putString("meeting_keep_audio", v) }
+
     // ---- animation, microphone, keyboard ----
     private val _orb = MutableStateFlow(app.talkto.design.OrbPrefs(prefs.getFloat("orb_speed", 1f).coerceIn(0.5f, 2f), prefs.getFloat("orb_glow", 1f).coerceIn(0f, 2f)))
     /** Speed (0.5..2) and glow (0..2) of the orb, as the desktop's animation settings. */
@@ -214,5 +255,5 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         get() = prefs.getString("export_tree", "") ?: ""
         set(v) { prefs.edit().putString("export_tree", v).apply() }
 
-    companion object { const val BUBBLE_MIN_DP = 40; const val BUBBLE_MAX_DP = 140; val SNOOZE_SHORT = listOf(5, 10, 15, 30); val SNOOZE_LONG = listOf(30, 60, 120, 180) }
+    companion object { val MEETING_LANGUAGES = listOf("en", "bn", "mix"); const val BUBBLE_MIN_DP = 40; const val BUBBLE_MAX_DP = 140; val SNOOZE_SHORT = listOf(5, 10, 15, 30); val SNOOZE_LONG = listOf(30, 60, 120, 180) }
 }
