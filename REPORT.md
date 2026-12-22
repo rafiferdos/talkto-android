@@ -19,6 +19,43 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 0.9.0 changed (0.8 design kept and improved, new orbs, smoothness, heard twice)
+- **Undone:** an OriginOS-styled 0.9 was built, tried and rejected; the 0.8 design is back. Kept from it: one Back per screen, typing never hidden behind the editor's bar, solid bars, the recording notification, the lit Quick Settings tile.
+- **Orbs:** Strands and the nine Kraft looks are gone. Five new ones drawn by our own shaders (Pearl is the default, then Eclipse, Halo, Droplet, Ember) and the seven from Mirage.
+- **Floating orb:** one window that moves and one orb that the GPU scales; it springs off with the finger's speed. The panel is one blurred card instead of 16 stacked windows (20 windows before, 3 now).
+- **Dictation:** every recording names the model that hears it, History shows how long it took, and after Stop the same model hears the whole clip again when that takes under 2.5 s (English, and models without tone, only: in Bangla that lost a first word). talkto never calls the phone's own speech service.
+- **Screens:** solid dock with a larger orb, no grey bar beside notes without a tone, length and waveform on voice notes, a quiet Tasks page with three sentences to try when it is empty, notes that open out of their row.
+
+### Measured on the Redmi K50i (MT6895, Android 16), 2026-12-22
+Frames finished within 8 ms (`dumpsys gfxinfo`, screen up to 144 Hz). The target was 95 % within 8.3 ms.
+
+| | 0.8, debug build | 0.9, debug build | 0.9, optimised build (`-Pperf -PminifyDebug`) | Target |
+|---|---|---|---|---|
+| Floating orb, listening | 14 to 16 % | 93 to 98 % | 98.5 % | met |
+| Floating orb, closing | 20 to 42 % | 86 to 90 % | 96.7 % | met |
+| Floating orb, opening | 0 to 5 % (typical frame 48 to 550 ms) | 92 % (5 ms) | 81 to 94 % (5 ms) | missed |
+| Floating orb, dragging | 86 to 91 % | 91 % | 75 to 91 % | missed |
+| Home, scrolling | 70 to 71 % | 73 to 78 % | 90 to 93 % | missed |
+| Live page | 13 % | 60 to 65 % | 83 to 93 % | missed |
+
+A miss is a few frames of 9 to 12 ms, not a freeze; the first frames of the orb opening still reach 48 to 77 ms. Opening a note (four samples of about 38 frames): 60 to 72 %, slowest frames 24 to 32 ms, missed. 0.8 was not measured as an optimised build, so only the two debug columns compare the versions.
+
+| Speech model (0.8 engine, debug build) | Cold | Warm | Clip | Peak memory |
+|---|---|---|---|---|
+| Kitten Small | 3.8 s | 2.08 s | 9.86 s | 1.70 GB |
+| Parakeet v2 | 3.4 s | 0.65 to 0.68 s | 9.86 s | 1.23 GB |
+| IndicConformer Bangla | 0.83 s | 0.28 s | 5.4 s | 0.54 GB |
+
+Recorded speech through the whole recording path (`RealModelTest`, debug build), all with the right words:
+
+| Model | Clip | Wait after Stop |
+|---|---|---|
+| Parakeet v2, heard twice | 21.8 s, two sentences | 1.7 s |
+| Kitten Small | 12.5 s | 0.07 s |
+| IndicConformer Bangla | 12.3 s, two sentences | 0.08 s |
+
+Not verified on the phone: the Quick Settings tile and the widgets (adding them changes the user's own panels), `LiveTypeTest`, a live human voice.
+
 ## What 0.7.0 changed (voice, tone lens, tasks, Live type, Bangla, Settings v2)
 | Phase | What shipped |
 |---|---|
@@ -133,7 +170,7 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 - Parakeet, Qwen3 ASR and Whisper Turbo are listed as "not available in this version yet": each must first transcribe on the phone.
 
 ## Not built
-Drag-to-reorder (the data layer supports `sort_order`), camera capture, the AGSL glass orb (the Strands orb is used instead), card-to-editor shared-element transition and predictive-back polish, Baseline Profile, WorkManager trash worker (the trash is purged whenever the home opens).
+Drag-to-reorder (the data layer supports `sort_order`), camera capture, predictive-back polish, Baseline Profile, WorkManager trash worker (the trash is purged whenever the home opens).
 
 ## Known issues and decisions
 See `docs/deviations.md`. Notable: the first ten milestones' reviews fixed hangs on hostile WAV chunk sizes, an endless export loop, unsafe import paths and invalid YAML tags. Impeccable reports a newer version (v4.13.16) than installed (4.8.2); it was not updated.

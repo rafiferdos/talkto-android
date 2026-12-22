@@ -305,7 +305,7 @@ class LivePipelineTest {
     // ---- AI cleanup ----
 
     private val settings = SettingsRepository(fx.context)
-    @After fun cleanupOff() { settings.autoTitle = true; settings.language = "en"; settings.cleanupOn = false; settings.cleanupModel = "auto"; settings.cleanupSource = "device" }
+    @After fun cleanupOff() { settings.autoTitle = true; settings.language = "en"; settings.cleanupOn = false; settings.cleanupModel = "auto"; settings.cleanupSource = "device"; fx.close() }
 
     private fun cleaningController(reply: String?, seen: MutableList<String> = mutableListOf(), tidy: ((String) -> String)? = null): VoiceController {
         CleanupHardware.totalMb = 12_000

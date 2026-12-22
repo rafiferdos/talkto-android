@@ -49,13 +49,16 @@ class LiveTypeTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
     }
 
+    /** What the phone had on before (the user's own services): added to, never replaced, and put back. */
+    private val before = android.provider.Settings.Secure.getString(fx.context.contentResolver, "enabled_accessibility_services").orEmpty()
+
     @Before fun enable() {
-        shell("settings put secure enabled_accessibility_services $service")
+        shell("settings put secure enabled_accessibility_services ${listOf(before, service).filter { it.isNotEmpty() }.joinToString(":")}")
         shell("settings put secure accessibility_enabled 1")
         runBlocking { withTimeout(10_000) { while (KeyboardWatch.service == null) delay(100) } }
     }
 
-    @After fun disable() { shell("settings delete secure enabled_accessibility_services"); fx.close() }
+    @After fun disable() { shell(if (before.isEmpty()) "settings delete secure enabled_accessibility_services" else "settings put secure enabled_accessibility_services $before"); fx.close() }
 
     private fun controller() = VoiceController(fx.context, fx.repo, dict, fx.files, FakeSpeechEngine(script = script, pauseMs = 40), ModelStore(fx.context)).also {
         it.sourceFactory = { DemoSource(speechMs = 1200, pauseMs = 1000) }

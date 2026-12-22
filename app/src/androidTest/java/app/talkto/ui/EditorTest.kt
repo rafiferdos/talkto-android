@@ -1,5 +1,9 @@
 package app.talkto.ui
 
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -44,6 +48,16 @@ class EditorTest {
         compose.waitUntil(15_000) { all().singleOrNull()?.body == "buy milk" }
         val n = all().single()
         assertEquals("Plan", n.title); assertEquals("buy milk", n.body)
+    }
+
+    @Test fun a_tap_on_the_empty_paper_under_a_short_note_puts_the_cursor_after_its_last_word() {
+        val n = fx.note("Plan", "buy milk")
+        val v = vm(n.id); show(v)
+        compose.waitUntil(3_000) { v.state.value.loaded }
+        compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, height * 0.7f)) }
+        compose.onNodeWithTag("editor-body").assertIsFocused()
+        compose.onNodeWithTag("editor-body").performTextInput(" and tea")
+        compose.waitUntil(15_000) { all().single().body == "buy milk and tea" }
     }
 
     @Test fun words_a_voice_recording_added_are_shown_and_not_written_over() {   // 0.7 P1 bug B

@@ -379,7 +379,7 @@ private fun BubbleSize(settings: SettingsRepository, restartBubble: () -> Unit) 
         Text(stringResource(R.string.bubble_size_value, dp.toInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Box(Modifier.fillMaxWidth().height(SettingsRepository.BUBBLE_MAX_DP.dp), contentAlignment = Alignment.Center) {
-        app.talkto.design.TalktoOrb(0.25f, Modifier.size(dp.dp).testTag("bubble-size-preview"), palette = OrbLook.paletteOf(palette))
+        app.talkto.design.TalktoOrb({ 0.25f }, Modifier.size(dp.dp).testTag("bubble-size-preview"), palette = OrbLook.paletteOf(palette))
     }
     Slider(dp, { dp = it }, Modifier.testTag("bubble-size"), valueRange = SettingsRepository.BUBBLE_MIN_DP.toFloat()..SettingsRepository.BUBBLE_MAX_DP.toFloat(), onValueChangeFinished = { settings.bubbleSizeDp = dp.toInt(); restartBubble() })
     Row(Modifier.fillMaxWidth()) {

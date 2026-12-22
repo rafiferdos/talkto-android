@@ -156,7 +156,7 @@ private fun DictationRow(r: DictationRecord, expanded: Boolean, onToggle: () -> 
             if (Mood.hasTone(mood)) ToneSpine(mood, plain, Modifier.width(5.dp).heightIn(min = 40.dp).fillMaxHeight())
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    TimeFormat.format(r.createdAt.atZone(ZoneId.systemDefault())) + " · " + r.origin + " · ${r.durationMs / 1000}s · " + app.talkto.model.EngineModels.displayName(r.model),
+                    TimeFormat.format(r.createdAt.atZone(ZoneId.systemDefault())) + " · " + r.origin + " · ${r.durationMs / 1000}s · " + app.talkto.model.EngineModels.displayName(r.model) + (if (r.latencyMs >= 100) " in %.1fs".format(r.latencyMs / 1000f) else ""),
                     fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (toned) ToneRunList(runs, 17.sp, plain) else Text(r.text.ifBlank { r.error ?: "" }, style = MaterialTheme.typography.bodyLarge)

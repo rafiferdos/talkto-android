@@ -1,5 +1,7 @@
 package app.talkto.ui
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -62,12 +64,12 @@ class LiveEditTest {
     private fun present(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun the_pencil_exists_only_while_paused() {
-        show(VoiceState.Recording(3, 0.2f))
+        show(VoiceState.Recording(3))
         assertTrue(!present("live-edit"))
     }
 
     @Test fun the_pencil_shows_in_a_pause_and_opens_the_field_with_the_text_so_far() {
-        show(VoiceState.Recording(3, 0f, paused = true))
+        show(VoiceState.Recording(3, paused = true))
         rule.onNodeWithTag("live-edit").assertIsEnabled().performClick()
         rule.onNodeWithTag("live-edit-field").assertExists()
         rule.onNodeWithText("Editing").assertExists()
@@ -76,13 +78,13 @@ class LiveEditTest {
     }
 
     @Test fun while_sentences_are_pending_the_pencil_waits_with_a_spinner() {
-        show(VoiceState.Recording(3, 0f, paused = true), pending = 1)
+        show(VoiceState.Recording(3, paused = true), pending = 1)
         rule.onNodeWithTag("live-edit").assertIsNotEnabled()
         rule.onNodeWithTag("live-pending").assertExists()
     }
 
     @Test fun typing_is_reported_on_every_change_and_done_goes_back_to_the_paused_page() {
-        show(VoiceState.Recording(3, 0f, paused = true))
+        show(VoiceState.Recording(3, paused = true))
         rule.onNodeWithTag("live-edit").performClick()
         rule.onNodeWithTag("live-edit-field").performTextReplacement("I am calm now")
         rule.waitForIdle()
@@ -95,7 +97,7 @@ class LiveEditTest {
     }
 
     @Test fun resume_commits_the_edit_and_resumes() {
-        show(VoiceState.Recording(3, 0f, paused = true))
+        show(VoiceState.Recording(3, paused = true))
         rule.onNodeWithTag("live-edit").performClick()
         rule.onNodeWithTag("live-edit-field").performTextReplacement("Resumed after this")
         rule.onNodeWithTag("live-resume").performClick()
@@ -105,7 +107,7 @@ class LiveEditTest {
 
     @Test fun a_refused_edit_leaves_the_page_as_it_was() {
         allowEdit = false
-        show(VoiceState.Recording(3, 0f, paused = true))
+        show(VoiceState.Recording(3, paused = true))
         rule.onNodeWithTag("live-edit").performClick()
         rule.onNodeWithTag("live-edit-field").assertDoesNotExist()
     }
@@ -132,7 +134,8 @@ class LiveEditTest {
         rule.onNodeWithTag("live-edit-field").performTextReplacement("What I really meant.")
         rule.onNodeWithTag("live-edit-done").performClick()
         assertEquals("What I really meant.", c.live.value.head!!.text)
-        rule.onNodeWithTag("live-pause").performClick()   // resume
+        // resume by the button's click action: a touch here failed now and then, most likely because the closing keyboard was still moving the button
+        rule.onNodeWithTag("live-pause").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(20_000) { c.live.value.later.isNotEmpty() }
         val expected = c.live.value.noteText()
         rule.onNodeWithTag("live-done").performClick()

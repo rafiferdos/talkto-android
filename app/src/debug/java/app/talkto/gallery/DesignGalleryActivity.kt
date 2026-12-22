@@ -77,7 +77,7 @@ class DesignGalleryActivity : ComponentActivity() {
             var settings by rememberSaveable(stateSaver = SettingsSaver) { mutableStateOf(initial) }
             TalktoTheme(settings) {
                 when (section) {
-                    "strands" -> StrandsDemo()
+                    "orbs" -> OrbDemo(intent.getStringExtra("orb"), intent.getStringExtra("palette"), intent.getStringExtra("tone"), intent.getFloatExtra("level", -1f))
                     "waves" -> WavesDemo(intent.getStringExtra("tone"))
                     else -> Gallery(settings, { settings = it }, section)
                 }

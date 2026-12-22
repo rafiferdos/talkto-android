@@ -111,7 +111,6 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     private enum class Phase { Idle, Listening, Transcribing, Done, Error }
     private var phase by mutableStateOf(Phase.Idle)
     private var message by mutableStateOf("")
-    private var levelUi by mutableStateOf(0f)
     /** The last dictation as tone runs, shown under the orb after it was typed. */
     private var preview by mutableStateOf<List<app.talkto.model.ToneRun>>(emptyList())
     private var inPassword by mutableStateOf(false)
@@ -136,9 +135,16 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 val orb by settings.orb.collectAsState(); val style by settings.orbStyle.collectAsState(); val pal by settings.palette.collectAsState(); val toneTheme by settings.toneTheme.collectAsState()
-                TalktoTheme(settings.theme.value) { androidx.compose.runtime.CompositionLocalProvider(app.talkto.design.LocalOrbPrefs provides orb, app.talkto.design.LocalOrbStyle provides style, app.talkto.design.LocalOrbPalette provides app.talkto.model.OrbLook.paletteOf(pal), app.talkto.design.LocalToneTheme provides toneTheme) { Keyboard() } }
+                TalktoTheme(settings.theme.value) { BarIcons(); androidx.compose.runtime.CompositionLocalProvider(app.talkto.design.LocalOrbPrefs provides orb, app.talkto.design.LocalOrbStyle provides style, app.talkto.design.LocalOrbPalette provides app.talkto.model.OrbLook.paletteOf(pal), app.talkto.design.LocalToneTheme provides toneTheme) { Keyboard() } }
             }
         }
+    }
+
+    /** The hide and switch buttons Android draws under the keyboard are white unless told that the ground is light. */
+    @androidx.compose.runtime.Composable
+    private fun BarIcons() {
+        val dark = app.talkto.design.LocalIsDark.current; val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect { window.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = !dark } }
     }
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
@@ -178,7 +184,6 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
         recorder = r; pinned = model; phase = Phase.Listening; message = ""
-        scope.launch { while (phase == Phase.Listening) { levelUi = level; kotlinx.coroutines.delay(50) } }
     }
 
     @Volatile private var started = 0
@@ -282,7 +287,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                             .semantics { contentDescription = if (phase == Phase.Listening) getString(R.string.voice_stop) else getString(R.string.ime_mic); role = androidx.compose.ui.semantics.Role.Button },
                     ) {
                         app.talkto.design.TalktoOrb(
-                            levelUi, Modifier.fillMaxSize().padding(4.dp), mode = when (phase) { Phase.Listening -> app.talkto.model.OrbMode.Listening; Phase.Transcribing -> app.talkto.model.OrbMode.Thinking; else -> app.talkto.model.OrbMode.Idle },
+                            { if (phase == Phase.Listening) level else 0f }, Modifier.fillMaxSize().padding(4.dp), mode = when (phase) { Phase.Listening -> app.talkto.model.OrbMode.Listening; Phase.Transcribing -> app.talkto.model.OrbMode.Thinking; else -> app.talkto.model.OrbMode.Idle },
                             animate = phase == Phase.Listening || phase == Phase.Transcribing,
                         )
                     }

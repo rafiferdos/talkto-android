@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import app.talkto.R
 import app.talkto.design.LocalOrbPrefs
 import app.talkto.design.OrbPrefs
-import app.talkto.design.StrandsOrb
 import app.talkto.model.OrbLook
 import app.talkto.speech.MicDevices
 import androidx.compose.runtime.CompositionLocalProvider
@@ -121,7 +120,7 @@ private fun OrbGallery(settings: SettingsRepository, speed: Float, glow: Float) 
     val paletteId by settings.palette.collectAsStateWithLifecycle()
     val palette = OrbLook.paletteOf(paletteId)
     val reduced = app.talkto.design.LocalReducedMotion.current
-    val level by androidx.compose.runtime.produceState(0.2f, reduced) {
+    val level = androidx.compose.runtime.produceState(0.2f, reduced) {
         if (reduced) return@produceState   // animations off: a still preview, and the frame loop (which never lets a UI test go idle) does not run
         var t = 0.0
         var last = 0L
@@ -129,9 +128,9 @@ private fun OrbGallery(settings: SettingsRepository, speed: Float, glow: Float) 
     }
     CompositionLocalProvider(LocalOrbPrefs provides OrbPrefs(speed, glow)) {
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            CompositionLocalProvider(app.talkto.design.LocalOrbStyle provides style) { app.talkto.design.TalktoOrb(level, Modifier.size(140.dp).testTag("orb-preview"), palette = palette) }
+            CompositionLocalProvider(app.talkto.design.LocalOrbStyle provides style) { app.talkto.design.TalktoOrb({ level.value }, Modifier.size(140.dp).testTag("orb-preview"), palette = palette) }
         }
-        Text(app.talkto.model.OrbStyles.of(style).let { it.name + " · " + it.source }, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(app.talkto.model.OrbStyles.of(style).name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
             items(app.talkto.model.OrbStyles.all, key = { it.id }) { s ->
                 val chosen = s.id == style
@@ -141,7 +140,7 @@ private fun OrbGallery(settings: SettingsRepository, speed: Float, glow: Float) 
                         .clickable { style = s.id; settings.setOrbStyle(s.id) }.padding(10.dp).testTag("orb-style-${s.id}"),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    CompositionLocalProvider(app.talkto.design.LocalOrbStyle provides s.id) { app.talkto.design.TalktoOrb(0.3f, Modifier.size(64.dp), palette = palette) }
+                    CompositionLocalProvider(app.talkto.design.LocalOrbStyle provides s.id) { app.talkto.design.TalktoOrb({ 0.3f }, Modifier.size(64.dp), palette = palette) }
                     Text(s.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
             }

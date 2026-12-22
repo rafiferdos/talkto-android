@@ -43,28 +43,6 @@ class BubbleMathTest {
     }
 
     @Test
-    fun `blur bands shrink evenly and the last is one nth of the panel`() {
-        assertEquals(listOf(1200, 1000, 800, 600, 400, 200), BubbleMath.bandHeights(1200, 6))
-    }
-
-    @Test
-    fun `blur radii grow as the bands get shorter, the lowest edge is under 1 dp and no step is more than one nth of the maximum`() {
-        val r = BubbleMath.bandRadii(16, 12f)
-        assertEquals(16, r.size)
-        assertTrue(r.first() <= 1f, "the tallest band, at the lower edge: ${r.first()}")
-        assertEquals(12f, r.last(), 1e-4f)
-        r.zipWithNext().forEach { (a, b) -> assertTrue(b > a, "$a then $b"); assertTrue(b - a <= 12f / 16 + 1e-4f, "step ${b - a}") }
-        assertTrue(r.first() <= 12f / 16 + 1e-4f)   // the first edge is a step from nothing
-    }
-
-    @Test
-    fun `the tint of the tallest band is the faintest and none is clear`() {
-        val a = BubbleMath.bandAlphas(16, 10)
-        assertEquals(1, a.first()); assertEquals(10, a.last())
-        assertTrue(a.all { it >= 1 }); a.zipWithNext().forEach { (x, y) -> assertTrue(y >= x) }
-    }
-
-    @Test
     fun `the menu offers the start action the tap does not do, then Live type and Hide`() {
         assertEquals(listOf(BubbleMath.MenuRow.Note, BubbleMath.MenuRow.LiveType, BubbleMath.MenuRow.Hide), BubbleMath.menuRows("dictate"))
         assertEquals(listOf(BubbleMath.MenuRow.Dictate, BubbleMath.MenuRow.LiveType, BubbleMath.MenuRow.Hide), BubbleMath.menuRows("note"))

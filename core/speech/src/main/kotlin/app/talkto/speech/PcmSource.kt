@@ -31,7 +31,7 @@ object MicDevices {
 
     fun label(d: android.media.AudioDeviceInfo): String {
         val kind = when (d.type) {
-            android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Phone microphone"
+            android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> if (d.address == "back") "Phone microphone (back)" else "Phone microphone"   // many phones list a second one by the camera
             android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headset"
             android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "USB microphone"
             else -> "Bluetooth headset"

@@ -45,12 +45,12 @@ class LiveScreenTest {
     }
 
     @Test fun an_empty_page_invites_you_to_speak() {
-        show(VoiceState.Recording(0, 0f))
+        show(VoiceState.Recording(0))
         rule.onNodeWithText("Start speaking…").assertExists()
     }
 
     @Test fun settled_sentences_and_the_one_being_spoken_flow_as_one_paragraph() {
-        show(VoiceState.Recording(7, 0.2f), LiveTranscript(listOf(angry, laugh), partial = "and then"))
+        show(VoiceState.Recording(7), LiveTranscript(listOf(angry, laugh), partial = "and then"))
         // One text node holds every sentence and the open one: a new sentence never starts a new line by itself.
         rule.onAllNodesWithTag("tone-paragraph").assertCountEquals(1)
         rule.onNodeWithTag("tone-paragraph").assertTextContains("I am so angry", substring = true)
@@ -60,13 +60,13 @@ class LiveScreenTest {
 
     @Test fun a_toned_sentence_is_highlighted_in_place_and_a_plain_one_is_not() {
         val calm = LiveSegment.of("all is fine", "[Calm]all is fine[/Calm]")
-        show(VoiceState.Recording(7, 0.2f), LiveTranscript(listOf(angry, laugh, calm)))
+        show(VoiceState.Recording(7), LiveTranscript(listOf(angry, laugh, calm)))
         rule.onNodeWithTag("tone-paragraph").assertTextContains("all is fine", substring = true)
         rule.onNode(androidx.compose.ui.test.SemanticsMatcher.expectValue(app.talkto.design.ToneSpansKey, listOf("Angry", "Laughing"))).assertExists()
     }
 
     @Test fun the_buttons_do_what_they_say() {
-        show(VoiceState.Recording(3, 0.1f), LiveTranscript(listOf(angry)))
+        show(VoiceState.Recording(3), LiveTranscript(listOf(angry)))
         rule.onNodeWithTag("live-pause").performClick(); assertEquals(1, paused)
         rule.onNodeWithTag("live-done").performClick(); assertEquals(1, done)
         rule.onNodeWithTag("live-discard").performClick()
@@ -75,7 +75,7 @@ class LiveScreenTest {
     }
 
     @Test fun a_paused_recording_offers_resume() {
-        show(VoiceState.Recording(3, 0f, paused = true))
+        show(VoiceState.Recording(3, paused = true))
         rule.onNodeWithText("Paused").assertExists()
         rule.onNodeWithTag("live-pause").performClick(); assertEquals(1, resumed); assertEquals(0, paused)
     }
@@ -88,7 +88,7 @@ class LiveScreenTest {
     }
 
     @Test fun a_model_without_tone_gets_a_hint_that_leads_to_models() {
-        show(VoiceState.Recording(1, 0f), toneHint = true)
+        show(VoiceState.Recording(1), toneHint = true)
         rule.onNodeWithText("Models").performClick(); assertEquals(1, models)
     }
 }

@@ -1,5 +1,15 @@
 package app.talkto.ui.home
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import app.talkto.model.WavPeaks
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -45,7 +55,6 @@ import app.talkto.design.NoteColorTokens
 import app.talkto.design.TalktoMono
 import app.talkto.design.ToneSpine
 import app.talkto.model.Mood
-import app.talkto.model.MoodSegment
 import app.talkto.model.Note
 import app.talkto.model.NoteKind
 import app.talkto.ui.LocalFileStore
@@ -79,18 +88,19 @@ fun NoteCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val mood = remember(note.enrichText) { Mood.of(note.enrichText).takeIf { Mood.hasTone(it) } }
-    val tape = if (note.color != "Default") NoteColorTokens.of(note.color, false).fill else scheme.outlineVariant
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().background(if (selected) scheme.primary.copy(alpha = 0.10f) else Color.Transparent)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected }
-                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp).height(IntrinsicSize.Min),
+                .padding(start = 8.dp, end = 20.dp, top = 14.dp, bottom = 14.dp).height(IntrinsicSize.Min),
         ) {
-            Box(Modifier.width(5.dp).fillMaxHeight()) {
-                if (selected) Box(Modifier.fillMaxHeight().width(5.dp).background(scheme.primary, RoundedCornerShape(2.dp)))
-                else ToneSpine(mood ?: listOf(MoodSegment(null, 1)), tape, Modifier.fillMaxHeight().width(5.dp).then(if (mood != null) Modifier.testTag("mood-strip") else Modifier))
+            // The tape sits in the margin, so every note's words start on one line whether it has a tone or not. No tone and no colour: no tape.
+            Box(Modifier.width(16.dp).fillMaxHeight()) {
+                val bar = Modifier.fillMaxHeight().width(5.dp)
+                if (selected) Box(bar.background(scheme.primary, RoundedCornerShape(2.dp)))
+                else if (mood != null) ToneSpine(mood, scheme.outlineVariant, bar.testTag("mood-strip"))
+                else if (note.color != "Default") Box(bar.background(NoteColorTokens.of(note.color, false).fill, RoundedCornerShape(3.dp)))
             }
-            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Meta(note, selected)
                 if (note.title.isNotBlank()) Text(note.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -114,7 +124,7 @@ fun NoteCard(
                 }
             }
         }
-        HorizontalDivider(Modifier.padding(start = 40.dp), color = scheme.outlineVariant.copy(alpha = 0.6f))
+        HorizontalDivider(Modifier.padding(start = 24.dp), color = scheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
 
@@ -125,12 +135,36 @@ private fun Meta(note: Note, selected: Boolean) {
     val time = remember(note.updatedAt) { Clock.format(note.updatedAt.atZone(ZoneId.systemDefault())) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(time, fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
-        if (note.audioPath != null) Icon(Lucide.Mic, stringResource(R.string.card_has_audio), Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
+        note.audioPath?.let { VoiceMark(it) }
         if (note.pinned) Icon(Lucide.Pin, stringResource(R.string.card_pinned), Modifier.size(14.dp), tint = scheme.primary)
         note.tone?.let { tone -> Text(tone.uppercase(), fontFamily = TalktoMono, fontSize = 11.sp, letterSpacing = 0.6.sp, color = scheme.onSurfaceVariant) }
         if (selected) Icon(Lucide.Check, null, Modifier.size(14.dp), tint = scheme.primary)
     }
 }
+
+/** A voice note's recording at a glance: its shape and its length, read from the file in the background and kept for the next time the row scrolls in. */
+@Composable
+private fun VoiceMark(path: String) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val files = LocalFileStore.current
+    val clip by produceState(ClipCache[path], path) {
+        if (value == null) value = withContext(Dispatchers.IO) { runCatching { WavPeaks.read(files.resolve(path), CLIP_BARS) }.getOrNull() }?.also { ClipCache.put(path, it) }
+    }
+    val label = stringResource(R.string.card_has_audio)
+    val c = clip
+    if (c == null) { Icon(Lucide.Mic, label, Modifier.size(14.dp), tint = color); return }
+    Canvas(Modifier.width(60.dp).height(14.dp).semantics { contentDescription = label }) {
+        val step = size.width / c.bars.size
+        for ((i, v) in c.bars.withIndex()) {
+            val h = (size.height * v).coerceAtLeast(2.dp.toPx())
+            drawRoundRect(color, Offset(i * step, (size.height - h) / 2), Size(step * 0.55f, h), CornerRadius(step))
+        }
+    }
+    Text("%d:%02d".format(c.seconds / 60, c.seconds % 60), fontFamily = TalktoMono, fontSize = 12.sp, color = color)
+}
+
+private const val CLIP_BARS = 20
+private val ClipCache = android.util.LruCache<String, WavPeaks.Clip>(300)
 
 @Composable
 private fun Checklist(note: Note, max: Int) {

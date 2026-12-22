@@ -1,5 +1,16 @@
 package app.talkto.bubble
 
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
+import android.view.VelocityTracker
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.AndroidUiDispatcher
+import kotlin.math.roundToInt
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Copy
@@ -114,6 +125,8 @@ import app.talkto.model.OrbLook
 import app.talkto.model.OrbMode
 import app.talkto.ui.settings.SettingsRepository
 import app.talkto.voice.Failure
+import app.talkto.voice.LiveRecording
+import app.talkto.voice.RecordingService
 import app.talkto.voice.Origin
 import app.talkto.voice.VoiceController
 import app.talkto.voice.VoiceState
@@ -156,14 +169,14 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var wm: WindowManager
     private var bubble: ComposeView? = null
-    private var target: ComposeView? = null
-    private var panel: ComposeView? = null
+    private var target: View? = null
+    private var card: Dialog? = null
     private var chips: ComposeView? = null
     private var chipsPhase = Phase.Idle
-    private val blurs = ArrayList<Dialog>()
     private lateinit var params: WindowManager.LayoutParams
     private var sizePx = 0
-    private var targetActive by mutableStateOf(false)
+    private var targetActive = false
+        set(v) { if (field != v) { field = v; target?.invalidate() } }
     private var dragging by mutableStateOf(false)
     private var phase by mutableStateOf(Phase.Idle)
     /** The finished state already acted on (copy, type): the state flow also fires for an unrelated change (keyboard, app in front), which must not type the text again. */
@@ -173,11 +186,10 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private var watchAt = 0L
     private var watchOn = false
     private var chipsAt = ""
-    private var panelProgress by mutableFloatStateOf(0f)
     private var panelShown = false
-    private var snapAnim: ValueAnimator? = null
-    private var dockAnim: ValueAnimator? = null
-    private var panelAnim: ValueAnimator? = null
+    private var flight: Job? = null
+    /** The orb's size as a share of its window. The window never changes size (that would make a new surface every frame): the GPU scales the picture. */
+    private var orbScale by mutableFloatStateOf(1f)
     private var timer: Job? = null
     private var wake: PowerManager.WakeLock? = null
     private var hasMic = false
@@ -200,6 +212,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { settings.bubbleOn = false; stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == RecordingService.ACTION_STOP) { controller.stop(); return START_STICKY }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.bubble_notification_title), NotificationManager.IMPORTANCE_MIN))
         // A restart after the system killed the process may happen in the background, where Android can refuse a foreground service: then the bubble simply stays off until the app is opened.
@@ -223,6 +236,21 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         return try { startForeground(NOTIFICATION_ID, notification(), special); true } catch (e: Exception) { false }
     }
 
+    /** While the bubble's own recording runs, its notification is the Live Update one; afterwards the quiet bubble one comes back. */
+    private fun notifyRecording(s: VoiceState) {
+        val phase = if (controller.startedHere) LiveRecording.phase(s) else null
+        if (phase == shownPhase) return
+        shownPhase = phase
+        val n = if (phase == null) notification() else LiveRecording.build(
+            this, phase, (s as? VoiceState.Recording)?.seconds ?: 0,
+            PendingIntent.getService(this, 4, Intent(this, BubbleService::class.java).setAction(RecordingService.ACTION_STOP), PendingIntent.FLAG_IMMUTABLE),
+            PendingIntent.getActivity(this, 5, Intent(this, app.talkto.MainActivity::class.java).setAction(app.talkto.LaunchRequest.ACTION_SHOW_LIVE), PendingIntent.FLAG_IMMUTABLE),
+        )
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, n)
+    }
+
+    private var shownPhase: LiveRecording.Phase? = null
+
     private fun notification(): Notification {
         val hide = PendingIntent.getService(this, 3, Intent(this, BubbleService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
@@ -236,6 +264,8 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private val margin get() = dp(8)
     private val statusBarPx get() = resources.getIdentifier("status_bar_height", "dimen", "android").let { if (it > 0) resources.getDimensionPixelSize(it) else dp(32) }
     private val restSize get() = dp(settings.bubbleSizeDp)
+    /** The window that holds the orb, for good: big enough for the parked and the recording size. */
+    private val windowSize get() = maxOf(restSize, dockSize)
     /** While recording the orb is the only sign that the microphone is on, so a tiny bubble grows a little (never beyond 96 dp). */
     private val dockSize get() = dp((settings.bubbleSizeDp * 0.85f).toInt().coerceIn(56, 96))
     private fun watching(): Boolean {
@@ -261,7 +291,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     }
 
     private fun addBubble() {
-        sizePx = restSize
+        sizePx = windowSize; orbScale = restSize.toFloat() / sizePx
         params = overlayParams(sizePx, sizePx, touchable = true)
         params.x = (if (settings.bubbleX >= 0) settings.bubbleX else screenW - sizePx - margin).coerceIn(0, (screenW - sizePx).coerceAtLeast(0))
         params.y = (if (settings.bubbleY >= 0) settings.bubbleY else screenH * 35 / 100).coerceIn(0, (screenH - sizePx).coerceAtLeast(0))
@@ -279,6 +309,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private fun onState(s: VoiceState, foreground: Boolean) {
         inApp = foreground
         applyVisibility()
+        notifyRecording(s)
         when (s) {
             is VoiceState.Recording -> {
                 session = true; handled = null; timer?.cancel(); enterPhase(Phase.Listening)
@@ -395,80 +426,53 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         applyChips()
     }
 
+    /**
+     * The words float on one rounded card at the top of the screen; the rest of the app under it stays visible and usable. One window with the system's own
+     * background blur (its rounded shape follows the background drawable), shown and put away by a window animation that the system runs, not this process.
+     */
     private fun showPanel() {
+        if (card != null) return
         blurOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wm.isCrossWindowBlurEnabled
-        val panelH = screenH * PANEL_PERCENT / 100
-        if (blurOn && blurs.isEmpty()) { val tint = BubbleMath.bandAlphas(BANDS, BAND_TINT); for ((i, h) in BubbleMath.bandHeights(panelH, BANDS).withIndex()) blurs += blurBand(h, tint[i]) }
-        if (panel == null) {
-            val p = overlayParams(WindowManager.LayoutParams.MATCH_PARENT, panelH, touchable = true)
-            panel = host { PanelContent() }.also { wm.addView(it, p) }
-        }
-        bubble?.let { wm.removeView(it); wm.addView(it, params) }   // the orb stays above the panel
-        panelAnim?.cancel()
-        panelAnim = ValueAnimator.ofFloat(panelProgress, 1f).apply {
-            duration = 320; interpolator = DecelerateInterpolator(1.6f)
-            addUpdateListener { a -> panelProgress = a.animatedValue as Float; setBlur(panelProgress) }
-            start()
-        }
-    }
-
-    private fun hidePanel() {
-        panelAnim?.cancel()
-        panelAnim = ValueAnimator.ofFloat(panelProgress, 0f).apply {
-            duration = 220
-            addUpdateListener { a -> panelProgress = a.animatedValue as Float; setBlur(panelProgress) }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { if (!panelShown) removePanelWindows() }
-            })
-            start()
+        card = Dialog(ContextThemeWrapper(this, R.style.Theme_Talkto_Blur)).apply {
+            window?.apply {
+                setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+                addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+                setGravity(Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+                attributes = attributes.apply { y = statusBarPx + dp(8) }
+                setBackgroundDrawable(GradientDrawable().apply { cornerRadius = dp(CARD_RADIUS_DP).toFloat(); setColor((if (blurOn) CARD_ALPHA_BLUR else CARD_ALPHA) shl 24 or CARD_INK); setStroke(dp(1), 0x24FFFFFF) })
+                if (ValueAnimator.areAnimatorsEnabled()) setWindowAnimations(R.style.Animation_Talkto_Card)
+            }
+            setContentView(host { CardContent() })
+            window?.setLayout(screenW - dp(24), WindowManager.LayoutParams.WRAP_CONTENT)
+            if (blurOn) window?.setBackgroundBlurRadius(dp(28))   // needs the content to be set
+            setCancelable(false)
+            show()
         }
     }
 
-    private fun removePanelWindows() {
-        panel?.let { runCatching { wm.removeView(it) } }; panel = null
-        for (d in blurs) runCatching { d.dismiss() }
-        blurs.clear()
-    }
+    private fun hidePanel() { card?.let { runCatching { it.dismiss() } }; card = null }
 
-    /** Each band blurs by its own radius (dp, converted to px here): the tallest by under 1 dp and every shorter one by a little more, so the blur fades out instead of ending on a line. */
-    private fun setBlur(progress: Float) {
-        val radii = BubbleMath.bandRadii(BANDS, BLUR_MAX_DP)
-        for ((i, d) in blurs.withIndex()) d.window?.setBackgroundBlurRadius((radii[i] * resources.displayMetrics.density * progress).toInt())
-    }
-
-    /** A window with nothing in it that blurs what is behind it, within its own bounds. Several of different heights, stacked, make the top blurrier than the bottom. */
-    private fun blurBand(height: Int, tint: Int): Dialog = Dialog(ContextThemeWrapper(this, R.style.Theme_Talkto_Blur)).apply {
-        setContentView(View(context))
-        window?.apply {
-            setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-            setGravity(Gravity.TOP)
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, height)
-            setBackgroundDrawable(ColorDrawable(tint shl 24))   // a blur needs a window that is not completely transparent
-            setBackgroundBlurRadius(0)
-        }
-        setCancelable(false)
-        show()
-    }
+    /** The orb's place while it records: centred near the lower edge, and smaller than parked. */
+    private val dockX get() = BubbleMath.dockX(screenW, sizePx)
+    private val dockY get() = BubbleMath.dockY(screenH, sizePx, dp(64)) + (sizePx - dockSize) / 2
 
     private fun dock(on: Boolean) {
+        val x = if (on) dockX else (if (settings.bubbleX >= 0) settings.bubbleX else screenW - sizePx - margin)
+        val y = if (on) dockY else (if (settings.bubbleY >= 0) settings.bubbleY else screenH * 35 / 100)
+        fly(x, y, (if (on) dockSize else restSize).toFloat() / sizePx)
+    }
+
+    /** Moves the orb with a spring that starts at the finger's speed ([velocity], px/s) and can be caught and turned around at any moment. */
+    private fun fly(toX: Int, toY: Int, scale: Float, velocity: Offset = Offset.Zero, then: () -> Unit = {}) {
         val view = bubble ?: return
-        snapAnim?.cancel(); dockAnim?.cancel()
-        val fromX = params.x; val fromY = params.y; val fromS = sizePx
-        val toS = if (on) dockSize else restSize
-        val toX = if (on) BubbleMath.dockX(screenW, toS) else if (settings.bubbleX >= 0) settings.bubbleX else screenW - toS - margin
-        val toY = if (on) BubbleMath.dockY(screenH, toS, dp(64)) else if (settings.bubbleY >= 0) settings.bubbleY else screenH * 35 / 100
-        dockAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 380; interpolator = DecelerateInterpolator(2.2f)
-            addUpdateListener { a ->
-                val f = a.animatedValue as Float
-                sizePx = (fromS + (toS - fromS) * f).toInt()
-                params.width = sizePx; params.height = sizePx
-                params.x = (fromX + (toX - fromX) * f).toInt(); params.y = (fromY + (toY - fromY) * f).toInt()
-                runCatching { wm.updateViewLayout(view, params) }
-                if (chips != null) positionChips()
-            }
-            start()
+        flight?.cancel()
+        fun place(at: Offset) { params.x = at.x.roundToInt(); params.y = at.y.roundToInt(); runCatching { wm.updateViewLayout(view, params) } }
+        val end = Offset(toX.toFloat(), toY.toFloat())
+        if (!ValueAnimator.areAnimatorsEnabled()) { orbScale = scale; place(end); then(); return }
+        flight = scope.launch(AndroidUiDispatcher.Main) {
+            launch { animate(orbScale, scale, animationSpec = spring(0.82f, 300f)) { v, _ -> orbScale = v } }
+            animate(Offset.VectorConverter, Offset(params.x.toFloat(), params.y.toFloat()), end, velocity, spring(0.80f, 300f, Offset(1f, 1f))) { v, _ -> place(v) }
+            then()
         }
     }
 
@@ -503,9 +507,9 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             p.x = if (onLeft) params.x.coerceAtLeast(margin) else (screenW - params.x - sizePx).coerceAtLeast(margin)
             p.y = if (above > statusBarPx) above else params.y + sizePx + dp(8)
         } else {
-            val above = params.y - dp(60)
+            // above the place the orb is flying to, so the chips are put down once and never chase it
             p.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            p.x = 0; p.y = if (above > statusBarPx) above else params.y + sizePx + dp(8)
+            p.x = 0; p.y = dockY + (sizePx - dockSize) / 2 - dp(60)
         }
         // The state flow ticks every 50 ms while recording: only touch the window when it has to move.
         val key = "${p.gravity}/${p.x}/${p.y}"
@@ -524,8 +528,8 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         val palette by settings.palette.collectAsStateWithLifecycle()
         val busy = rec != null || state is VoiceState.Transcribing
         TalktoOrb(
-            level = rec?.level ?: 0f,
-            modifier = Modifier.fillMaxSize(),
+            level = controller.micLevel,
+            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = orbScale; scaleY = orbScale },
             mode = when { state is VoiceState.Transcribing -> OrbMode.Thinking; rec != null && !rec.paused -> OrbMode.Listening; else -> OrbMode.Idle },
             tone = live.segments.lastOrNull()?.tone,
             palette = OrbLook.paletteOf(palette),
@@ -534,13 +538,12 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         )
     }
 
-    /** The top of the screen: a heavy blur under a black scrim that is darkest at the top and fades to nothing lower down, with the sentences on it. Tap it to stop (or to put the result away). */
+    /** What is on the floating card: what is happening, for how long, which model is listening, and the sentences. Tap it to stop (or to put the result away). */
     @Composable
-    private fun PanelContent() {
+    private fun CardContent() {
         val live by controller.live.collectAsStateWithLifecycle()
         val state by controller.state.collectAsStateWithLifecycle()
         val modelNote by controller.modelNote.collectAsStateWithLifecycle()
-        val scrim = if (blurOn) 0.96f else 0.98f
         val caption = when (val s = state) {
             is VoiceState.Recording -> stringResource(if (s.paused) R.string.live_paused else R.string.bubble_listening)
             VoiceState.Transcribing -> stringResource(R.string.bubble_working)
@@ -549,21 +552,21 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             VoiceState.NoModel -> stringResource(R.string.bubble_no_model)
             VoiceState.Idle -> ""
         }
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        // The words must stay where the scrim is still dark (the top half): the text box ends there, whatever the font size.
-        val textMax = with(density) { (screenH * PANEL_PERCENT / 100 * 0.5f).toDp() - (statusBarPx.toDp() + 12.dp + 34.dp) }.coerceAtLeast(96.dp)
-        Box(
-            Modifier.fillMaxSize().alpha(panelProgress)
-                .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = scrim), 0.3f to Color.Black.copy(alpha = scrim * 0.9f), 0.55f to Color.Black.copy(alpha = scrim * 0.55f), 0.8f to Color.Black.copy(alpha = scrim * 0.18f), 1f to Color.Transparent))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    when (phase) { Phase.Listening -> controller.stop(); Phase.Result -> dismissResult(); else -> Unit }
-                }.testTag("bubble-panel"),
+        val seconds = (state as? VoiceState.Recording)?.seconds
+        val textMax = with(androidx.compose.ui.platform.LocalDensity.current) { (screenH * CARD_TEXT_PERCENT / 100).toDp() }
+        Column(
+            Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                when (phase) { Phase.Listening -> controller.stop(); Phase.Result -> dismissResult(); else -> Unit }
+            }.padding(horizontal = 14.dp, vertical = 16.dp).testTag("bubble-panel"),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = with(density) { statusBarPx.toDp() } + 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(caption, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                app.talkto.ui.voice.VoiceModelChip(modelNote, Color.White.copy(alpha = 0.6f))
-                ToneSentences(live, 30.sp, Color.White, Modifier.fillMaxWidth().heightIn(max = textMax), fadeTop = false)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(caption, Modifier.weight(1f, fill = false), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (seconds != null) Text("%d:%02d".format(seconds / 60, seconds % 60), color = Color.White.copy(alpha = 0.72f), fontFamily = app.talkto.design.TalktoMono, fontSize = 13.sp)
             }
+            if (!live.isEmpty || live.partial.isNotEmpty()) ToneSentences(live, 24.sp, Color.White, Modifier.fillMaxWidth().heightIn(max = textMax), fadeTop = false)
+            else if (seconds != null) Text(stringResource(R.string.live_speak_hint), Modifier.padding(horizontal = 8.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 24.sp, fontWeight = FontWeight.Medium)
+            app.talkto.ui.voice.VoiceModelChip(modelNote, Color.White.copy(alpha = 0.72f), Modifier.padding(horizontal = 8.dp))
         }
     }
 
@@ -626,24 +629,25 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
 
     private fun closeMenu() { timer?.cancel(); enterPhase(Phase.Idle) }
 
-    @Composable
-    private fun DismissTarget() {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.scale(if (targetActive) 1.25f else 1f).background(if (targetActive) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.55f), CircleShape).fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Lucide.X, null, tint = Color.White) }
+    /** The cross an orb is dropped on. A plain view, because it is made at the moment a drag starts: a Compose window there cost the first frames of every drag. */
+    private inner class DismissTarget : View(this) {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; strokeWidth = dp(2).toFloat(); strokeCap = Paint.Cap.ROUND }
+        override fun onDraw(c: Canvas) {
+            val m = width / 2f; val r = m * (if (targetActive) 1f else 0.8f); val k = m * 0.24f
+            fill.color = if (targetActive) 0xFFE5484D.toInt() else 0x8C000000.toInt()
+            c.drawCircle(m, m, r, fill); c.drawLine(m - k, m - k, m + k, m + k, line); c.drawLine(m - k, m + k, m + k, m - k, line)
         }
     }
 
-    private val targetSize get() = dp(64)
+    private val targetSize get() = dp(80)
     private val targetX get() = screenW / 2
     private val targetY get() = screenH - dp(96)
 
     private fun showTarget() {
         if (target != null) return
         val p = overlayParams(targetSize, targetSize, touchable = false).apply { x = targetX - targetSize / 2; y = targetY - targetSize / 2 }
-        target = host { DismissTarget() }.also { wm.addView(it, p) }
+        target = DismissTarget().also { wm.addView(it, p) }
     }
 
     private fun hideTarget() { target?.let { runCatching { wm.removeView(it) } }; target = null; targetActive = false }
@@ -675,16 +679,20 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         private val longPress = Runnable { if (!moved) { bubble?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); longPressed = true; onLongPress() } }
         private var longPressed = false
         private var slid = false
+        private var speed: VelocityTracker? = null
+        /** The window moves with the finger, so the finger's speed can only be read from screen coordinates. */
+        private fun track(e: MotionEvent) { val m = MotionEvent.obtain(e); m.setLocation(e.rawX, e.rawY); speed?.addMovement(m); m.recycle() }
         private fun canDrag() = phase == Phase.Idle || phase == Phase.Menu
 
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    snapAnim?.cancel()
+                    flight?.cancel(); speed?.recycle(); speed = VelocityTracker.obtain(); track(e)
                     downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y; moved = false; longPressed = false; slid = false
                     v.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    track(e)
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     if (!canDrag()) { if (hypot(dx, dy) > slop) { slid = true; v.removeCallbacks(longPress) }; return true }
                     if (!moved && hypot(dx, dy) > slop) { moved = true; dragging = true; v.removeCallbacks(longPress); if (phase == Phase.Menu) closeMenu(); showTarget() }
@@ -701,7 +709,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                     hideTarget(); dragging = false
                     when {
                         moved && over && e.actionMasked == MotionEvent.ACTION_UP -> { settings.bubbleOn = false; stopSelf() }
-                        moved -> snap()
+                        moved -> { track(e); speed?.computeCurrentVelocity(1000); snap(Offset(speed?.xVelocity ?: 0f, speed?.yVelocity ?: 0f)) }
                         e.actionMasked == MotionEvent.ACTION_UP && !longPressed && !slid -> { v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onTap() }
                     }
                 }
@@ -715,21 +723,12 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
     }
 
-    private fun snap() {
-        val view = bubble ?: return
-        val toX = BubbleMath.snapX(params.x, sizePx, screenW, margin)
-        val toY = BubbleMath.clampY(params.y, sizePx, screenH, top = dp(48), bottom = dp(96))
-        val fromX = params.x; val fromY = params.y
-        snapAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 240; interpolator = DecelerateInterpolator(2f)
-            addUpdateListener { a ->
-                val f = a.animatedValue as Float
-                params.x = (fromX + (toX - fromX) * f).toInt(); params.y = (fromY + (toY - fromY) * f).toInt()
-                runCatching { wm.updateViewLayout(view, params) }
-            }
-            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { settings.bubbleX = params.x; settings.bubbleY = params.y } })
-            start()
-        }
+    /** Let go: the orb goes to the side it was thrown toward. The place is stored at once, so a tap in mid-air still knows where home is. */
+    private fun snap(velocity: Offset) {
+        val x = BubbleMath.snapX(params.x + (velocity.x * THROW_S).toInt(), sizePx, screenW, margin)
+        val y = BubbleMath.clampY(params.y + (velocity.y * THROW_S).toInt(), sizePx, screenH, top = dp(48), bottom = dp(96))
+        settings.bubbleX = x; settings.bubbleY = y
+        fly(x, y, restSize.toFloat() / sizePx, velocity)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -739,9 +738,9 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
 
     override fun onDestroy() {
         if (session && controller.state.value is VoiceState.Recording) controller.stop()   // never lose what was said because the bubble went away
-        snapAnim?.cancel(); dockAnim?.cancel(); panelAnim?.cancel(); timer?.cancel(); hideTarget(); releaseWake()
+        flight?.cancel(); timer?.cancel(); hideTarget(); releaseWake()
         chips?.let { runCatching { wm.removeView(it) } }; chips = null
-        removePanelWindows()
+        hidePanel()
         bubble?.let { runCatching { wm.removeView(it) } }; bubble = null
         registry.currentState = Lifecycle.State.DESTROYED
         scope.cancel(); vmStore.clear()
@@ -752,10 +751,13 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         const val ACTION_STOP = "app.talkto.STOP_BUBBLE"
         const val CHANNEL = "bubble"
         private const val NOTIFICATION_ID = 3
-        private const val BANDS = 16
-        private const val BLUR_MAX_DP = 12f   // the shortest band; see BubbleMath.bandRadii
-        private const val BAND_TINT = 10     // of 255, at the shortest band
-        private const val PANEL_PERCENT = 62
+        private const val CARD_RADIUS_DP = 28
+        private const val CARD_INK = 0x0B0D14
+        private const val CARD_ALPHA_BLUR = 0xC7   // white words keep 8:1 over a white app
+        private const val CARD_ALPHA = 0xF7
+        private const val CARD_TEXT_PERCENT = 34
+        /** How far ahead (seconds) a thrown orb is looked at to pick the side it lands on. */
+        private const val THROW_S = 0.12f
         /** A finished dictation shows for this long and then folds away; a failure stays a little longer so it can be read. */
         private const val RESULT_MS = 1_000L
         private const val FAILURE_MS = 3_500L

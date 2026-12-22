@@ -49,7 +49,8 @@ class HomeFixture {
         }
     }
 
-    fun close() { files.resolve("x").parentFile?.deleteRecursively() }
+    /** Also writes the settings a test has just put back: the test process ends before the usual delayed write, and the app would keep the test's values. */
+    fun close() { for (p in listOf("settings", "speech")) context.getSharedPreferences(p, Context.MODE_PRIVATE).edit().commit(); files.resolve("x").parentFile?.deleteRecursively() }
 }
 
 fun ComposeContentTestRule.waitForText(text: String, timeoutMs: Long = 5_000) =

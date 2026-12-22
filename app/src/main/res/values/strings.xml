@@ -26,7 +26,7 @@
     <string name="section_others">Others</string>
 
     <!-- Empty states -->
-    <string name="empty_notes">Notes you add appear here</string>
+    <string name="empty_notes">Say your first note</string>
     <string name="empty_archive">Your archived notes appear here</string>
     <string name="empty_trash">No notes in the trash</string>
     <string name="empty_trash_hint">Notes you delete stay here for 7 days.</string>
@@ -157,7 +157,7 @@
     <string name="reminder_snooze_min">Snooze %1$d min</string>
     <string name="reminder_snooze_h">Snooze %1$d h</string>
     <string name="voice_notification_title">talkto is listening</string>
-    <string name="voice_notification_text">Tap Stop to save your voice note.</string>
+    <string name="voice_notification_text">Tap Stop when you are done.</string>
     <string name="voice_error_short">Too short to keep.</string>
     <string name="voice_error_silent">Didn\'t hear anything. Check your microphone.</string>
     <string name="voice_error_empty">No speech detected.</string>
@@ -281,6 +281,7 @@
     <string name="models_tone_yes">Senses tone</string>
     <string name="models_tone_no">Plain text</string>
     <string name="models_inuse_label">IN USE</string>
+    <string name="models_inuse_unchosen">Nothing chosen yet. Press Use on a model below.</string>
     <string name="models_inuse_none">No model yet. Download one below.</string>
     <string name="models_switch">Switch</string>
     <string name="models_auto_quality">Quality</string>
@@ -288,6 +289,7 @@
     <string name="models_auto_choosing">Auto (%1$s) is choosing %2$s</string>
     <string name="models_auto_none">Auto (%1$s) is on, but no downloaded model can hear the language yet</string>
     <string name="models_auto_own">Use my own choice</string>
+    <string name="voice_model_chip">%1$s, on this phone</string>
     <string name="voice_model_chip_demo">Demo voice, no speech model</string>
     <string name="voice_model_chip_fallback">Using %1$s: %2$s doesn\'t hear %3$s</string>
     <string name="models_section_best">Best for you</string>
@@ -329,7 +331,7 @@
     <string name="language_bn_note">The speech model in use does not understand Bangla. Choose a Bangla model (IndicConformer, Omnilingual, Dolphin or Bangla Vosk) or let Auto pick one.</string>
     <string name="language_other_note">The speech model in use only does English. Choose a multilingual model, or let Auto pick one.</string>
     <string name="language_choose_model">Choose a model</string>
-    <string name="language_auto">Detect automatically</string>
+    <string name="language_auto">Auto-detect</string>
     <string name="settings_keepalive">Keep recording alive</string>
     <string name="keepalive_body">Some phones, OriginOS and iQOO included, stop apps that run in the background. Recording with the screen off needs talkto to be left alone.</string>
     <string name="keepalive_allow">Allow background activity</string>
@@ -394,7 +396,7 @@
     <string name="bubble_no_model">Choose a speech model in talkto first.</string>
     <string name="day_today">Today</string>
     <string name="day_yesterday">Yesterday</string>
-    <string name="empty_notes_hint">Tap the orb and say it.</string>
+    <string name="empty_notes_hint">Tap the orb below and talk. The words are written on this phone, and the first line becomes the title.</string>
     <string name="voice_how_it_sounded">How it sounded</string>
     <string name="models_phone_untested">Tested on a computer; not yet tried on a phone.</string>
     <string name="models_measure">Benchmark all on this phone</string>
@@ -553,7 +555,11 @@
     <string name="tasks_section_upcoming">Upcoming</string>
     <string name="tasks_section_someday">Someday</string>
     <string name="tasks_section_done">Done</string>
-    <string name="tasks_empty">Nothing to do yet. Tap the orb and say what you need to do, or type it above.</string>
+    <string name="tasks_empty_title">Nothing to do yet</string>
+    <string name="tasks_empty">Tap the orb and say it the way you would to a person, or start from one of these.</string>
+    <string name="tasks_example_1">Remind me to call the clinic tomorrow at 10</string>
+    <string name="tasks_example_2">Buy rice and lentils on Friday</string>
+    <string name="tasks_example_3">Pay the rent every month on the 1st</string>
     <string name="tasks_mic">Add tasks by voice</string>
     <string name="tasks_stop">Stop and add tasks</string>
     <string name="tasks_listening">Listening</string>
@@ -722,7 +728,7 @@
     <string name="models_benchmark">Benchmark</string>
     <string name="models_benchmarking">Benchmarking…</string>
     <string name="settings_backend">Run speech on</string>
-    <string name="backend_auto">Auto (GPU first)</string>
+    <string name="backend_auto">Auto</string>
     <string name="backend_gpu">GPU</string>
     <string name="backend_cpu">CPU</string>
     <string name="backend_status_cpu">CPU: your choice.</string>

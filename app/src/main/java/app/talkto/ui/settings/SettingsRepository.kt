@@ -57,7 +57,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         get() = prefs.getFloat("live_text_sp", 38f).coerceIn(28f, 64f)
         set(v) { prefs.edit().putFloat("live_text_sp", v.coerceIn(28f, 64f)).apply() }
 
-    /** Which Strands palette the orb wears (an [app.talkto.model.OrbLook] palette id). */
+    /** Which palette the orb wears (an [app.talkto.model.OrbLook] palette id). */
     private val _palette = MutableStateFlow(prefs.getString("orb_palette", "siri") ?: "siri")
     /** The palette id as a flow, so the bubble, keyboard and previews follow a change without restarting. */
     val palette: StateFlow<String> = _palette

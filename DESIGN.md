@@ -132,7 +132,7 @@ One nine-step cool neutral ramp per theme plus one accent and thirteen tone colo
 ### Neutral
 - **Ink ramp, dark** (ink-0 #090A0E to ink-9 #E8EBF2): background and surface are ink-1; containers climb ink-0 (lowest), ink-2, ink-3, ink-4, ink-5 (highest); onSurface ink-9; onSurfaceVariant ink-8; outline ink-7; outlineVariant (the hairline) ink-6.
 - **Paper ramp, light** (paper-0 #FFFFFF to paper-9 #14171E): background and surface paper-1; containers paper-0 (lowest), paper-2, paper-3, paper-4, paper-5; onSurface paper-9; onSurfaceVariant paper-8; outline paper-7; hairline paper-6.
-- **Orb Panel** (#14161C): the inner disc of the Strands orb, carried over from the desktop identity.
+- **Card over other apps** (#14161C at 78 % with the system blur, 97 % without it): the floating orb's card, the same in light and dark mode because it lies on somebody else's screen.
 - AMOLED mode: background and surface go to pure black with containers at #0B0B0B, #111111, #191919, #222222 and surfaceBright #2A2A2A.
 
 ### Tertiary (tone colours)
@@ -198,10 +198,13 @@ Solid tone background, text in the contrast-picked ink or white, SemiBold, with 
 Glass bar. Home: menu button, 56dp pill search (surfaceContainerHigh at 85%), list-view toggle, filter chips below (Material FilterChip; tone chips carry a 10dp tone dot). Secondary screens (`TalktoScreen`): back arrow, display-face title (headlineSmall ExtraBold, one line), actions, and a hairline underneath.
 
 ### Dock
-A floating glass pill at the bottom: text-note and list-note icon buttons (52dp, 22dp Lucide icons) flanking the 64dp Strands orb, which is the single primary action (record). 8dp padding, 6dp between items.
+A floating glass pill at the bottom: text-note and list-note icon buttons (52dp, 22dp Lucide icons) flanking the 76dp orb, which is the single primary action (record). The pill is solid (surface at 92 %, no blur): text must never show through it.
 
-### Strands orb and waves
-Signature shaders (AGSL ports of the desktop's Strands): a drifting three-colour palette tinted toward the current tone, inside a #14161C disc with a sweep-gradient ring. Shader loops stop under reduced motion; a parked orb is a still picture.
+### Orbs and waves
+Five looks of our own (AGSL, `OrbShaders.kt`): Pearl (the default), Eclipse, Halo, Droplet, Ember; and seven from Mirage. All take the same three-colour palette, drift toward the current tone and swell with the voice. The waves behind the live page are drawn at a third of the screen's resolution, 60 times a second, with their dark shade in the same picture. Loops stop under reduced motion; a parked orb is a still picture.
+
+### Rows, empty screens, opening
+A list row has a coloured margin only when it has a colour or a tone; a voice note shows its length and a small waveform of the real recording. An empty screen says what to do and, on Tasks, gives three sentences to try. A note opens out of the row that was tapped and the live page out of the orb (scale from 80 %, spring 0.9 / 420); every other screen glides a tenth of its width.
 
 ### Icons
 Lucide, 14 to 22dp, tinted onSurfaceVariant by default.

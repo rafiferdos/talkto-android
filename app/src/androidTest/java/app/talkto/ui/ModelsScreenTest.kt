@@ -131,6 +131,13 @@ class ModelsScreenTest {
         assertTrue("Kitten ran on the X200 already, so no line", !exists("phone-status-kitten-asr-small-enhanced"))
     }
 
+    @Test fun with_models_downloaded_but_none_chosen_the_page_says_to_choose_one() {
+        store.selected = null
+        install("parakeet-v2")
+        show("en")
+        compose.onNodeWithTag("models-inuse-none").assertTextEquals("Nothing chosen yet. Press Use on a model below.")
+    }
+
     @Test fun a_download_shows_its_progress_inline_with_a_cancel_and_no_download_button() {
         show("en")
         scrollTo("model-card-parakeet-v3")

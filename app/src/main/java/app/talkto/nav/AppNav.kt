@@ -1,5 +1,17 @@
 package app.talkto.nav
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.pointerInput
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +61,8 @@ object Routes {
 @Composable
 fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Unit = {}) {
     val nav = rememberNavController()
+    // two quick taps on a back button must not pop the start page too: that leaves an empty window
+    val back = { if (nav.previousBackStackEntry != null) nav.popBackStack(); Unit }
     val startVoice = rememberVoiceStarter()
     val voice: VoiceViewModel = hiltViewModel()
     val voiceState by voice.state.collectAsStateWithLifecycle()
@@ -78,20 +92,32 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
     }
     Box(Modifier.fillMaxSize()) {
     val settings = hiltViewModel<app.talkto.ui.settings.SettingsViewModel>().settings
-    // Screens glide a tenth of their width and fade (shared axis), the live page rises from below; reduced motion keeps only the fade.
+    // Notes and the live page grow out of the place that was tapped (the row, the orb) and shrink back into it; other screens glide a little and fade.
+    // Everything is a scale, a shift or a fade, so the GPU does it. Reduced motion keeps only the fade.
     val reduced = app.talkto.design.LocalReducedMotion.current
     val ms = 260
+    val touched = androidx.compose.runtime.remember { TouchedAt() }
+    fun grows(route: String?) = !reduced && (route == Routes.LIVE || route == Routes.NOTE)
     NavHost(
         nav, startDestination = if (settings.onboarded) Routes.HOME else Routes.ONBOARDING,
-        enterTransition = {
-            if (targetState.destination.route == Routes.LIVE && !reduced) androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(ms)) { it / 6 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))
-            else (if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ms)) { it / 10 }) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))
+        modifier = Modifier.pointerInput(Unit) {
+            awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press) touched.at(e.changes.first().position, size) } }
         },
-        exitTransition = { (if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(ms)) { -it / 14 }) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms * 3 / 4)) },
-        popEnterTransition = { (if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ms)) { -it / 14 }) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) },
+        enterTransition = {
+            if (grows(targetState.destination.route)) { touched.keep(); scaleIn(spring(0.9f, 420f), 0.80f, touched.origin) + fadeIn(tween(160)) }
+            else (if (reduced) EnterTransition.None else slideInHorizontally(tween(ms)) { it / 10 }) + fadeIn(tween(ms))
+        },
+        exitTransition = {
+            if (grows(targetState.destination.route)) fadeOut(tween(ms))
+            else (if (reduced) ExitTransition.None else slideOutHorizontally(tween(ms)) { -it / 14 }) + fadeOut(tween(ms * 3 / 4))
+        },
+        popEnterTransition = {
+            if (grows(initialState.destination.route)) fadeIn(tween(ms))
+            else (if (reduced) EnterTransition.None else slideInHorizontally(tween(ms)) { -it / 14 }) + fadeIn(tween(ms))
+        },
         popExitTransition = {
-            if (initialState.destination.route == Routes.LIVE && !reduced) androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(ms)) { it / 6 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms))
-            else (if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(ms)) { it / 10 }) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms * 3 / 4))
+            if (grows(initialState.destination.route)) scaleOut(tween(ms), 0.80f, touched.origin) + fadeOut(tween(ms * 3 / 4))
+            else (if (reduced) ExitTransition.None else slideOutHorizontally(tween(ms)) { it / 10 }) + fadeOut(tween(ms * 3 / 4))
         },
     ) {
         composable(Routes.ONBOARDING) { app.talkto.ui.onboarding.OnboardingScreen(onDone = { nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } } }) }
@@ -110,7 +136,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
         }
         composable(Routes.LIVE) {
             LiveScreen(
-                onClose = { nav.popBackStack() },
+                onClose = { back() },
                 onOpenNote = { id, appended ->
                     // After continuing a note by voice, replace the (now stale) editor under the live page with a fresh one.
                     if (appended) nav.popBackStack(Routes.NOTE, inclusive = true)
@@ -123,13 +149,13 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
             Routes.TASKS,
             arguments = listOf(navArgument("open") { type = NavType.LongType; defaultValue = 0L }),
         ) { entry ->
-            app.talkto.ui.tasks.TasksRoute(onBack = { nav.popBackStack() }, openTask = entry.arguments?.getLong("open") ?: 0L)
+            app.talkto.ui.tasks.TasksRoute(onBack = { back() }, openTask = entry.arguments?.getLong("open") ?: 0L)
         }
-        composable(Routes.LABELS) { EditLabelsScreen(onBack = { nav.popBackStack() }) }
-        composable(Routes.HISTORY) { HistoryScreen(onBack = { nav.popBackStack() }, onSettings = { nav.navigate(Routes.SETTINGS) }) }
-        composable(Routes.WORDS) { WordListScreen(onBack = { nav.popBackStack() }) }
-        composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }, onModels = { nav.navigate(Routes.MODELS) }) }
-        composable(Routes.MODELS) { ModelsScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.LABELS) { EditLabelsScreen(onBack = { back() }) }
+        composable(Routes.HISTORY) { HistoryScreen(onBack = { back() }, onSettings = { nav.navigate(Routes.SETTINGS) }) }
+        composable(Routes.WORDS) { WordListScreen(onBack = { back() }) }
+        composable(Routes.SETTINGS) { SettingsScreen(onBack = { back() }, onModels = { nav.navigate(Routes.MODELS) }) }
+        composable(Routes.MODELS) { ModelsScreen(onBack = { back() }) }
         composable(
             Routes.NOTE,
             arguments = listOf(
@@ -138,7 +164,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
                 navArgument("label") { type = NavType.StringType; defaultValue = "" },
             ),
         ) {
-            EditorScreen(onBack = { nav.popBackStack() }, onVoice = { id -> startVoice.append(id) }, onSettings = { nav.navigate(Routes.SETTINGS) }, onMakeTasks = { text ->
+            EditorScreen(onBack = { back() }, onVoice = { id -> startVoice.append(id) }, onSettings = { nav.navigate(Routes.SETTINGS) }, onMakeTasks = { text ->
                 scope.launch {
                     val made = makeTasks.make(text)
                     if (made is app.talkto.tasks.TaskCapture.Status.Added) nav.navigate(Routes.tasks()) { launchSingleTop = true }
@@ -149,4 +175,12 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
     }
     VoiceHost(onOpenNote = { nav.navigate(Routes.note(it)) }, onOpenModels = { nav.navigate(Routes.MODELS) }, modifier = Modifier.align(Alignment.BottomCenter), onLivePage = onLive || (tasksRecording && route?.startsWith("tasks") == true), onOpenLive = { nav.navigate(if (tasksRecording) Routes.tasks() else Routes.LIVE) { launchSingleTop = true } })
     }
+}
+
+/** Where the last tap was, as a share of the screen. [keep] fixes it for the screen being opened, so closing it goes back to the same place whatever was tapped since. */
+private class TouchedAt {
+    private var last = TransformOrigin.Center
+    var origin = TransformOrigin.Center; private set
+    fun at(p: androidx.compose.ui.geometry.Offset, size: androidx.compose.ui.unit.IntSize) { if (size.width > 0 && size.height > 0) last = TransformOrigin(p.x / size.width, p.y / size.height) }
+    fun keep() { origin = last }
 }

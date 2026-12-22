@@ -10,12 +10,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import app.talkto.model.OrbLook
 import app.talkto.model.OrbPalette
 import app.talkto.model.Rgb
@@ -33,13 +37,15 @@ import kotlin.math.sin
  */
 @Composable
 fun GradientWaves(
-    level: Float,
+    level: () -> Float,
     modifier: Modifier = Modifier,
     tint: Rgb? = null,
     palette: OrbPalette = OrbLook.paletteOf("ocean"),
     speed: Float = 1f,
+    /** Laid over the waves in the same small picture, so darkening them for text does not cost a second full-screen pass. */
+    shade: Brush? = null,
 ) {
-    if (Build.VERSION.SDK_INT >= 33) WavesGpu(level, modifier, tint, palette, speed) else WavesFallback(level, modifier, tint, palette, speed)
+    if (Build.VERSION.SDK_INT >= 33) WavesGpu(level, modifier, tint, palette, speed, shade) else WavesFallback(level, modifier, tint, palette, speed, shade)
 }
 
 private class WavesState {
@@ -71,41 +77,53 @@ private fun WavesState.colours(palette: OrbPalette): Triple<Rgb, Rgb, Rgb> {
 
 @RequiresApi(33)
 @Composable
-private fun WavesGpu(level: Float, modifier: Modifier, tint: Rgb?, palette: OrbPalette, speed: Float) {
+private fun WavesGpu(level: () -> Float, modifier: Modifier, tint: Rgb?, palette: OrbPalette, speed: Float, shade: Brush?) {
     val reduced = LocalReducedMotion.current
     val st = remember { WavesState() }
     val levelNow = rememberUpdatedState(level)
     val tintNow = rememberUpdatedState(tint)
-    val tick = frameTick { dt -> st.step(dt, levelNow.value, tintNow.value, speed, reduced) }
+    val tick = frameTick(gapMs = 14) { dt -> st.step(dt, levelNow.value(), tintNow.value, speed, reduced) }
+    val shader = remember { RuntimeShader(WAVES_AGSL) }
+    val brush = remember { ShaderBrush(shader) }
     Box(
-        modifier.drawWithCache {
-            val shader = RuntimeShader(WAVES_AGSL)
-            val brush = ShaderBrush(shader)
-            onDrawBehind {
-                tick.longValue
-                val (h, w, c) = st.colours(palette)
-                val ink = ToneColors.INK
-                shader.setFloatUniform("iResolution", size.width, size.height)
-                shader.setFloatUniform("iTime", st.time)
-                shader.setFloatUniform("iLevel", st.amp)
-                shader.setFloatUniform("iIntro", st.intro)
-                shader.setFloatUniform("cHorizon", h.r, h.g, h.b)
-                shader.setFloatUniform("cWave", w.r, w.g, w.b)
-                shader.setFloatUniform("cCrest", c.r, c.g, c.b)
-                shader.setFloatUniform("cBg", ink.r, ink.g, ink.b)
-                drawRect(brush)
-            }
+        modifier.lowRes(3).drawBehind {
+            tick.longValue
+            val (h, w, c) = st.colours(palette)
+            val ink = ToneColors.INK
+            shader.setFloatUniform("iResolution", size.width, size.height)
+            shader.setFloatUniform("iTime", st.time)
+            shader.setFloatUniform("iLevel", st.amp)
+            shader.setFloatUniform("iIntro", st.intro)
+            shader.setFloatUniform("cHorizon", h.r, h.g, h.b)
+            shader.setFloatUniform("cWave", w.r, w.g, w.b)
+            shader.setFloatUniform("cCrest", c.r, c.g, c.b)
+            shader.setFloatUniform("cBg", ink.r, ink.g, ink.b)
+            drawRect(brush)
+            if (shade != null) drawRect(shade)
         },
     )
 }
 
+/**
+ * Draws what follows at 1/[by] of its size into its own texture, which the GPU stretches back: a full-screen shader then costs 1/[by]² of the pixels.
+ * Only for soft pictures with no edges or text, like the waves, which also lie under a dark scrim.
+ */
+private fun Modifier.lowRes(by: Int): Modifier = layout { m, c ->
+    val small = m.measure(Constraints.fixed((c.maxWidth + by - 1) / by, (c.maxHeight + by - 1) / by))
+    layout(c.maxWidth, c.maxHeight) {
+        small.placeWithLayer(0, 0) {
+            scaleX = by.toFloat(); scaleY = by.toFloat(); transformOrigin = TransformOrigin(0f, 0f); compositingStrategy = CompositingStrategy.Offscreen
+        }
+    }
+}
+
 @Composable
-private fun WavesFallback(level: Float, modifier: Modifier, tint: Rgb?, palette: OrbPalette, speed: Float) {
+private fun WavesFallback(level: () -> Float, modifier: Modifier, tint: Rgb?, palette: OrbPalette, speed: Float, shade: Brush?) {
     val reduced = LocalReducedMotion.current
     val st = remember { WavesState() }
     val levelNow = rememberUpdatedState(level)
     val tintNow = rememberUpdatedState(tint)
-    val tick = frameTick { dt -> st.step(dt, levelNow.value, tintNow.value, speed, reduced) }
+    val tick = frameTick(gapMs = 14) { dt -> st.step(dt, levelNow.value(), tintNow.value, speed, reduced) }
     Canvas(modifier) {
         tick.longValue
         val (h, w, c) = st.colours(palette)
@@ -126,6 +144,7 @@ private fun WavesFallback(level: Float, modifier: Modifier, tint: Rgb?, palette:
             }
             drawPath(path, Brush.verticalGradient(listOf(crest.copy(alpha = 0.55f), wave.copy(alpha = 0.35f), Color.Transparent), startY = y0, endY = size.height))
         }
+        if (shade != null) drawRect(shade)
     }
 }
 

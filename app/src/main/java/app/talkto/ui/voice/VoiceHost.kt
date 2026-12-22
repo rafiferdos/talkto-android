@@ -60,6 +60,7 @@ class VoiceViewModel @Inject constructor(private val controller: VoiceController
     fun models() = refiner.modelsForLanguage()
     fun retry(audioPath: String, modelId: String, noteId: Long?, failedId: Long) { viewModelScope.launch { controller.retryWith(audioPath, modelId, noteId, failedId) } }
     fun start(appendTo: Long? = null) = controller.requestStart(appendTo)
+    val micLevel = controller.micLevel
     fun stop() = controller.stop()
     fun acknowledge() = controller.acknowledge()
 }
@@ -112,7 +113,7 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
         when (val s = state) {
             is VoiceState.Recording -> if (!onLivePage) Card(onOpenLive) {
-                TalktoOrb(s.level, Modifier.size(56.dp), mode = if (s.paused) OrbMode.Idle else OrbMode.Listening)
+                TalktoOrb(vm.micLevel, Modifier.size(56.dp), mode = if (s.paused) OrbMode.Idle else OrbMode.Listening)
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(if (s.paused) R.string.live_paused else R.string.voice_listening), style = MaterialTheme.typography.titleMedium)
                     Text("%d:%02d".format(s.seconds / 60, s.seconds % 60), style = MaterialTheme.typography.bodyMedium, color = if (s.seconds >= 570) Color(0xFFB36B00) else MaterialTheme.colorScheme.onSurfaceVariant)

@@ -27,8 +27,8 @@ android {
         applicationId = "app.talkto"
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.8.0"
+        versionCode = 13
+        versionName = "0.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The speech engine is arm64-only (plan section 1); the x86_64 emulator image runs the app with a fake engine,
         // so debug keeps x86_64 and release is arm64-only.
@@ -45,6 +45,8 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // -Pperf is for measuring frames on a phone: Android runs a debuggable app many times slower than the one people use. Same id, so the test notes stay.
+            if (project.hasProperty("perf")) isDebuggable = false
             // -PminifyDebug runs R8 on the debug build, so the keep rules for the native libraries can be tried with the bench screen on the emulator.
             if (project.hasProperty("minifyDebug")) {
                 isMinifyEnabled = true

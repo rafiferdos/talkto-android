@@ -23,7 +23,7 @@ class HomeNotesTest {
 
     @Test fun an_empty_home_says_where_notes_will_appear() {
         fx.show(compose)
-        compose.waitForText("Notes you add appear here")
+        compose.waitForText("Say your first note")
     }
 
     @Test fun notes_and_checklists_show_as_cards_with_their_text_and_open_work() {

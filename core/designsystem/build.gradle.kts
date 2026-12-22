@@ -38,7 +38,6 @@ dependencies {
     api(libs.haze.blur)
     api(libs.lucide)
     implementation(libs.mirage)
-    implementation(libs.kraft)
 
     testImplementation(libs.junit4)
 }

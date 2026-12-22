@@ -31,8 +31,10 @@ fun Modifier.glassSource(state: HazeState): Modifier = hazeSource(state)
 @Composable
 fun Modifier.glass(state: HazeState, strength: Float = 0.62f, blur: Int = 22): Modifier {
     val tint = MaterialTheme.colorScheme.surface
+    if (strength >= 0.9f) return background(tint)   // a blur nobody can see through a tint this strong still costs the GPU a pass over the screen every frame
     val style = remember(tint, strength, blur) {
         HazeBlurStyle {
+            backgroundColor(tint)   // without an opaque backing the sharp content shows through under the blurred copy
             blurRadius(blur.dp)
             colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = strength))))
             noiseFactor(0f)   // grain on a bar that stays put while the content moves under it reads as shimmering lines

@@ -1,5 +1,9 @@
 package app.talkto.ui.editor
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextRange
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -15,6 +19,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -186,13 +192,27 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettin
     val files = LocalFileStore.current
     val glass = rememberGlass()
     val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    val list = rememberLazyListState()
+    val bodyFocus = remember { FocusRequester() }
     var topPx by remember { mutableIntStateOf(0) }
     var bottomPx by remember { mutableIntStateOf(0) }
+    // While typing the list ends above the bar: the field scrolls its cursor into the list, and a list that runs under the bar hid the line being typed.
+    val typing by remember(density) { androidx.compose.runtime.derivedStateOf { ime.getBottom(density) > 0 } }
+    val barDp = with(density) { bottomPx.toDp() }
 
     Surface(Modifier.fillMaxSize(), color = scheme.background, contentColor = text) { Box(Modifier.fillMaxSize()) {
         if (s.loaded) LazyColumn(
-            Modifier.fillMaxSize().glassSource(glass),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = with(density) { topPx.toDp() } + 8.dp, bottom = with(density) { bottomPx.toDp() } + 24.dp),
+            // the empty paper under a short note is part of the note: a tap there puts the cursor after the last word
+            Modifier.fillMaxSize().glassSource(glass).padding(bottom = if (typing) barDp else 0.dp).pointerInput(s.kind, s.recording) {
+                if (s.kind == NoteKind.Text && !s.recording) detectTapGestures { at ->
+                    val info = list.layoutInfo
+                    val item = info.visibleItemsInfo.firstOrNull { it.key == "body" } ?: return@detectTapGestures
+                    if (at.y > info.beforeContentPadding + item.offset) { body.selection = TextRange(body.annotatedString.text.length); bodyFocus.requestFocus() }
+                }
+            },
+            list,
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = with(density) { topPx.toDp() } + 8.dp, bottom = if (typing) 24.dp else barDp + 24.dp),
         ) {
             items(s.images, key = { it }) { path ->
                 val f = remember(path) { runCatching { files.resolve(path) }.getOrNull() }
@@ -226,7 +246,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettin
                 }
             }
             if (s.kind == NoteKind.Text) item(key = "body") {
-                RichBody(body, stringResource(R.string.editor_body_hint), text, secondary, Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp), readOnly = s.recording, spans = spans, lens = lens)
+                RichBody(body, stringResource(R.string.editor_body_hint), text, secondary, Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 12.dp), readOnly = s.recording, spans = spans, lens = lens, focus = bodyFocus)
             } else {
                 items(s.items.filter { !it.checked }, key = { it.key }) { item -> Row(item, vm, s.focusKey, text, secondary) }
                 item(key = "add") {
@@ -279,7 +299,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettin
                 enter = androidx.compose.animation.fadeIn(tween(220)) + (if (reducedMotion) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInVertically(tween(220)) { shift }),
                 exit = androidx.compose.animation.fadeOut(tween(140)),
             ) { FormatBar(body, Modifier.testTag("format-bar")) }
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     IconButton({ colours = true }) { Icon(Lucide.Palette, stringResource(R.string.action_colour), tint = text) }
                     DropdownMenu(colours, { colours = false }) { ColourPicker(selected = s.color, onPick = { colours = false; vm.setColor(it) }) }

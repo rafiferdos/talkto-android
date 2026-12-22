@@ -35,7 +35,7 @@ class LiveShotsTest {
     private fun show(pending: Int) = compose.setContent {
         TalktoTheme(ThemeSettings(dynamicColor = false)) {
             CompositionLocalProvider(LocalReducedMotion provides true) {
-                LiveContent(VoiceState.Recording(41, 0f, paused = true), live, 44f, {}, OrbLook.paletteOf("siri"), false, false, {}, {}, {}, {}, {}, {}, {}, pending = pending)
+                LiveContent(VoiceState.Recording(41, paused = true), live, 44f, {}, OrbLook.paletteOf("siri"), false, false, {}, {}, {}, {}, {}, {}, {}, pending = pending)
             }
         }
     }

@@ -1,5 +1,8 @@
 package app.talkto.ui.tasks
 
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -56,9 +58,12 @@ fun QuickAddField(text: String, onChange: (String) -> Unit, board: TaskBoard, on
     }
     val mark = SpanStyle(background = scheme.surfaceContainerHighest, fontWeight = FontWeight.SemiBold)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        OutlinedTextField(
+        TextField(
             text, onChange, Modifier.fillMaxWidth().testTag("task-new-field"), singleLine = true, shape = CircleShape,
             placeholder = { Text(stringResource(R.string.tasks_new_hint)) },
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = scheme.surfaceContainerHigh, unfocusedContainerColor = scheme.surfaceContainer, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            ),
             visualTransformation = VisualTransformation { s ->
                 val out = AnnotatedString.Builder(s.text)
                 marks.forEach { r -> if (r.first >= 0 && r.last < s.length) out.addStyle(mark, r.first, r.last + 1) }

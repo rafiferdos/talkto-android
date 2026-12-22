@@ -97,7 +97,7 @@ fun ViewChips(view: TaskView, onGo: (TaskView) -> Unit) {
         TaskView.Projects to R.string.tasks_view_projects, TaskView.Browse to R.string.tasks_view_filters, TaskView.Search("") to R.string.tasks_view_search,
         TaskView.Completed to R.string.tasks_view_completed, TaskView.Productivity to R.string.tasks_view_productivity,
     )
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         pages.forEach { (page, label) ->
             val name = if (page is TaskView.Search) "search" else page.key
             val selected = when (view) {
@@ -106,7 +106,8 @@ fun ViewChips(view: TaskView, onGo: (TaskView) -> Unit) {
                 is TaskView.Search -> page is TaskView.Search
                 else -> view == page
             }
-            FilterChip(selected, { onGo(page) }, { Text(stringResource(label)) }, Modifier.testTag("tasks-view-$name"))
+            // tabs, not a row of boxes: only the page you are on has a shape
+            FilterChip(selected, { onGo(page) }, { Text(stringResource(label)) }, Modifier.testTag("tasks-view-$name"), shape = CircleShape, border = null)
         }
     }
 }
@@ -212,7 +213,7 @@ private fun OrderRow(sort: String?, group: String?, vm: TasksViewModel) {
 private fun Choice(tag: String, label: String, keys: List<String>, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton({ open = true }, Modifier.testTag(tag)) { Text(label, fontFamily = TalktoMono, fontSize = 12.sp) }
+        TextButton({ open = true }, Modifier.testTag(tag)) { Text(label, fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         DropdownMenu(open, { open = false }) { keys.forEach { k -> DropdownMenuItem({ Text(k) }, { open = false; onPick(k) }, Modifier.testTag("$tag-$k")) } }
     }
 }

@@ -1,5 +1,6 @@
 package app.talkto.ui
 
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -121,6 +122,18 @@ class TasksScreenTest {
         assertEquals("the words were saved for the history, and no note was made", 0, runBlocking { fx.repo.query(NoteFilter()).size })
         assertEquals("tasks", runBlocking { dict.search(null) }.single().origin)
         assertFalse("the recording never took the app to the live page", opened)
+    }
+
+    @Test fun an_empty_page_offers_sentences_and_a_tapped_one_becomes_a_task() {
+        show()
+        waitFor("tasks-empty")
+        compose.onNodeWithText("Remind me to call the clinic", substring = true).performClick()
+        compose.onNodeWithTag("task-new-field").assertTextContains("Remind me to call the clinic tomorrow at 10")
+        compose.onNodeWithTag("task-new-add").performClick()
+        compose.waitUntil(5_000) { open().isNotEmpty() }
+        val t = open().single()
+        assertEquals("Call the clinic", t.title); assertNotNull(t.remindAt)
+        waitGone("tasks-empty")
     }
 
     private fun speak() {

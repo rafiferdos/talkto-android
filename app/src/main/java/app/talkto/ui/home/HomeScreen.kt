@@ -371,7 +371,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
 private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeViewModel, onEditLabels: () -> Unit, onModels: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?, onWords: (() -> Unit)?, onNewList: () -> Unit) {
     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Row(Modifier.padding(start = 10.dp, top = 28.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(44.dp)) { TalktoOrb(0f, Modifier.fillMaxSize(), animate = false) }
+            Box(Modifier.size(44.dp)) { TalktoOrb({ 0f }, Modifier.fillMaxSize(), animate = false) }
             Text("talkto", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
         }
         DrawerCaption(stringResource(R.string.drawer_caption_notes))
@@ -598,13 +598,13 @@ private fun EmptyState(state: HomeUiState, topPad: androidx.compose.ui.unit.Dp) 
 private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, onNew: (NoteKind) -> Unit, onTasks: (() -> Unit)?, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier.clip(CircleShape).glass(glass, strength = 0.92f).border(1.dp, ruleColor(), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         IconButton({ onNew(NoteKind.Text) }, Modifier.size(52.dp).testTag("new-text")) { Icon(Lucide.FileText, stringResource(R.string.new_note_text), Modifier.size(22.dp), tint = scheme.onSurface) }
         if (onVoice != null) Box(
-            Modifier.size(64.dp).clip(CircleShape).testTag("new-voice").clickable(onClickLabel = stringResource(R.string.new_voice), onClick = onVoice).semantics { contentDescription = "Voice note" },
-        ) { TalktoOrb(0f, Modifier.fillMaxSize(), animate = false) }
+            Modifier.size(76.dp).clip(CircleShape).testTag("new-voice").clickable(onClickLabel = stringResource(R.string.new_voice), onClick = onVoice).semantics { contentDescription = "Voice note" },
+        ) { TalktoOrb({ 0f }, Modifier.fillMaxSize(), animate = false) }
         IconButton({ onTasks?.invoke() }, Modifier.size(52.dp).testTag("open-tasks")) { Icon(Lucide.ListTodo, stringResource(R.string.tasks_open), Modifier.size(22.dp), tint = scheme.onSurface) }
     }
 }

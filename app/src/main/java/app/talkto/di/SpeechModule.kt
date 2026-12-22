@@ -29,11 +29,22 @@ object SpeechModule {
     @Provides @Singleton fun measuring(@ApplicationContext c: Context, store: ModelStore, engine: SpeechEngine) = app.talkto.speech.ModelMeasuring(c, store, engine)
 
     /**
-     * Kitten runs natively on an ARM64 phone with dot-product and FP16 (the CPU its build needs) and is a demo transcript elsewhere (emulator);
+     * Kitten runs natively on an ARM64 phone with dot-product and FP16 (the CPU its build needs), says so on an older phone, and is a demo transcript on the emulator;
      * every other model runs on sherpa-onnx, which runs on the emulator as well. [RoutingSpeechEngine] picks by the model.
      */
     @Provides @Singleton fun engine(@ApplicationContext c: Context, store: ModelStore): SpeechEngine = RoutingSpeechEngine(
-        kitten = if (NativeSpeechEngine.supported()) NativeSpeechEngine(c, store) else FakeSpeechEngine(script = FakeSpeechEngine.DEMO_SCRIPT),
+        kitten = when {
+            NativeSpeechEngine.supported() -> NativeSpeechEngine(c, store)
+            "arm64-v8a" == android.os.Build.SUPPORTED_ABIS.firstOrNull() -> UnsupportedKitten   // a real phone must never show pretend words
+            else -> FakeSpeechEngine(script = FakeSpeechEngine.DEMO_SCRIPT)
+        },
         sherpa = SherpaSpeechEngine(c, store),
     )
+}
+
+/** An older ARM phone: Kitten's build needs dot-product and FP16. The other models run there. */
+private object UnsupportedKitten : SpeechEngine {
+    override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): app.talkto.model.TranscriptionResult =
+        throw app.talkto.model.EngineException("This phone's processor can't run Kitten models. Choose another model on the Models page.")
+    override fun unload() = Unit
 }

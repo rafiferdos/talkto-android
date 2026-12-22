@@ -130,6 +130,7 @@ class LiveViewModel @Inject constructor(
     val live = controller.live
     val pending = controller.pendingCount
     val modelNote = controller.modelNote
+    val micLevel = controller.micLevel
     var textSp by mutableStateOf(settings.liveTextSp); private set
     val palette get() = OrbLook.paletteOf(settings.orbPalette)
 
@@ -172,7 +173,7 @@ fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long, Boolean) -> Unit, onModel
             copyScope.launch { clipboard.setClipEntry(androidx.compose.ui.platform.ClipEntry(android.content.ClipData.newPlainText("talkto", live.noteText()))) }
             copied = true
         },
-        pending = pending, onEditStart = vm::beginEdit, onEdit = { vm.edit(it) }, modelNote = modelNote,
+        pending = pending, onEditStart = vm::beginEdit, onEdit = { vm.edit(it) }, modelNote = modelNote, level = vm.micLevel,
     )
 }
 
@@ -203,11 +204,12 @@ fun LiveContent(
     onEdit: (String) -> Unit = {},
     /** Set when the model is not the user's own pick (a language fallback, or the demo voice); shown under the timer. */
     modelNote: app.talkto.voice.VoiceController.ModelNote? = null,
+    /** The microphone level, read while drawing. */
+    level: () -> Float = { 0f },
 ) {
     val recording = state as? VoiceState.Recording
     val transcribing = state is VoiceState.Transcribing
     val paused = recording?.paused == true
-    val level = recording?.level ?: 0f
     val newestTone = live.segments.lastOrNull()?.tone
     var confirmDiscard by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
@@ -230,9 +232,10 @@ fun LiveContent(
     LaunchedEffect(live.segments.size) { if (live.segments.isNotEmpty()) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     BackHandler(onBack = onMinimize)
 
-    Box(Modifier.fillMaxSize().background(Ink).testTag("live-page")) {
-        GradientWaves(if (paused) 0f else level, Modifier.fillMaxSize().graphicsLayer { alpha = if (editing) 0.35f else 1f }, tint = ToneColors.rgb(newestTone))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.copy(alpha = 0.94f), 0.55f to Ink.copy(alpha = 0.84f), 1f to Ink.copy(alpha = 0.62f))))
+    val shade = remember { Brush.verticalGradient(0f to Ink.copy(alpha = 0.94f), 0.55f to Ink.copy(alpha = 0.84f), 1f to Ink.copy(alpha = 0.62f)) }
+    // the waves cover the page and carry the shade themselves: one full-screen layer a frame, not three
+    Box(Modifier.fillMaxSize().then(if (editing) Modifier.background(Ink) else Modifier).testTag("live-page")) {
+        GradientWaves(level, Modifier.fillMaxSize().graphicsLayer { alpha = if (editing) 0.35f else 1f }, tint = ToneColors.rgb(newestTone), shade = shade)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onMinimize, Modifier.testTag("live-minimize")) { Icon(Lucide.ChevronDown, stringResource(R.string.live_minimize), tint = Paper) }

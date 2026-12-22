@@ -9,6 +9,10 @@
     </style>
 
     <!-- A window with nothing in it that blurs what is behind it (the overlay panel's blur bands). -->
+    <style name="Animation.Talkto.Card" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/card_in</item>
+        <item name="android:windowExitAnimation">@anim/card_out</item>
+    </style>
     <style name="Theme.Talkto.Blur" parent="android:Theme.DeviceDefault.Dialog.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowIsFloating">true</item>

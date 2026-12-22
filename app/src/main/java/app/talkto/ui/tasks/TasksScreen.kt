@@ -195,7 +195,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
         stringResource(R.string.tasks_title), stringResource(R.string.navigate_back), onBack, Modifier.testTag("tasks-screen"),
         floating = {
             RecordingStage(
-                glass, recording != null && mine, recording?.level ?: 0f, recording?.seconds ?: 0, live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), modelNote, reduced, { vm.forgetComment(); onMic() }, vm::stop,
+                glass, recording != null && mine, vm.micLevel, recording?.seconds ?: 0, live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), modelNote, reduced, { vm.forgetComment(); onMic() }, vm::stop,
             ) {
                 which?.let { WhichPanel(it, vm, onGone = { which = null }) }
                 strip?.let { s -> StripBar(s) { strip = null } }
@@ -224,7 +224,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
             }
             val g = groups
             if (g != null && g.openCount == 0 && done.isEmpty()) item(key = "empty") {
-                Text(stringResource(R.string.tasks_empty), Modifier.padding(horizontal = 20.dp, vertical = 24.dp).testTag("tasks-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                NothingYet { field = it }
             }
             if (g != null) {
                 if (g.overdue.isNotEmpty()) section(headOverdue, g.overdue, "overdue", now, zone, highlight, vm, { strip = it }, { editing = it }, inverseCount = true)
@@ -265,6 +265,21 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
         )
     }
     if (explain) ReminderPermissionSheet(vm.exactAlarms, onDismiss = { explain = false })
+}
+
+/** No tasks: says how to make one and shows what can be said. A tap on an example puts it in the field, so the first task can be tried without talking. */
+@Composable
+private fun NothingYet(onTry: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp).testTag("tasks-empty")) {
+        Text(stringResource(R.string.tasks_empty_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(R.string.tasks_empty), Modifier.padding(top = 6.dp, bottom = 14.dp), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+        listOf(R.string.tasks_example_1, R.string.tasks_example_2, R.string.tasks_example_3).forEach { id ->
+            val said = stringResource(id)
+            HorizontalDivider(color = ruleColor())
+            Text("\u201C$said\u201D", Modifier.fillMaxWidth().clickable { onTry(said) }.padding(vertical = 15.dp), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.section(
@@ -393,43 +408,46 @@ private fun FindingPanel() {
  */
 @Composable
 private fun BoxScope.RecordingStage(
-    glass: dev.chrisbanes.haze.HazeState, recording: Boolean, level: Float, seconds: Int, text: String, modelNote: app.talkto.voice.VoiceController.ModelNote?, reduced: Boolean,
+    glass: dev.chrisbanes.haze.HazeState, recording: Boolean, level: () -> Float, seconds: Int, text: String, modelNote: app.talkto.voice.VoiceController.ModelNote?, reduced: Boolean,
     onStart: () -> Unit, onStop: () -> Unit, below: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val p by animateFloatAsState(if (recording) 1f else 0f, if (reduced) tween(150) else Motion.weighty(), label = "tasks-stage")
+    val stage = animateFloatAsState(if (recording) 1f else 0f, if (reduced) tween(150) else Motion.weighty(), label = "tasks-stage")
+    val open by remember { androidx.compose.runtime.derivedStateOf { stage.value > 0.001f } }   // the flight itself is read only while drawing
     var origin by remember { mutableStateOf(Offset.Zero) }
     var box by remember { mutableStateOf(IntSize.Zero) }
     var slot by remember { mutableStateOf<Offset?>(null) }
-    val fly = if (reduced) 0f else p
     Box(Modifier.matchParentSize().onGloballyPositioned { origin = it.positionInRoot(); box = it.size }) {
-        if (p > 0.001f) Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = p.coerceIn(0f, 1f) }.glass(glass, strength = 0.35f, blur = 28).background(scheme.surface.copy(alpha = 0.72f))
+        if (open) Box(
+            Modifier.fillMaxSize().graphicsLayer { alpha = stage.value.coerceIn(0f, 1f) }.glass(glass, strength = 0.35f, blur = 28).background(scheme.surface.copy(alpha = 0.72f))
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}).testTag("tasks-recording-scrim"),
         )
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             below()
             Box(
-                Modifier.size(80.dp).graphicsLayer { alpha = 1f - p }.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).onGloballyPositioned { slot = it.boundsInRoot().center },
+                Modifier.size(80.dp).graphicsLayer { alpha = (1f - stage.value).coerceIn(0f, 1f) }.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).onGloballyPositioned { slot = it.boundsInRoot().center },
             )
         }
         slot?.let { c ->
-            val rest = with(density) { 64.dp.toPx() }
             val big = with(density) { 220.dp.toPx() }
-            val size = rest + (big - rest) * fly
+            val rest = 72f / 220f
             val home = c - origin
             val middle = Offset(box.width / 2f, box.height * 0.36f)
-            val centre = androidx.compose.ui.geometry.lerp(home, middle, fly)
             Box(
-                Modifier.offset { IntOffset((centre.x - size / 2).roundToInt(), (centre.y - size / 2).roundToInt()) }.size(with(density) { size.toDp() }).clip(CircleShape)
+                Modifier.size(220.dp).graphicsLayer {
+                    val fly = if (reduced) 0f else stage.value
+                    val centre = androidx.compose.ui.geometry.lerp(home, middle, fly)
+                    translationX = centre.x - big / 2; translationY = centre.y - big / 2
+                    scaleX = rest + (1f - rest) * fly; scaleY = scaleX
+                }.clip(CircleShape)
                     .testTag(if (recording) "tasks-orb" else "tasks-mic")
                     .clickable(onClickLabel = stringResource(if (recording) R.string.tasks_stop else R.string.tasks_mic), onClick = if (recording) onStop else onStart)
                     .semantics { contentDescription = if (recording) "Stop" else "Add tasks by voice" },
             ) { TalktoOrb(level, Modifier.fillMaxSize(), mode = if (recording) OrbMode.Listening else OrbMode.Idle, animate = recording && !reduced) }
             // the words sit where the orb ends up, so with reduced motion (the orb stays down) they and Stop are still on screen
-            if (p > 0.001f) Column(
-                Modifier.fillMaxWidth().padding(horizontal = 32.dp).offset { IntOffset(0, (middle.y + big / 2 + with(density) { 16.dp.toPx() }).roundToInt()) }.graphicsLayer { alpha = p.coerceIn(0f, 1f) },
+            if (open) Column(
+                Modifier.fillMaxWidth().padding(horizontal = 32.dp).offset { IntOffset(0, (middle.y + big / 2 + with(density) { 16.dp.toPx() }).roundToInt()) }.graphicsLayer { alpha = stage.value.coerceIn(0f, 1f) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("%d:%02d".format(seconds / 60, seconds % 60), fontFamily = TalktoMono, fontSize = 15.sp, color = scheme.onSurfaceVariant)

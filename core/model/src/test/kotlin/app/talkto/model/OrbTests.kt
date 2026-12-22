@@ -158,11 +158,10 @@ class OrbDynamicsTest {
 
 class OrbLookTest {
     @Test
-    fun `known visuals pass through and anything else is strands`() {
-        for (v in listOf("strands", "orb", "capsule")) assertEquals(v, OrbLook.visualOf(v))
-        assertEquals("strands", OrbLook.visualOf(null))
-        assertEquals("strands", OrbLook.visualOf("Strands "))
-        assertEquals("strands", OrbLook.visualOf("hologram"))
+    fun `every look is found by id and a removed or unknown one gives the default`() {
+        for (s in OrbStyles.all) assertSame(s, OrbStyles.of(s.id))
+        for (gone in listOf(null, "strands", "orbits", "morph", "hologram")) assertEquals(OrbStyles.DEFAULT, OrbStyles.of(gone).id)
+        assertEquals(OrbStyles.all.size, OrbStyles.all.map { it.id }.toSet().size)
     }
 
     @Test

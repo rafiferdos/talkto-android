@@ -1,5 +1,7 @@
 package app.talkto.ui.editor
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,7 +102,7 @@ internal fun rememberBodyState(loaded: Boolean, html: String?, body: String, rev
  * over the text layout (a translucent underlay and an emoji at the span's start); the layer is only drawn, never written into the note's HTML.
  */
 @Composable
-internal fun RichBody(state: RichTextState, hint: String, text: Color, hintColor: Color, modifier: Modifier = Modifier, readOnly: Boolean = false, spans: List<ToneSpan> = emptyList(), lens: Boolean = false) {
+internal fun RichBody(state: RichTextState, hint: String, text: Color, hintColor: Color, modifier: Modifier = Modifier, readOnly: Boolean = false, spans: List<ToneSpan> = emptyList(), lens: Boolean = false, focus: FocusRequester = remember { FocusRequester() }) {
     val style = MaterialTheme.typography.bodyLarge
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val measurer = rememberTextMeasurer()
@@ -119,7 +121,7 @@ internal fun RichBody(state: RichTextState, hint: String, text: Color, hintColor
                 if (l != null && t > 0f && spans.isNotEmpty()) paintEmoji(l, spans, t, textPx, measurer)
             },
         ) {
-            BasicRichTextEditor(state, Modifier.fillMaxWidth().testTag("editor-body"), textStyle = style.copy(color = text), cursorBrush = SolidColor(text), readOnly = readOnly, onTextLayout = { layout = it })
+            BasicRichTextEditor(state, Modifier.fillMaxWidth().focusRequester(focus).testTag("editor-body"), textStyle = style.copy(color = text), cursorBrush = SolidColor(text), readOnly = readOnly, onTextLayout = { layout = it })
         }
     }
 }

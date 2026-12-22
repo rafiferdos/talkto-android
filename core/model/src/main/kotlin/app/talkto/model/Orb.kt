@@ -127,10 +127,6 @@ data class OrbPalette(val id: String, val name: String, val a: Rgb, val b: Rgb, 
 
 /** What the user can choose for the orb, and how a stored (possibly hand-edited) value is read back. */
 object OrbLook {
-    const val STRANDS = "strands"
-    const val GLASS_ORB = "orb"
-    const val CAPSULE = "capsule"
-
     val palettes: List<OrbPalette> = listOf(
         OrbPalette("siri", "Siri", Rgb(1.00f, 0.28f, 0.72f), Rgb(0.22f, 0.85f, 1.00f), Rgb(0.58f, 0.42f, 1.00f)),
         OrbPalette("spectrum", "Spectrum", Rgb(1.00f, 0.52f, 0.28f), Rgb(0.40f, 0.90f, 1.00f), Rgb(0.28f, 0.42f, 1.00f)),
@@ -143,7 +139,6 @@ object OrbLook {
     data class Size(val id: String, val name: String, val dip: Int)
     val sizes = listOf(Size("small", "Small", 80), Size("medium", "Medium", 104), Size("large", "Large", 136))
 
-    fun visualOf(id: String?): String = if (id == STRANDS || id == GLASS_ORB || id == CAPSULE) id else STRANDS
     fun paletteOf(id: String?): OrbPalette = palettes.firstOrNull { it.id == id } ?: palettes[0]
     fun sizeDip(id: String?): Int = sizes.firstOrNull { it.id == id }?.dip ?: sizes[1].dip
 
@@ -164,34 +159,27 @@ object FakeVoice {
     }
 }
 
-/** One of the orb looks the user can choose in Settings > Animation. [source] says who draws it, for the licence page. */
-data class OrbStyle(val id: String, val name: String, val source: String)
+/** One of the orb looks the user can choose in Settings > Animation. [mirage] looks come from the Mirage library; the others are talkto's own shaders. */
+data class OrbStyle(val id: String, val name: String, val mirage: Boolean = false)
 
 object OrbStyles {
-    const val DEFAULT = "strands"
+    const val DEFAULT = "pearl"
 
     val all: List<OrbStyle> = listOf(
-        OrbStyle("strands", "Strands", "talkto"),
-        OrbStyle("metaballs", "Metaballs", "Mirage"),
-        OrbStyle("mesh", "Mesh", "Mirage"),
-        OrbStyle("smoke", "Smoke ring", "Mirage"),
-        OrbStyle("pulse", "Pulse", "Mirage"),
-        OrbStyle("blob", "Blob", "Mirage"),
-        OrbStyle("sphere", "Sphere", "Mirage"),
-        OrbStyle("ripple", "Ripple", "Mirage"),
-        OrbStyle("orbits", "Orbits", "Kraft"),
-        OrbStyle("globe", "Globe", "Kraft"),
-        OrbStyle("rubik", "Cube", "Kraft"),
-        OrbStyle("wave", "Wave", "Kraft"),
-        OrbStyle("web", "Web", "Kraft"),
-        OrbStyle("braid", "Braid", "Kraft"),
-        OrbStyle("ribbon", "Ribbon", "Kraft"),
-        OrbStyle("ring", "Ring", "Kraft"),
-        OrbStyle("morph", "Morph", "Kraft"),
+        OrbStyle("pearl", "Pearl"),
+        OrbStyle("eclipse", "Eclipse"),
+        OrbStyle("halo", "Halo"),
+        OrbStyle("droplet", "Droplet"),
+        OrbStyle("ember", "Ember"),
+        OrbStyle("metaballs", "Metaballs", mirage = true),
+        OrbStyle("mesh", "Mesh", mirage = true),
+        OrbStyle("smoke", "Smoke ring", mirage = true),
+        OrbStyle("pulse", "Pulse", mirage = true),
+        OrbStyle("blob", "Blob", mirage = true),
+        OrbStyle("sphere", "Sphere", mirage = true),
+        OrbStyle("ripple", "Ripple", mirage = true),
     )
 
-    fun of(id: String?): OrbStyle = all.firstOrNull { it.id == id } ?: all[0]
-
-    /** Mirage looks are drawn by a shader and need Android 13; older phones get Strands. */
-    fun needsShader(s: OrbStyle) = s.source == "Mirage"
+    /** The look for a stored id; one that no longer exists (Strands and the Kraft looks were removed in 0.9) gives the default. */
+    fun of(id: String?): OrbStyle = all.firstOrNull { it.id == id } ?: all.first { it.id == DEFAULT }
 }

@@ -171,7 +171,7 @@ private fun InUse(row: ModelRow?, others: List<ModelRow>, vm: ModelsViewModel, a
             }
         }
         if (row == null) {
-            Text(stringResource(R.string.models_inuse_none), Modifier.testTag("models-inuse-none"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            Text(stringResource(if (others.isEmpty()) R.string.models_inuse_none else R.string.models_inuse_unchosen), Modifier.testTag("models-inuse-none"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         } else {
             Text(row.info.name, Modifier.testTag("models-inuse-name"), style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp), fontWeight = FontWeight.ExtraBold)
             Text(languagesOf(row.info), style = monoLabel, color = scheme.onSurfaceVariant)
@@ -244,7 +244,7 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, onDetails: () -> Unit) {
                 Text(r.info.blurb, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Meters(r)
-            if (!r.info.phoneTested) Row(Modifier.testTag("phone-status-${r.info.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!r.info.phoneTested && r.score == null) Row(Modifier.testTag("phone-status-${r.info.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Lucide.Laptop, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
                 Text(stringResource(R.string.models_phone_untested), style = monoLabel, color = scheme.onSurfaceVariant)
             }

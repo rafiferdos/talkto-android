@@ -30,17 +30,25 @@ fun ToneSpine(mood: List<MoodSegment>, plain: Color, modifier: Modifier = Modifi
     val runs = mood.fold(ArrayList<MoodSegment>()) { acc, seg -> if (acc.isNotEmpty() && acc.last().tone == seg.tone) acc[acc.lastIndex] = MoodSegment(seg.tone, acc.last().words + seg.words) else acc += seg; acc }
     val theme = LocalToneTheme.current
     Canvas(modifier) {
-        val gap = 3.dp.toPx()
-        val total = runs.sumOf { it.words }.coerceAtLeast(1)
-        val usable = size.height - gap * (runs.size - 1).coerceAtLeast(0)
+        val gap = minOf(3.dp.toPx(), size.height / (2 * runs.size.coerceAtLeast(1)))
+        val heights = spineHeights(runs.map { it.words }, size.height, gap, 9.dp.toPx())
         var y = 0f
-        for (seg in runs) {
-            val h = (usable * seg.words / total).coerceAtLeast(9.dp.toPx())
+        for ((i, seg) in runs.withIndex()) {
+            val h = heights[i]
             val c = ToneStyle.of(seg.tone, theme)?.bg?.let { Color(it.r, it.g, it.b) } ?: plain
             drawRoundRect(c, Offset(0f, y), Size(size.width, h), CornerRadius(size.width / 2))
             y += h + gap
         }
     }
+}
+
+/** How tall each stretch of the spine is: in proportion to its words, none under [floor] while there is room, and always inside [height]. */
+internal fun spineHeights(words: List<Int>, height: Float, gap: Float, floor: Float): List<Float> {
+    if (words.isEmpty()) return emptyList()
+    val usable = (height - gap * (words.size - 1)).coerceAtLeast(0f)
+    val least = minOf(floor, usable / words.size)
+    val total = words.sum().coerceAtLeast(1)
+    return words.map { least + (usable - least * words.size) * it / total }
 }
 
 /** A day in the log: the day in the display face, the number of takes in the log's mono. */
