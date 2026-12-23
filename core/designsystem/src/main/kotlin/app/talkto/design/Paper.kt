@@ -3,7 +3,34 @@ package app.talkto.design
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.fonts.FontStyle
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,6 +50,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
@@ -88,14 +116,14 @@ fun Paper.written(size: TextUnit, every: Int = 1): TextStyle {
 
 /**
  * Puts a text on the rules: its first line stands on the first rule it fits above, whatever its font or size, and it takes whole lines, ending on the rule under its
- * last line ([more] adds empty lines before it).
+ * last line. [more] keeps that many lines free above it; a script that stands taller (Bangla by hand) uses them, so its title stays level with its time in the margin.
  */
 fun Modifier.ruled(paper: Paper, more: Int = 0): Modifier = layout { m, c ->
     val p = m.measure(c.copy(minHeight = 0))
     val first = p[FirstBaseline]
     if (first == AlignmentLine.Unspecified) return@layout whole(p, paper, c.maxHeight)
     val lift = (paper.line * LIFT).roundToInt()
-    val rule = ceil((first + lift) / paper.line.toDouble()).toInt().coerceAtLeast(1) + more
+    val rule = ceil((first + lift) / paper.line.toDouble()).toInt().coerceAtLeast(1 + more)
     val y = rule * paper.line - lift - first
     val height = ceil((y + p[LastBaseline] + lift - 1).toDouble() / paper.line).toInt() * paper.line
     layout(p.width, height, mapOf(FirstBaseline to y + first, LastBaseline to y + p[LastBaseline])) { p.placeRelative(0, y) }
@@ -166,6 +194,62 @@ fun DrawScope.highlight(t: TextLayoutResult, ink: Color, path: Path) {
 fun DrawScope.swash(color: Color, x: Float, y: Float, width: Float, path: Path) {
     path.reset(); path.moveTo(x, y + 1.dp.toPx()); path.cubicTo(x + width * 0.3f, y - 2.5.dp.toPx(), x + width * 0.7f, y + 2.dp.toPx(), x + width, y - 1.dp.toPx())
     drawPath(path, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+}
+
+/** A quick line of the pen under each of [places] in the words of [t]: how a search marks what it found. The highlighter is not used: its colours say what kind of line it is. */
+fun DrawScope.penUnder(t: TextLayoutResult, places: List<IntRange>, ink: Color, path: Path) {
+    val end = t.getLineEnd(t.lineCount - 1, visibleEnd = true)
+    for (p in places) for (i in 0 until t.lineCount) {
+        val a = maxOf(p.first, t.getLineStart(i)); val b = minOf(p.last + 1, t.getLineEnd(i, visibleEnd = true), end); if (a >= b) continue
+        val l = t.getHorizontalPosition(a, true); val r = t.getHorizontalPosition(b, true); val y = t.getLineBaseline(i) + 3.5.dp.toPx()
+        path.reset(); path.moveTo(minOf(l, r) - 1.dp.toPx(), y + 0.8.dp.toPx()); path.quadraticTo((l + r) / 2, y - 1.2.dp.toPx(), maxOf(l, r) + 2.dp.toPx(), y)
+        drawPath(path, ink, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** A text on the paper with the pen under the [places] a search found in it. */
+@Composable
+fun FoundText(text: String, places: List<IntRange>, modifier: Modifier, style: TextStyle, color: Color = Color.Unspecified, maxLines: Int = Int.MAX_VALUE) {
+    var t by remember { mutableStateOf<TextLayoutResult?>(null) }; val path = remember { Path() }; val ink = MaterialTheme.colorScheme.onSurface
+    Text(text, if (places.isEmpty()) modifier else modifier.drawBehind { t?.takeIf { it.layoutInput.text.text == text }?.let { penUnder(it, places, ink, path) } }, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, onTextLayout = { if (places.isNotEmpty()) t = it })
+}
+
+/**
+ * Searching on the paper: two lines of the sheet, a magnifier drawn in the margin, the words standing on the rule, which gets darker while you write, and a cross drawn
+ * with the pen. [note] (how many were found) stands before the cross. The field owns its words.
+ */
+@Composable
+fun PaperSearch(paper: Paper, query: String, onQuery: (String) -> Unit, hint: String, clear: String, tag: String, modifier: Modifier = Modifier, note: String? = null, focused: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme; val focus = remember { FocusRequester() }
+    var text by remember { mutableStateOf(query) }; var here by remember { mutableStateOf(false) }
+    fun write(t: String) { text = t; onQuery(t) }
+    LaunchedEffect(Unit) { if (focused) focus.requestFocus() }
+    val rule by animateColorAsState(if (here || text.isNotEmpty()) scheme.onSurface else paper.rule, Motion.fade(), label = "rule")
+    val style = paper.printed(MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp))
+    Row(
+        modifier.fillMaxWidth().lines(paper, 2).drawBehind { val w = 1.6.dp.toPx(); drawLine(rule, Offset(PaperText.toPx(), size.height), Offset(size.width - 20.dp.toPx(), size.height), w, StrokeCap.Round) }
+            .pointerInput(Unit) { detectTapGestures { focus.requestFocus() } },
+    ) {
+        Canvas(Modifier.width(PaperText).fillMaxHeight()) {
+            val c = Offset(PaperMargin.toPx() - 25.dp.toPx(), size.height - 17.dp.toPx()); val r = 7.5.dp.toPx(); val s = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+            // a circle closed a little past its start, as a hand draws one, and the handle
+            drawPath(Path().apply { arcTo(Rect(c, r), -60f, 350f, true); quadraticTo(c.x + r * 0.3f, c.y - r * 1.15f, c.x + r * 0.75f, c.y - r * 0.8f) }, scheme.onSurfaceVariant, style = s)
+            drawLine(scheme.onSurfaceVariant, Offset(c.x + r * 0.72f, c.y + r * 0.78f), Offset(c.x + r * 1.7f, c.y + r * 1.75f), 2.6.dp.toPx(), StrokeCap.Round)
+        }
+        Box(Modifier.weight(1f)) {
+            if (text.isEmpty()) Text(hint, Modifier.ruled(paper, more = 1), style = style, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicTextField(
+                text, ::write, Modifier.fillMaxWidth().ruled(paper, more = 1).focusRequester(focus).onFocusChanged { here = it.isFocused }.testTag(tag),
+                singleLine = true, textStyle = style.copy(color = scheme.onSurface), cursorBrush = SolidColor(scheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            )
+        }
+        if (note != null && text.isNotBlank()) Text(note, Modifier.padding(start = 8.dp).ruled(paper, more = 1).testTag("$tag-count"), style = paper.printed(MaterialTheme.typography.bodySmall), color = scheme.onSurfaceVariant, maxLines = 1)
+        if (text.isNotEmpty()) Canvas(Modifier.width(56.dp).fillMaxHeight().clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { write("") }.semantics { contentDescription = clear }) {
+            val c = Offset(size.width - 34.dp.toPx(), size.height - 15.dp.toPx()); val a = 6.dp.toPx(); val w = 2.2.dp.toPx()
+            drawPath(Path().apply { moveTo(c.x - a, c.y - a * 0.9f); quadraticTo(c.x + a * 0.2f, c.y - a * 0.1f, c.x + a, c.y + a) }, scheme.onSurface, style = Stroke(w, cap = StrokeCap.Round))
+            drawPath(Path().apply { moveTo(c.x + a * 0.9f, c.y - a); quadraticTo(c.x, c.y + a * 0.2f, c.x - a, c.y + a * 0.9f) }, scheme.onSurface, style = Stroke(w, cap = StrokeCap.Round))
+        } else Spacer(Modifier.width(20.dp))
+    }
 }
 
 /** A box ticked by hand, or still open. */

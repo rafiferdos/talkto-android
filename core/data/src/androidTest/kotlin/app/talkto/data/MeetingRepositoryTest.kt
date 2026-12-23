@@ -72,6 +72,14 @@ class MeetingRepositoryTest {
         assertEquals(listOf(a), repo.list("budg").map { it.id }); assertEquals(emptyList<Meeting>(), repo.list("5_%")); assertEquals(2, repo.list(" ").size)
     }
 
+    @Test fun a_found_meeting_says_why_and_the_file_format_finds_nothing() = runTest {
+        val a = meeting("a", "Budget"); repo.setPieces(a, listOf(SpeakerTurn(0, 1, 0))); repo.setText(lines(a)[0].id, "we meet on the roof", "en")
+        repo.putSummary(a, MeetingSummary(listOf(SummarySentence("Money is short."), SummarySentence("Spring is safe."))))
+        assertEquals("we meet on the roof", repo.list("roof").single().found); assertEquals("Spring is safe.", repo.list("spring").single().found)
+        assertEquals("the row shows it", null, repo.list("money").single().found)
+        assertEquals("a field name of the stored summary", emptyList<Meeting>(), repo.list("overview"))
+    }
+
     @Test fun unfinished_and_cut_off_meetings_are_found() = runTest {
         val a = meeting("a"); val b = meeting("b"); val c = meeting("c")
         repo.setProgress(b, MeetingStatus.Waiting, MeetingStep.Words, 1); repo.setProgress(c, MeetingStatus.Ready, MeetingStep.Done)

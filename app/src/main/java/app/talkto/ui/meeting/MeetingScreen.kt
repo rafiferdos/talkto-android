@@ -41,7 +41,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,7 +74,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.design.Binding
 import app.talkto.design.LocalReducedMotion
+import app.talkto.design.FoundText
 import app.talkto.design.Paper
+import app.talkto.design.PaperSearch
+import app.talkto.design.penUnder
+import app.talkto.model.MeetingSearch
+import androidx.compose.ui.res.pluralStringResource
 import app.talkto.design.PaperMargin
 import app.talkto.design.PaperText
 import app.talkto.design.PenBox
@@ -300,7 +304,7 @@ fun MeetingContent(
             val onPaper = FilterChipDefaults.filterChipColors(containerColor = paper.sheet)
             Column {
                 Box(Modifier.testTag("transcript-head")) { SectionHead(paper, stringResource(R.string.meeting_transcript), null, null) }
-                if (searching) OutlinedTextField(query, { query = it }, side.wholeLines(paper).fillMaxWidth().background(paper.sheet, CircleShape).testTag("meeting-search"), singleLine = true, shape = CircleShape, placeholder = { Text(stringResource(R.string.meeting_search)) })
+                if (searching) PaperSearch(paper, query, { query = it }, stringResource(R.string.meeting_search), stringResource(R.string.search_clear), "meeting-search", note = pluralStringResource(R.plurals.meeting_lines_found, shown.size, shown.size), focused = true)
                 Row(Modifier.wholeLines(paper).horizontalScroll(rememberScrollState()).padding(start = PaperText, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(only == null, { only = null }, { Text(stringResource(R.string.meeting_all)) }, Modifier.testTag("filter-all"), colors = onPaper)
                     for (k in LineKind.entries) if (kinds.values.any { it == k }) FilterChip(only == k.name, { only = if (only == k.name) null else k.name }, { Text(stringResource(MeetingColours.names(k))) }, Modifier.testTag("filter-${k.name.lowercase()}"), colors = onPaper, leadingIcon = { Dot(MeetingColours.of(k)) })
@@ -312,7 +316,7 @@ fun MeetingContent(
         shown.forEachIndexed { i, l ->
             val prev = shown.getOrNull(i - 1)
             val head = prev == null || prev.speaker != l.speaker || l.startMs - prev.endMs > 20_000
-            add("line-${l.id}") { TranscriptLine(paper, m, l, head, kinds[l.id], l.id in marked, player, { player?.playFrom(l.startMs) }, { act.onLine(l) }) }
+            add("line-${l.id}") { TranscriptLine(paper, m, l, if (searching) query else "", head, kinds[l.id], l.id in marked, player, { player?.playFrom(l.startMs) }, { act.onLine(l) }) }
         }
     }
 
@@ -407,22 +411,22 @@ private fun Statement(paper: Paper, text: String, who: String?, whenSaid: String
 /** A line of the transcript: the speaker once per turn, and marker-pen ink under the words when the line matters. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TranscriptLine(paper: Paper, m: Meeting, l: MeetingLine, head: Boolean, kind: LineKind?, marked: Boolean, player: MeetingPlayer?, onPlay: () -> Unit, onEdit: () -> Unit) {
+private fun TranscriptLine(paper: Paper, m: Meeting, l: MeetingLine, query: String, head: Boolean, kind: LineKind?, marked: Boolean, player: MeetingPlayer?, onPlay: () -> Unit, onEdit: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val active by remember(player, l) { derivedStateOf { player?.playing == true && player.positionMs in l.startMs until l.endMs } }
     val ink = kind?.let { MeetingColours.marker(MeetingColours.of(it)) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val pen = remember { Path() }
+    val pen = remember { Path() }; val places = remember(l.text, query) { MeetingSearch.places(l.text.orEmpty(), query) }
     Row(Modifier.fillMaxWidth().combinedClickable(onClickLabel = stringResource(R.string.meeting_hear), onLongClickLabel = stringResource(R.string.meeting_edit), onLongClick = onEdit, onClick = onPlay)
         .drawBehind { if (active) drawRect(scheme.primary, size = Size(3.dp.toPx(), size.height)) }.testTag("line-${l.id}")) {
         Column { if (head) Spacer(Modifier.lines(paper, 1)); Margin(paper, l.startMs) }
         Column(Modifier.weight(1f).padding(start = PaperText - PaperMargin, end = 20.dp)) {
-            if (head) Text(m.nameOf(l.speaker), Modifier.ruled(paper, more = 1), style = paper.printed(MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)), maxLines = 1)
+            if (head) m.nameOf(l.speaker).let { n -> FoundText(n, remember(n, query) { MeetingSearch.places(n, query) }, Modifier.ruled(paper, more = 1), paper.printed(MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)), maxLines = 1) }
             if (kind != null || marked) Row(Modifier.lines(paper, 1), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (kind != null) { Dot(MeetingColours.of(kind)); Text(stringResource(MeetingColours.name(kind)), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant) }
                 if (marked) { Icon(Lucide.Star, null, Modifier.size(13.dp), tint = MeetingColours.MARKED); Text(stringResource(R.string.meeting_marked), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant) }
             }
-            Text(l.text.orEmpty(), Modifier.ruled(paper).drawBehind { layout?.let { if (ink != null) highlight(it, ink, pen) } }, style = paper.printed(MaterialTheme.typography.bodyLarge), onTextLayout = { layout = it })
+            Text(l.text.orEmpty(), Modifier.ruled(paper).drawBehind { layout?.let { if (ink != null) highlight(it, ink, pen); if (places.isNotEmpty()) penUnder(it, places, scheme.onSurface, pen) } }, style = paper.printed(MaterialTheme.typography.bodyLarge), onTextLayout = { layout = it })
         }
     }
 }

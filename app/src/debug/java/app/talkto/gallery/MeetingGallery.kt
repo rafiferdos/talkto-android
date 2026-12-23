@@ -1,7 +1,10 @@
 package app.talkto.gallery
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import app.talkto.meeting.MeetingRecording
 import app.talkto.model.LineKind
 import app.talkto.model.Meeting
@@ -28,7 +31,8 @@ private fun hour(): Meeting {
 
 @Composable
 fun MeetingGallery(list: Boolean) {
+    var q by remember { mutableStateOf("") }
     val m = remember { hour() }
     if (!list) MeetingContent(m, null, null, MeetingNeeds(), null, {}, MeetingActions())
-    else MeetingsContent(remember { List(40) { m.copy(id = it + 1L, title = listOf("Release planning", "সাপ্তাহিক মিটিং", "Interview with Mina", "Budget")[it % 4], createdAt = m.createdAt - it * 40_000_000L, lines = emptyList()) } }, "", {}, null, emptyMap(), MeetingRecording.Idle, {}, {}, {}, {})
+    else MeetingsContent(remember { List(40) { m.copy(id = it + 1L, title = listOf("Release planning", "সাপ্তাহিক মিটিং", "Interview with Mina", "Budget")[it % 4], createdAt = m.createdAt - it * 40_000_000L, lines = emptyList()) } }.let { all -> if (q.isBlank()) all else all.filter { app.talkto.model.MeetingSearch.shows(it, q) || app.talkto.model.MeetingSearch.reason(it, q, null) != null }.map { it.copy(found = if (app.talkto.model.MeetingSearch.shows(it, q)) null else app.talkto.model.MeetingSearch.reason(it, q, null)) } }, q, { q = it }, null, emptyMap(), MeetingRecording.Idle, {}, {}, {}, {})
 }

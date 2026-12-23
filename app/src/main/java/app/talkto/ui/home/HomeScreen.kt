@@ -266,8 +266,10 @@ fun HomeScreen(
             }
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { edgePx = it.height }) {
                 Column(Modifier.fillMaxWidth().statusBarsPadding().onSizeChanged { headerPx = it.height + statusPx }) {
-                    if (state.selecting) SelectionBar(state, vm, onDeleteForever = { confirmDelete = true })
-                    else HomeSearchBar(state, vm, { scope.launch { drawer.open() } }, filters, { filters = it }, touch.note?.let(dayOf), touch)
+                    Box(Modifier.fillMaxWidth().height(56.dp)) {   // the two bars are equally high, so selecting does not move the list
+                        if (state.selecting) SelectionBar(state, vm, onDeleteForever = { confirmDelete = true })
+                        else HomeSearchBar(state, vm, { scope.launch { drawer.open() } }, filters, { filters = it }, touch.note?.let(dayOf), touch)
+                    }
                     NoteStrip(state.tape, feed.rows, state.narrowed, list, touch, dayOf, Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(56.dp))
                     SectionTitle(state)
                     if (state.section == Section.Trash && !state.isEmpty) TrashBanner(onEmpty = { confirmEmptyTrash = true })
@@ -338,7 +340,7 @@ private fun HomeSearchBar(state: HomeUiState, vm: HomeViewModel, onMenu: () -> U
     var text by rememberSaveable { mutableStateOf(state.search) }   // the field owns its words: fed back from the search they come late and the cursor jumps
     fun write(t: String) { text = t; vm.setSearch(t) }
     val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp, color = scheme.onSurface)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onMenu) { Icon(Lucide.Menu, stringResource(R.string.open_drawer)) }
         Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
             if (over != null) DayUnderFinger(over, touch)
@@ -414,7 +416,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
                 }
             }
         },
-        expandedHeight = 56.dp,   // as high as the search it stands in for, so the list does not move
+        expandedHeight = 56.dp,
         colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),   // the glass bar shows through
     )
 }
@@ -489,7 +491,7 @@ private fun SectionTitle(state: HomeUiState) {
 @Composable
 private fun FilterRow(state: HomeUiState, vm: HomeViewModel) {
     var colours by remember { mutableStateOf(false) }
-    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(Modifier.testTag("filter-row"), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item { FilterChip(state.chips.lists, vm::toggleLists, { Text(stringResource(R.string.filter_lists)) }, Modifier.testTag("chip-lists")) }
         item { FilterChip(state.chips.images, vm::toggleImages, { Text(stringResource(R.string.filter_images)) }, Modifier.testTag("chip-images")) }
         item { FilterChip(state.chips.voice, vm::toggleVoice, { Text(stringResource(R.string.filter_voice)) }, Modifier.testTag("chip-voice")) }

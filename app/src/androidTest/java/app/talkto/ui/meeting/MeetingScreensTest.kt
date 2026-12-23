@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -109,6 +111,8 @@ class MeetingScreensTest {
         compose.onNodeWithTag("filter-all").performScrollTo().performClick()
         compose.onNodeWithTag("meeting-search-open").performClick(); wait("meeting-search"); compose.onNodeWithTag("meeting-search").performTextInput("sign-in")
         gone("line-${l[0].id}"); at("line-${l[9].id}"); at("line-${l[10].id}")
+        compose.onNodeWithTag("meeting-search-count").assertTextContains("lines", substring = true); shot("page-search")
+        compose.onNodeWithContentDescription("Clear search").performClick(); at("line-${l[0].id}")
     }
 
     @Test fun a_speaker_is_renamed_everywhere_and_two_can_be_one() {
@@ -179,6 +183,20 @@ class MeetingScreensTest {
         val c = all.first { it.uid == "c" }.id
         compose.onNodeWithTag("meeting-status-$c", useUnmergedTree = true).assertTextContains("Waits for free memory"); compose.onNodeWithTag("meeting-$c").performClick(); assertEquals(c, opened)
         compose.onNodeWithTag("meetings-search").performTextInput("budget"); gone("meeting-${all.first { it.uid == "a" }.id}")
+    }
+
+    /** The real search: a meeting found by what was said shows the sentence, one found by its name does not. */
+    @Test fun a_found_meeting_shows_why() {
+        val said = runBlocking {
+            f.repo.create(Meeting(uid = "n", title = "Roof repair", createdAt = 2)); val id = f.repo.create(Meeting(uid = "s", title = "Lunch", createdAt = 1))
+            f.repo.setPieces(id, listOf(app.talkto.model.SpeakerTurn(0, 1_000, 0))); f.repo.setText(f.repo.get(id)!!.lines[0].id, "and then somebody has to look at the roof before spring", "en"); id
+        }
+        var query by mutableStateOf("")
+        show { val found by androidx.compose.runtime.remember(query) { f.repo.observeList(query) }.collectAsState(null); MeetingsContent(found, query, { query = it }, null, emptyMap(), MeetingRecording.Idle, {}, {}, {}, {}) }
+        wait("meeting-$said"); compose.onNodeWithTag("meetings-search").performTextInput("roof"); compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("meeting-found-$said", useUnmergedTree = true).fetchSemanticsNode() }.isSuccess }
+        compose.onNodeWithTag("meeting-found-$said", useUnmergedTree = true).assertTextContains("roof before spring", substring = true); shot("list-search"); dark = false; shot("list-search-light")
+        compose.onNodeWithTag("meetings-search").performTextInput(" repair"); gone("meeting-$said")
+        compose.onNodeWithContentDescription("Clear search").performClick(); wait("meeting-$said")
     }
 
     @Test fun empty_list_start_sheet_and_recording() {

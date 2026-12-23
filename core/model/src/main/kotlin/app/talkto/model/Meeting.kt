@@ -30,6 +30,8 @@ data class Meeting(
     /** A newer summary made after the user changed theirs: offered, never put in its place. */
     val offer: MeetingSummary? = null,
     val notes: String = "", val names: Map<Int, String> = emptyMap(), val lines: List<MeetingLine> = emptyList(), val marks: List<MeetingMark> = emptyList(),
+    /** In a list that was searched: the words that matched, when the row does not show them by itself. */
+    val found: String? = null,
 ) {
     fun nameOf(speaker: Int): String = names[speaker]?.takeIf { it.isNotBlank() } ?: "Speaker ${speaker + 1}"
 

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -28,7 +27,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -59,7 +57,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.design.Binding
+import app.talkto.design.FoundText
 import app.talkto.design.Paper
+import app.talkto.design.PaperSearch
+import app.talkto.model.MeetingSearch
 import app.talkto.design.PaperMargin
 import app.talkto.design.PaperText
 import app.talkto.design.TalktoScreen
@@ -172,12 +173,12 @@ fun MeetingsContent(
         else LazyColumn(slot.source.fillMaxSize().notepad(list, paper).testTag("meetings-list"), list, PaddingValues(top = slot.topPad, bottom = 112.dp)) {
             item(key = "binding") { Binding(paper) }
             item(key = "search") {
-                OutlinedTextField(query, onQuery, Modifier.wholeLines(paper).fillMaxWidth().padding(horizontal = 20.dp).background(paper.sheet, CircleShape).testTag("meetings-search"), singleLine = true, shape = CircleShape, placeholder = { Text(stringResource(R.string.meetings_search)) })
+                PaperSearch(paper, query, onQuery, stringResource(R.string.meetings_search), stringResource(R.string.search_clear), "meetings-search")
                 if (meetings != null && meetings.isEmpty()) Text(stringResource(R.string.empty_search), Modifier.padding(start = PaperText, end = 20.dp).ruled(paper), style = paper.printed(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             for ((day, rows) in days) {
                 item(key = "day-$day") { Text(dayLabel(context, day, today), Modifier.animateItem().padding(start = PaperText, end = 20.dp).ruled(paper, more = 1), style = paper.printed(MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold))) }
-                items(rows, key = { it.id }) { m -> MeetingRowItem(paper, m, statusText(m, now, waiting), if (now?.id == m.id && m.status != MeetingStatus.Ready) now.progress else null, on?.takeIf { it.id == m.id }, zone, { onOpen(m.id) }, Modifier.animateItem()) }
+                items(rows, key = { it.id }) { m -> MeetingRowItem(paper, m, statusText(m, now, waiting), if (now?.id == m.id && m.status != MeetingStatus.Ready) now.progress else null, on?.takeIf { it.id == m.id }, zone, query, { onOpen(m.id) }, Modifier.animateItem()) }
             }
         }
     }
@@ -193,7 +194,7 @@ private fun Empty(paper: Paper) {
 
 /** A meeting in the notebook: when it began in the margin, its name by hand, the first sentence of what it was about, and how much was decided. */
 @Composable
-private fun MeetingRowItem(paper: Paper, m: Meeting, status: String?, progress: Float?, live: MeetingRecording.On?, zone: ZoneId, onOpen: () -> Unit, modifier: Modifier) {
+private fun MeetingRowItem(paper: Paper, m: Meeting, status: String?, progress: Float?, live: MeetingRecording.On?, zone: ZoneId, query: String, onOpen: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val small = paper.printed(MaterialTheme.typography.bodySmall)
     Row(modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("meeting-${m.id}")) {
@@ -202,8 +203,11 @@ private fun MeetingRowItem(paper: Paper, m: Meeting, status: String?, progress: 
             Text(MeetingNotes.clock(live?.let { it.seconds * 1000L } ?: m.durationMs), Modifier.ruled(paper), style = small, color = scheme.outline, maxLines = 1, softWrap = false)
         }
         Column(Modifier.weight(1f).padding(start = PaperText - PaperMargin, end = 20.dp)) {
-            Text(meetingTitle(m), Modifier.ruled(paper, more = 1), style = paper.written(27.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            m.summary?.overview?.firstOrNull()?.let { Text(it.text, Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodyMedium), color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            val name = meetingTitle(m)
+            FoundText(name, remember(name, query) { MeetingSearch.places(name, query) }, Modifier.ruled(paper, more = 1), paper.written(27.sp), maxLines = 2)
+            (m.found ?: m.summary?.overview?.firstOrNull()?.text)?.let { t ->
+                FoundText(t, remember(t, query) { MeetingSearch.places(t, query) }, Modifier.ruled(paper).testTag(if (m.found != null) "meeting-found-${m.id}" else "meeting-about-${m.id}"), paper.printed(MaterialTheme.typography.bodyMedium), scheme.onSurfaceVariant, 2)
+            }
             if (status != null) Text(status, Modifier.ruled(paper).testTag("meeting-status-${m.id}"), style = paper.printed(MaterialTheme.typography.bodySmall), color = if (m.status == MeetingStatus.Failed) scheme.error else if (live != null || progress != null) scheme.primary else scheme.onSurfaceVariant)
             if (progress != null) Box(Modifier.lines(paper, 1), contentAlignment = Alignment.Center) { LinearProgressIndicator({ progress }, Modifier.fillMaxWidth()) }
             m.summary?.let { Counts(paper, it) }

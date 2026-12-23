@@ -31,7 +31,7 @@ class HomeToneTest {
     @Test fun picking_a_tone_keeps_only_voice_notes_that_sounded_that_way() {
         seed(); fx.show(compose)
         compose.waitForText("Furious")
-        compose.onNodeWithTag("chip-tone").performClick()
+        compose.onNodeWithTag("search-filters").performClick(); compose.onNodeWithTag("chip-tone").performClick()
         compose.onNodeWithTag("tone-Angry").performClick()
         compose.waitUntilGone("Cheerful")
         compose.onNodeWithText("Furious").assertIsDisplayed()

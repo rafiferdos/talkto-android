@@ -4,6 +4,7 @@ import androidx.room3.withWriteTransaction
 import app.talkto.model.Meeting
 import app.talkto.model.MeetingLine
 import app.talkto.model.MeetingMark
+import app.talkto.model.MeetingSearch
 import app.talkto.model.MeetingStatus
 import app.talkto.model.MeetingStep
 import app.talkto.model.MeetingSummary
@@ -32,11 +33,17 @@ class MeetingRepository(private val db: TalktoDatabase, private val clock: Clock
     suspend fun get(id: Long): Meeting? = dao.get(id)?.let { full(it) }
     fun observe(id: Long): Flow<Meeting?> = db.invalidationTracker.createFlow(*tables).map { get(id) }.distinctUntilChanged()
 
-    /** Newest first, without their transcripts. [query] looks in titles, notes, summaries, names and every spoken line. */
+    /** Newest first, without their transcripts. [query] looks in titles, notes, summaries, names and every spoken line, and says in `found` what matched when the row does not show it. */
     suspend fun list(query: String = ""): List<Meeting> {
         val q = query.trim()
-        val rows = if (q.isEmpty()) dao.all() else dao.search("%" + escapeLike(q) + "%")
-        return rows.map { r -> meeting(r).copy(names = dao.speakers(r.id).associate { it.speaker to it.name }) }
+        val p = "%" + escapeLike(q) + "%"
+        return (if (q.isEmpty()) dao.all() else dao.search(p)).mapNotNull { r ->
+            val m = meeting(r).copy(names = dao.speakers(r.id).associate { it.speaker to it.name })
+            if (q.isEmpty() || MeetingSearch.shows(m, q)) return@mapNotNull m
+            // The summary is searched as it is stored, with the names of its fields: without words to show it was one of those that matched.
+            val marks = dao.marks(r.id).map { MeetingMark(it.id, it.atMs, it.note) }
+            MeetingSearch.reason(m.copy(marks = marks), q, dao.lineWith(r.id, p))?.let { m.copy(found = it) }
+        }
     }
     fun observeList(query: String = ""): Flow<List<Meeting>> = db.invalidationTracker.createFlow(*tables).map { list(query) }.distinctUntilChanged()
 

@@ -144,6 +144,7 @@ interface MeetingDao {
         OR id IN (SELECT meeting_id FROM meeting_marks WHERE note LIKE :p ESCAPE '\') ORDER BY created_at DESC, id DESC""")
     suspend fun search(p: String): List<MeetingRow>
     @Query("SELECT * FROM meeting_segments WHERE meeting_id = :id ORDER BY start_ms, id") suspend fun segments(id: Long): List<MeetingSegmentRow>
+    @Query("SELECT text FROM meeting_segments WHERE meeting_id = :id AND text LIKE :p ESCAPE '\\' ORDER BY start_ms, id LIMIT 1") suspend fun lineWith(id: Long, p: String): String?
     @Query("SELECT * FROM meeting_speakers WHERE meeting_id = :id") suspend fun speakers(id: Long): List<MeetingSpeakerRow>
     @Query("SELECT * FROM meeting_marks WHERE meeting_id = :id ORDER BY at_ms, id") suspend fun marks(id: Long): List<MeetingMarkRow>
     @Query("SELECT * FROM meetings WHERE status IN ('Waiting', 'Working') OR (status = 'Ready' AND step = 'Better') ORDER BY created_at, id") suspend fun unfinished(): List<MeetingRow>

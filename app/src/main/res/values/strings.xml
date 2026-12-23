@@ -45,6 +45,10 @@
     <string name="empty_trash_action">Empty trash</string>
 
     <!-- Selection bar -->
+    <plurals name="meeting_lines_found">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
     <plurals name="tasks_open_today">
         <item quantity="one">Tasks, %1$d for today</item>
         <item quantity="other">Tasks, %1$d for today</item>
