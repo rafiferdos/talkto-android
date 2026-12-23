@@ -48,7 +48,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +81,7 @@ import app.talkto.model.Meeting
 import app.talkto.model.MeetingNotes
 import app.talkto.model.MeetingStatus
 import app.talkto.model.MeetingStep
+import app.talkto.model.MeetingSummary
 import app.talkto.model.MeetingWait
 import app.talkto.ui.home.dayLabel
 import app.talkto.ui.models.rememberDownloadGuard
@@ -203,20 +207,19 @@ private fun MeetingRowItem(paper: Paper, m: Meeting, status: String?, progress: 
             m.summary?.overview?.firstOrNull()?.let { Text(it.text, Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodyMedium), color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             if (status != null) Text(status, Modifier.ruled(paper).testTag("meeting-status-${m.id}"), style = paper.printed(MaterialTheme.typography.bodySmall), color = if (m.status == MeetingStatus.Failed) scheme.error else if (live != null || progress != null) scheme.primary else scheme.onSurfaceVariant)
             if (progress != null) Box(Modifier.lines(paper, 1), contentAlignment = Alignment.Center) { LinearProgressIndicator({ progress }, Modifier.fillMaxWidth()) }
-            m.summary?.let { s ->
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) { for (k in listOf(LineKind.Decision, LineKind.Action, LineKind.Question)) s.of(k).size.takeIf { it > 0 }?.let { n -> KindCount(paper, k, n) } }
-            }
+            m.summary?.let { Counts(paper, it) }
         }
     }
 }
 
+/** "● 2 Decisions  ● 1 Action": one text, because a list of these scrolls. */
 @Composable
-private fun KindCount(paper: Paper, k: LineKind, n: Int) {
-    Row(Modifier.lines(paper, 1).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(MeetingColours.of(k)))
-        Text("$n", fontFamily = TalktoMono, fontSize = 12.sp)
-        Text(stringResource(if (n == 1) MeetingColours.name(k) else MeetingColours.names(k)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+private fun Counts(paper: Paper, s: MeetingSummary) {
+    val counts = listOf(LineKind.Decision, LineKind.Action, LineKind.Question).map { it to s.of(it).size }.filter { it.second > 0 }
+    if (counts.isEmpty()) return
+    val words = counts.map { (k, n) -> stringResource(if (n == 1) MeetingColours.name(k) else MeetingColours.names(k)).replace(' ', '\u00A0') }
+    val text = remember(words, counts) { buildAnnotatedString { counts.forEachIndexed { i, (k, n) -> if (i > 0) append("   "); withStyle(SpanStyle(MeetingColours.of(k))) { append("●") }; append("\u00A0$n\u00A0${words[i]}") } } }
+    Text(text, Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.labelMedium), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Before a recording: the language, what is still missing, and the reminder to tell the others. */

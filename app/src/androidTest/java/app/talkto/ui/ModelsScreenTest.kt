@@ -42,7 +42,8 @@ class ModelsScreenTest {
     private val fx = HomeFixture()
     private val settings = SettingsRepository(fx.context)
     private val root = File(fx.context.cacheDir, "models-screen-${System.nanoTime()}")
-    private val store = ModelStore(fx.context, root)
+    /** No address behind it: a test never downloads a real model. */
+    private val store = ModelStore(fx.context, root, urlOf = { _, _ -> "http://127.0.0.1:9/none" })
     private val downloads = ModelDownloads(store)
     private val selectedBefore = store.selected
     private val profileBefore = store.autoProfile
@@ -52,7 +53,8 @@ class ModelsScreenTest {
     private val prefsBefore = HashMap(prefs.all)
     private val writerBefore = settings.cleanupModel
     private val memoryBefore = app.talkto.model.CleanupHardware.totalMb
-    @Before fun manual() { store.autoProfile = "manual" }
+    /** Starts with nothing chosen, whatever the phone uses; fx puts its choices back. */
+    @Before fun manual() { prefs.edit().apply { for (k in listOf("model", "model_next", "model_bn", "model_bn_next", "download_queue")) remove(k) }.commit(); settings.cleanupModel = "auto"; store.autoProfile = "manual" }
 
     @After fun tearDown() {
         store.selected = selectedBefore; store.autoProfile = profileBefore; settings.language = languageBefore; settings.cleanupModel = writerBefore; app.talkto.model.CleanupHardware.totalMb = memoryBefore
@@ -303,6 +305,13 @@ class ModelsScreenTest {
         compose.waitUntil(3_000) { store.active("en") == "parakeet-v2" && store.active("bn") == "indic-bn" }
         compose.waitUntil(3_000) { runCatching { compose.onNodeWithTag("set-note-everyday", useUnmergedTree = true).assertTextEquals("In use") }.isSuccess }
         assertEquals("nothing was downloaded", emptyMap<String, Float>(), downloads.progress.value)
+    }
+
+    @Test fun the_bar_is_on_screen_when_a_download_begins() {
+        show(all = false); compose.onNodeWithTag("models-front").performScrollToNode(hasTestTag("models-all")); assertTrue(!exists("models-downloading"))
+        downloads.retryMs = listOf(3_000L); downloads.start("canary-180m")
+        compose.waitUntil(2_500) { exists("models-downloading") }; compose.onNodeWithTag("models-downloading").assertIsDisplayed()
+        compose.onNodeWithTag("models-cancel-all").performClick(); compose.waitUntil(3_000) { !exists("models-downloading") && downloads.idle }
     }
 
     @Test fun only_sets_this_phone_can_run_are_offered() {

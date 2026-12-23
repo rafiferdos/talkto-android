@@ -161,7 +161,8 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         if (!inPassword) voice.warm()
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) { session++; cancelRecording(); registry.currentState = Lifecycle.State.STARTED; super.onFinishInputView(finishingInput) }
+    /** The keyboard goes away while you speak (the phone is turned, another app comes up): nothing is typed any more, but the words are kept in History. */
+    override fun onFinishInputView(finishingInput: Boolean) { if (phase == Phase.Listening && !inPassword && !noHistory) stopAndType(); session++; cancelRecording(); registry.currentState = Lifecycle.State.STARTED; super.onFinishInputView(finishingInput) }
 
     override fun onDestroy() { cancelRecording(); scope.cancel(); registry.currentState = Lifecycle.State.DESTROYED; vmStore.clear(); super.onDestroy() }
 

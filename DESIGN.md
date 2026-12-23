@@ -225,6 +225,15 @@ Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above 
 - **Statement row:** body text, the time it was said in mono at the right; the whole row plays that moment.
 - **Orb pill and card:** the pill slides out beside the floating orb ("Meeting detected", the running time, "The call ended"); a tap opens one blurred card (`blurCard`) with one accent button.
 
+### Notepad (1.1, `Paper.kt`)
+The Notetaker is a ruled pad. White sheet on a light desk, ink sheet on a darker desk; sheet, desk, rules and rings come from the theme's ramp, and the margin line is the one fixed red (`#E5484D` at 42 to 45 %). Wire rings and holes at the top (`Binding`), 58dp margin with times in mono 11sp, words from 68dp.
+- **One line height.** `Paper.line` is 29sp and grows with the font size. Everything on the sheet is a whole number of lines high: text through `Modifier.ruled(paper)` (its baseline stands on the rule), anything else through `wholeLines` or `lines(paper, n)`. The rules are drawn once behind the list (`Modifier.notepad`), so one element of another height puts every line below it off the rules.
+- **Two hands.** `paper.written(size)` is handwriting (Caveat, Atma for Bangla) for titles, days, headings and speakers. `paper.printed(style)` is the normal face for everything one reads: summaries, the transcript, notes.
+- **Pen marks.** Headings are underlined in the colour of their kind (`swash`), important lines are under a highlighter (`highlight`), actions have a hand-drawn box (`PenBox`).
+
+### Voice ink (1.1, `scribble` in `ToneSentences.kt`)
+While the words are not there yet, each sound of the voice is written as a stroke of handwriting on the card and the live page; when the words arrive they wipe over it from left to right in 320 ms (at once with reduced motion). It is drawn from the microphone level, never from made-up words.
+
 ## Themes (0.7)
 
 `ThemeSettings.theme` picks one of six ramps (each a hue rotation of the Session ramp in OKLCH, same lightness and chroma step for step) plus a default accent (the six accent presets still override it). Dark ramps n0 to n9 (n1 is background and surface, n9 is onSurface):

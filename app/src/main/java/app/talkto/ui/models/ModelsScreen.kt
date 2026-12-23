@@ -99,7 +99,10 @@ fun ModelsScreen(onBack: () -> Unit, vm: ModelsViewModel = hiltViewModel()) {
     var removing by remember { mutableStateOf<ModelInfo?>(null) }
     var details by remember { mutableStateOf<String?>(null) }
     TalktoScreen(stringResource(if (all) R.string.models_all else R.string.models_title), stringResource(R.string.navigate_back), { if (all) vm.all.value = false else onBack() }) { slot ->
-        if (!all) LazyColumn(slot.source.fillMaxSize().testTag("models-front"), contentPadding = PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        // the bar comes in at the top, above what is on screen: go there when a download begins
+        androidx.compose.runtime.LaunchedEffect(batch != null, all) { if (batch != null && !all) list.scrollToItem(0) }
+        if (!all) LazyColumn(slot.source.fillMaxSize().testTag("models-front"), list, contentPadding = PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
             front?.let { modelsFront(it, batch, errors, open, { s -> open = s }, guard, vm) { j -> job = j } }
         } else LazyColumn(slot.source.fillMaxSize().testTag("models-list"), contentPadding = PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
             item { Tabs(tab, vm) }

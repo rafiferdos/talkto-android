@@ -163,7 +163,7 @@ fun AskSheet(m: Meeting, answers: List<MeetingViewModel.Answer>, canAsk: Boolean
         for (a in answers) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(a.question, style = MaterialTheme.typography.titleMedium)
             when {
-                a.error -> Text(stringResource(R.string.meeting_ask_failed), color = scheme.error)
+                a.error -> Text(stringResource(R.string.meeting_ask_failed), Modifier.testTag("meeting-ask-error"), color = scheme.error)
                 a.sentences == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Text(stringResource(R.string.meeting_ask_reading), color = scheme.onSurfaceVariant) }
                 a.sentences.isEmpty() -> Text(stringResource(R.string.meeting_ask_not_said), Modifier.testTag("meeting-answer"), color = scheme.onSurfaceVariant)
                 else -> Column(Modifier.testTag("meeting-answer")) { for (s in a.sentences) {

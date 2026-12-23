@@ -200,7 +200,7 @@ class VoiceController @Inject constructor(
     }
 
     /** The system refused the microphone service: report it instead of crashing. */
-    internal fun failMicrophone() { _state.value = VoiceState.Failed(Failure.Microphone) }
+    internal fun failMicrophone() { appendTo = null; forgetModel(); _state.value = VoiceState.Failed(Failure.Microphone) }
 
     /** Takes back what a recording just made (the overlay's Undo): a note goes to the trash, a history-only dictation is deleted with its audio. */
     suspend fun undo(done: VoiceState.Done) {
@@ -242,7 +242,7 @@ class VoiceController @Inject constructor(
         events = Channel(Channel.UNLIMITED); segmenter = if (origin == Origin.LiveType) Segmenter.fast() else Segmenter(); liveFailed = false; heardMs = 0; spentMs = 0; partialQueued.set(false); generation++; finalsPending.value = 0; language = langSetting(); val pick = store.resolve(language); model = pick.id; _modelNote.value = noteFor(pick, language)
         _live.value = LiveTranscript(); pen = app.talkto.model.VoiceInk(); showInk()
         val r = Recorder({ level = it }, ::onChunk, sourceFactory())
-        try { r.start() } catch (e: Exception) { _state.value = VoiceState.Failed(Failure.Microphone); return }
+        try { r.start() } catch (e: Exception) { failMicrophone(); return }
         recorder = r
         _state.value = VoiceState.Recording(0)
         val id = model; val lang = language

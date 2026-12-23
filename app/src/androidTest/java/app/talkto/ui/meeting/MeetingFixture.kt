@@ -84,7 +84,8 @@ class MeetingFixture(val fx: HomeFixture = HomeFixture()) {
     /** A phone with room for the bigger model, whatever the test runs on. */
     private val memoryBefore = app.talkto.model.CleanupHardware.totalMb
 
-    init { app.talkto.model.CleanupHardware.totalMb = 16_000; settings.meetingKeepFreeMb = 1024; settings.meetingWhen = app.talkto.model.MeetingWhen.QuickThenBetter; settings.meetingBetter = "auto"; settings.meetingKeepAudio = "always"; settings.meetingSummaryLanguage = "auto" }
+    init { fx.context.getSharedPreferences("speech", 0).edit().apply { for (k in listOf("model", "model_next", "model_bn", "model_bn_next", "auto_profile")) remove(k) }.commit()   // the phone's own choices; fx puts them back
+        settings.cleanupModel = "auto"; app.talkto.model.CleanupHardware.totalMb = 16_000; settings.meetingKeepFreeMb = 1024; settings.meetingWhen = app.talkto.model.MeetingWhen.QuickThenBetter; settings.meetingBetter = "auto"; settings.meetingKeepAudio = "always"; settings.meetingSummaryLanguage = "auto" }
 
     fun install(vararg ids: String) { val all: List<Pack> = SherpaPacks.all + CleanupPacks.all + SpeakerPacks.all; for (id in ids) for (name in all.first { it.engineId == id }.sha256.keys) File(store.packDir(id)!!, name).apply { parentFile!!.mkdirs(); writeText("stand-in") } }
     fun installAll() = install(SpeakerPacks.ID, "parakeet-v2", "indic-bn", LanguageEar.MODEL, "cleanup:gemma4:e2b")

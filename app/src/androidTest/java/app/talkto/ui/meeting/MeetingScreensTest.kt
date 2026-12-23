@@ -154,7 +154,9 @@ class MeetingScreensTest {
     @Test fun a_question_is_answered_from_the_lines() {
         f.installAll(); f.answer = { _, _ -> "The price is 4.99 [7]." }; page()
         compose.onNodeWithTag("meeting-ask").performClick(); wait("meeting-ask-field"); compose.onNodeWithTag("meeting-ask-field").performTextInput("What is the price?"); compose.onNodeWithTag("meeting-ask-send").performClick()
-        wait("meeting-answer"); compose.onNode(hasText("Tareq 1:03", substring = true)).assertExists(); shot("ask")
+        runCatching { wait("meeting-answer") }.onFailure { shot("ask-failed"); fun there(t: String) = compose.onAllNodes(hasTestTag(t)).fetchSemanticsNodes().size
+            throw AssertionError("no answer: asked ${f.asked}, error ${there("meeting-ask-error")}, field ${there("meeting-ask-field")}, sheet's button ${there("meeting-ask-send")}", it) }
+        compose.onNode(hasText("Tareq 1:03", substring = true)).assertExists(); shot("ask")
     }
 
     @Test fun title_and_notes_are_saved_while_typing() {

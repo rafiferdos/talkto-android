@@ -126,7 +126,7 @@ fun SetRow(r: ModelSetRow, open: Boolean, error: String?, busy: Boolean, onOpen:
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(stringResource(j.label), Modifier.width(76.dp).alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                             Text(ps.joinToString(", ") { it.name }, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.bodySmall)
-                            Text(if (ps.all { it.installed }) stringResource(R.string.set_here) else size(ps.filter { !it.installed }.sumOf { it.mb }), Modifier.alignByBaseline(), fontFamily = TalktoMono, fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                            if (r.missing.isNotEmpty()) Text(if (ps.all { it.installed }) stringResource(R.string.set_here) else size(ps.filter { !it.installed }.sumOf { it.mb }), Modifier.alignByBaseline(), fontFamily = TalktoMono, fontSize = 11.sp, color = scheme.onSurfaceVariant)
                         }
                     }
                 }

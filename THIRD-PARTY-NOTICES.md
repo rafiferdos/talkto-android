@@ -5,6 +5,7 @@
 - **llama.cpp / ggml** (statically inside `libkasr.so`): MIT.
 - **KittenML model weights**: downloaded by the user, no licence stated by the authors; shown on the Models page.
 - **Bricolage Grotesque** (`bricolage_grotesque.ttf`) and **JetBrains Mono** (`jetbrains_mono.ttf`): SIL Open Font License 1.1, their authors. Subset to Latin, variable axes kept.
+- **Caveat** (`caveat.ttf`, The Caveat Project Authors) and **Atma** SemiBold (`atma_semibold.ttf`, The Atma Project Authors; the Bangla letters of the Notetaker's handwriting): SIL Open Font License 1.1, unchanged files from Google Fonts.
 - **Haze** 2.2.0 (glass blur, Chris Banes): Apache-2.0. **Lucide icons** (`icons-lucide-cmp` 2.2.1, Composables): ISC for Lucide, MIT for the Compose wrapper.
 - **Mirage** 0.1.0 (Metaballs, Mesh, Smoke ring, Pulse, Blob, Sphere and Ripple orb looks; a port of Paper Shaders by AndroidPoet): Apache-2.0. Not used: the HypnoticCanvas shader module (mostly CC BY-NC-SA, not for commercial use).
 - **MaterialKolor** 5.0.1: MIT. **AndroidX / Jetpack Compose / Material 3 / Room / Hilt (Dagger) / kotlinx**: Apache-2.0.
