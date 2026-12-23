@@ -30,8 +30,8 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | A failing model | was silent until Stop; now the chip says so while you speak |
 | Graphics-chip check | ran after every download, also during a dictation; now only from Benchmark |
 | Microphone | dictation, keyboard, Refine and meetings did not all check for each other; a fast double start could open two recorders |
-| Failed microphone | left the note it was meant for behind, so the next recording could have been added to that note |
-| Keyboard | Enter sent the message in chat fields that ask for a new line; Backspace cut an emoji in half; closing or switching the keyboard while speaking lost the words; a late result reset a recording that had already begun in another field; the wrong message without a model |
+| Failed microphone | left the note still marked as the one being added to, and the model's name on show, until the next recording |
+| Keyboard | choosing another keyboard while talkto's was open crashed the whole app, with the orb and any meeting being recorded; an app that restarted the field's input left the keyboard idle with the microphone still on; Enter sent the message in chat fields that ask for a new line; Backspace cut an emoji in half; closing or switching the keyboard while speaking lost the words; a late result reset a recording that had already begun in another field; the wrong message without a model |
 | Downloads | stopped when talkto was left; several at once each checked the free space alone; deleting a model did not wait for its download |
 | Notetaker | downloaded its own fixed models without saying what each is for |
 | History | "Save as note" and "Try again" crashed when the recording was no longer on the phone (after a backup was read) |
@@ -44,9 +44,13 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 |---|---|
 | First look at the words after the model was prepared | Kitten Small 2,153 to 726 ms, Parakeet v2 3,167 to 144 ms, IndicConformer 783 to 95 ms |
 | Orb touched with no model loaded | ink after 150 to 175 ms; first words after 2,280 ms (2,791 ms without loading from the touch) |
-| Orb card opening with no model loaded, frames within 8 ms | 85 to 93 %; while listening 89 to 93 % |
+| Orb card opening with no model loaded | 85 to 93 % of frames within 8 ms, one frame in a hundred took 73 to 129 ms; target 95 % **missed** |
+| Orb card while listening, the model loading beside it | 89 to 93 % within 8 ms, one in a hundred 17 to 23 ms; target 95 % **missed** |
 | Meeting list of 40, scrolling, same made-up content | 87 to 88 % within 8 ms (1.0.0: 80 to 82 %) |
 | Meeting page of 930 lines, scrolling, same made-up content | 90 to 91 % (1.0.0: 89 to 93 %) |
+| Kitten Small deleted, downloaded again (583 MB in about 20 s) and dictated with on Auto-detect | same words as with English on both test clips |
+| Canary on Auto-detect, FastConformer and IndicConformer in Bangla | wrote their clips |
+| A meeting recorded through the pages (2 min 33 s, a mark and a note), then a dictation with the orb at once | both worked |
 | A set of 330 MB, talkto left during the download | went on as a user-initiated job and was in use when talkto was opened |
 
 Not verified: the Vivo X200; the download service for Android 10 to 13 (both test devices run Android 16, there Android's own download job is used); Gemma 4 E4B.

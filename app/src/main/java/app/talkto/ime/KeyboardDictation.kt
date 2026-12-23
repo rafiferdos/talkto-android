@@ -36,7 +36,7 @@ class KeyboardDictation(
         val ms = Wav.durationMs(pcm.size)
         if (ms < 300) return Result.Failed(Failure.TooShort)
         if (AudioLevel.peak(pcm) < Gain.NOISE_PEAK) return Result.Failed(Failure.Silent)
-        if (model.isEmpty()) return Result.Failed(Failure.Language)
+        if (model.isEmpty() && !engine.isDemo(model)) return Result.Failed(Failure.Language)   // the emulator's pretend voice needs no model
         // The recording is kept before the engine hears it, so a failure loses nothing.
         val audio = if (hidden) null else runCatching { files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) } }.getOrNull()
         val t0 = System.currentTimeMillis()

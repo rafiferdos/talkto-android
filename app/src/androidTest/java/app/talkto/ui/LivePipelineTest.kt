@@ -332,6 +332,17 @@ class LivePipelineTest {
         assertEquals(null, targetWhenDone)
     }
 
+    @Test fun a_microphone_that_will_not_start_leaves_nothing_behind() = runBlocking {
+        val note = fx.note("Diary", "Monday was fine.")
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 30)); val good = c.sourceFactory
+        c.sourceFactory = { object : app.talkto.speech.PcmSource by good() { override fun start() = throw IllegalStateException("taken by another app") } }
+        assertTrue(!c.startHere(appendTo = note.id))
+        assertEquals(app.talkto.voice.Failure.Microphone, (c.state.value as VoiceState.Failed).kind)
+        assertEquals("the note is no longer waiting for words", null, c.appendingTo.value); assertEquals(null, c.modelNote.value)
+        c.acknowledge(); c.sourceFactory = good
+        assertTrue("and the microphone is free", c.startHere()); c.drop()
+    }
+
     @Test fun continuing_a_list_by_voice_adds_an_item() = runBlocking {
         val list = fx.list("Shopping", "milk")
         speakInto(list.id)

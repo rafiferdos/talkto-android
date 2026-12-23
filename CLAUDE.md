@@ -177,6 +177,9 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, bubble, waves, tone
 - Models page tags: front `models-front`, `set-<id>`, `set-open|use|note|error-<id>`, `job-english|bangla|writing`, `job-sheet`, `job-pick-<pack id>`, `models-helpers`, `models-all`; the long list behind it keeps the 0.7 tags (tests set `vm.all.value = true`).
 - **Downloads:** only through `ModelDownloads.start(ids)`: one after another, one space check, one bar (`batch`), broken connections tried again. `DownloadKeeper` keeps the process alive (user-initiated job from Android 14, foreground service before). Ask through `rememberDownloadGuard` (mobile data). `remove` waits for a running download.
 - **Notepad:** see DESIGN.md. Every item of a list with `Modifier.notepad` is a whole number of lines high, line heights are in em (sp breaks with large text), and the first item is `Binding`.
+- **Keyboard service:** `onDestroy` calls `super.onDestroy()` first (Android closes the open keyboard inside it and `onFinishInputView` needs a living lifecycle); a dictation runs in `hearing`, which outlives the service. `KeyboardServiceTest` chooses it as the keyboard and is emulator only.
+- A test that throws a recording away uses `VoiceController.drop()` (the microphone is given back in the background).
+- Scrolling is measured with `DesignGalleryActivity --es section meeting|meetings` (a made-up hour of 930 lines, a list of 40); to compare with an older version build it in a worktree under another `applicationIdSuffix`.
 - `HomeFixture.close()` puts the phone's `settings` and `speech` preferences back exactly as they were before the test.
 
 ## 0.9 rules worth keeping (design kept from 0.8, new orbs, smoothness, heard-twice dictation)

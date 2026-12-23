@@ -106,9 +106,11 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     private val saved = SavedStateRegistryController.create(this)
     private val vmStore = ViewModelStore()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private companion object {
+    internal companion object {
+        /** The microphone; a test puts a pretend voice here. */
+        var micSource: (android.content.Context, SettingsRepository) -> app.talkto.speech.PcmSource = { c, s -> app.talkto.speech.MicSource(app.talkto.speech.MicDevices.find(c, s.micDeviceId), s.micBoost) }
         /** Outlives this service: another keyboard is chosen while the last words are still being heard, and they belong in History all the same. */
-        val hearing = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        private val hearing = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
     private var recorder: Recorder? = null
     @Volatile private var level = 0f
@@ -155,20 +157,24 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         registry.currentState = Lifecycle.State.RESUMED
-        session++
+        // an app may restart the input of the field you are speaking into (it changed the text or the keyboard type): it is still the same field, so go on
+        val goOn = restarting && (phase == Phase.Listening || phase == Phase.Transcribing)
+        if (!goOn) session++
         noHistory = ((info?.imeOptions ?: 0) and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         val v = (info?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
         val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         inPassword = cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) ||
             cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-        phase = Phase.Idle; message = ""; preview = emptyList()
+        if (goOn && inPassword) { session++; cancelRecording() }
+        if (!goOn || inPassword) { phase = Phase.Idle; message = ""; preview = emptyList() }
         if (!inPassword) voice.warm()
     }
 
     /** The keyboard goes away while you speak (the phone is turned, another app comes up): nothing is typed any more, but the words are kept in History. */
     override fun onFinishInputView(finishingInput: Boolean) { if (phase == Phase.Listening && !inPassword && !noHistory) stopAndType(); session++; cancelRecording(); registry.currentState = Lifecycle.State.STARTED; super.onFinishInputView(finishingInput) }
 
-    override fun onDestroy() { cancelRecording(); scope.cancel(); registry.currentState = Lifecycle.State.DESTROYED; vmStore.clear(); super.onDestroy() }
+    /** Android closes an open keyboard inside super.onDestroy (another keyboard was chosen): that has to come first, or [onFinishInputView] finds a dead lifecycle and the whole app falls. */
+    override fun onDestroy() { super.onDestroy(); cancelRecording(); scope.cancel(); registry.currentState = Lifecycle.State.DESTROYED; vmStore.clear() }
 
     private fun cancelRecording() { recorder?.let { runCatching { it.stop() } }; recorder = null; if (phase == Phase.Listening) phase = Phase.Idle }
 
@@ -186,7 +192,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         }
         val pick = store.resolve(settings.language)
         app.talkto.voice.VoiceController.whyNot(pick, engine, store)?.let { why -> phase = Phase.Error; message = getString((why as? app.talkto.voice.VoiceState.Failed)?.kind?.message() ?: R.string.voice_no_model); return }
-        val r = Recorder(onLevel = { level = it }, source = app.talkto.speech.MicSource(app.talkto.speech.MicDevices.find(this, settings.micDeviceId), settings.micBoost))
+        val r = Recorder(onLevel = { level = it }, source = micSource(this, settings))
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
         recorder = r; pinned = pick.id; phase = Phase.Listening; message = ""

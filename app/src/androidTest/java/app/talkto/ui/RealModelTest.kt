@@ -55,7 +55,7 @@ class RealModelTest {
 
     private fun hear(model: String, lang: String, clips: List<String>, engine: SpeechEngine, twice: Boolean): String = runBlocking {
         assumeTrue("$model is not downloaded here", store.isInstalled(model))
-        store.autoProfile = "manual"; store.selected = model; settings.language = lang
+        store.choose(model, bangla = lang == "bn"); settings.language = lang
         var last = 0
         val spy = object : SpeechEngine by engine {
             override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult {
@@ -139,6 +139,17 @@ class RealModelTest {
         assumeTrue(NativeSpeechEngine.supported())
         val text = hear("kitten-asr-small-enhanced", "en", listOf("tts-10s"), NativeSpeechEngine(fx.context, store), twice = false)
         assertTrue(text, text.split(" ").size > 10)
+    }
+
+    /** The models of the Light set, with the language as it is for somebody who never chose one. */
+    @Test fun canary_writes_the_clip_with_auto_detect() {
+        val text = hear("canary-180m", "auto", listOf("tts-10s"), SherpaSpeechEngine(fx.context, store), twice = false)
+        assertTrue(text, text.contains("quarterly report", true))
+    }
+
+    @Test fun fast_conformer_writes_bangla() {
+        val text = hear("fastconformer-bn", "bn", listOf("bn-a", "bn-b"), SherpaSpeechEngine(fx.context, store), twice = false)
+        assertTrue(text, text.count { it in '\u0980'..'\u09FF' } > 20)
     }
 
     @Test fun indic_conformer_writes_bangla() {
