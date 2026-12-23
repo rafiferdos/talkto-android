@@ -1,5 +1,9 @@
 package app.talkto.ui
 
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,6 +44,17 @@ class LabelsTest {
         compose.onNodeWithTag("drawer-label-home").performClick()
         compose.waitUntilGone("Work thing")
         compose.onNodeWithText("Home thing").assertIsDisplayed()
+    }
+
+    @Test fun the_drawer_leaves_room_for_the_notes_and_cuts_a_long_label() {
+        val long = "everything about the kitchen that still has to be repaired"
+        fx.note("Work thing") { copy(labels = listOf(long)) }
+        fx.show(compose)
+        compose.onNodeWithContentDescription("Open navigation drawer").performClick(); compose.waitForText(long)
+        val screen = compose.onRoot().getUnclippedBoundsInRoot(); val drawer = compose.onNodeWithTag("drawer").getUnclippedBoundsInRoot()
+        assertTrue("the drawer is ${drawer.right - drawer.left} wide", drawer.right - drawer.left <= minOf(288.5.dp, (screen.right - screen.left) * 0.76f))
+        val row = compose.onNodeWithTag("drawer-label-$long").getUnclippedBoundsInRoot()
+        assertTrue("one line", row.bottom - row.top < 60.dp)
     }
 
     @Test fun an_empty_label_view_names_the_label() {

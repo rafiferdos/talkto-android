@@ -11,22 +11,26 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,18 +38,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
 import app.talkto.design.TalktoMono
 import app.talkto.design.TalktoOrb
 import app.talkto.design.TalktoScreen
-import app.talkto.design.ruleColor
+import app.talkto.design.Binding
+import app.talkto.design.PaperMargin
+import app.talkto.design.PaperText
+import app.talkto.design.lines
+import app.talkto.design.notepad
+import app.talkto.design.printed
+import app.talkto.design.rememberPaper
+import app.talkto.design.ruled
+import app.talkto.design.wholeLines
+import app.talkto.design.written
 import app.talkto.meeting.MeetingRecording
 import app.talkto.model.Meeting
 import app.talkto.model.MeetingNotes
@@ -66,22 +81,43 @@ fun RecordingPage(
     val save = { if (note.isNotBlank()) { onMark(note.trim()); note = "" } }
     TalktoScreen(m.app?.let { stringResource(R.string.meeting_untitled_app, it) } ?: stringResource(R.string.meeting_untitled), stringResource(R.string.navigate_back), onBack, Modifier.testTag("meeting-recording"),
         actions = { IconButton({ discarding = true }, Modifier.testTag("meeting-discard")) { Icon(Lucide.Trash2, stringResource(R.string.bubble_discard), Modifier.size(22.dp)) } }) { slot ->
-        Column(slot.source.fillMaxSize().padding(top = slot.topPad).imePadding().navigationBarsPadding()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TalktoOrb(level, Modifier.padding(top = 12.dp).size(168.dp), mode = if (s.paused) OrbMode.Idle else OrbMode.Listening)
-                Text(MeetingNotes.clock(s.seconds * 1000L), Modifier.testTag("meeting-clock"), fontFamily = TalktoMono, fontSize = 40.sp, fontWeight = FontWeight.Medium)
-                Text(stringResource(if (s.paused) R.string.live_paused else R.string.meeting_recording_now), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                if (s.silenced && !s.paused) Text(stringResource(R.string.meeting_silenced), Modifier.testTag("meeting-silenced"), style = MaterialTheme.typography.bodyMedium, color = scheme.error, textAlign = TextAlign.Center)
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("meeting-note-field"), placeholder = { Text(stringResource(R.string.meeting_note_hint)) }, maxLines = 4, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions { save() },
-                    trailingIcon = if (note.isBlank()) null else ({ TextButton(save, Modifier.testTag("meeting-note-save")) { Text(stringResource(R.string.meeting_save)) } }))
-                Column(Modifier.fillMaxWidth()) {
-                    for (k in m.marks.sortedByDescending { it.atMs }) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mark-${k.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(MeetingNotes.clock(k.atMs), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                            Text(k.note ?: stringResource(R.string.meeting_marked_moment), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            IconButton({ onDeleteMark(k.id) }) { Icon(Lucide.Trash2, stringResource(R.string.meeting_mark_remove), Modifier.size(18.dp), tint = scheme.onSurfaceVariant) }
+        val paper = rememberPaper(); val list = rememberLazyListState()
+        val marks = m.marks.sortedBy { it.atMs }
+        LaunchedEffect(marks.size) { if (marks.isNotEmpty()) list.animateScrollToItem(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1) }   // the newest line is where you write
+        val small = paper.printed(TextStyle(fontFamily = TalktoMono, fontSize = 11.sp))
+        Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
+            LazyColumn(slot.source.weight(1f).fillMaxWidth().notepad(list, paper), list, PaddingValues(top = slot.topPad, bottom = 24.dp)) {
+                item(key = "binding") { Binding(paper) }
+                item(key = "clock") {
+                    Row(Modifier.fillMaxWidth().wholeLines(paper).padding(start = PaperText, end = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        TalktoOrb(level, Modifier.size(104.dp), mode = if (s.paused) OrbMode.Idle else OrbMode.Listening)
+                        Column {
+                            Text(MeetingNotes.clock(s.seconds * 1000L), Modifier.testTag("meeting-clock"), fontFamily = TalktoMono, fontSize = 36.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(if (s.paused) R.string.live_paused else R.string.meeting_recording_now), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         }
-                        HorizontalDivider(color = ruleColor())
+                    }
+                }
+                if (s.silenced && !s.paused) item(key = "silenced") { Text(stringResource(R.string.meeting_silenced), Modifier.padding(start = PaperText, end = 20.dp).ruled(paper).testTag("meeting-silenced"), style = paper.printed(MaterialTheme.typography.bodyMedium), color = scheme.error) }
+                item(key = "head") { Text(stringResource(R.string.meeting_my_notes), Modifier.padding(start = PaperText, end = 20.dp).ruled(paper, more = 1), style = paper.written(29.sp)) }
+                items(marks, key = { it.id }) { k ->
+                    Row(Modifier.animateItem().fillMaxWidth().testTag("mark-${k.id}")) {
+                        Box(Modifier.width(PaperMargin).padding(end = 7.dp), contentAlignment = Alignment.TopEnd) { Text(MeetingNotes.clock(k.atMs), Modifier.ruled(paper), style = small, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
+                        if (k.note == null) Box(Modifier.lines(paper, 1).padding(start = PaperText - PaperMargin), contentAlignment = Alignment.Center) { Icon(Lucide.Star, null, Modifier.size(16.dp), tint = MeetingColours.MARKED) }
+                        Text(k.note ?: stringResource(R.string.meeting_marked_moment), Modifier.weight(1f).padding(start = PaperText - PaperMargin).ruled(paper), style = paper.printed(MaterialTheme.typography.bodyLarge))
+                        // one line high on the page; Compose widens the place to touch to 48 dp by itself
+                        Box(Modifier.padding(end = 8.dp).width(48.dp).lines(paper, 1).clickable(role = Role.Button) { onDeleteMark(k.id) }, contentAlignment = Alignment.Center) { Icon(Lucide.Trash2, stringResource(R.string.meeting_mark_remove), Modifier.size(17.dp), tint = scheme.onSurfaceVariant) }
+                    }
+                }
+                item(key = "note") {
+                    val style = paper.printed(MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface))
+                    Row(Modifier.fillMaxWidth()) {
+                        Box(Modifier.width(PaperMargin).padding(end = 7.dp), contentAlignment = Alignment.TopEnd) { Text(MeetingNotes.clock(s.seconds * 1000L), Modifier.ruled(paper), style = small, color = scheme.primary, maxLines = 1, softWrap = false) }
+                        Box(Modifier.weight(1f).padding(start = PaperText - PaperMargin)) {
+                            if (note.isEmpty()) Text(stringResource(R.string.meeting_note_hint), Modifier.ruled(paper), style = style, color = scheme.onSurfaceVariant)
+                            BasicTextField(note, { note = it }, Modifier.fillMaxWidth().ruled(paper).testTag("meeting-note-field"), textStyle = style, minLines = 2, cursorBrush = SolidColor(scheme.primary),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions { save() })
+                        }
+                        if (note.isNotBlank()) TextButton(save, Modifier.wholeLines(paper).padding(end = 8.dp).testTag("meeting-note-save")) { Text(stringResource(R.string.meeting_save)) }
                     }
                 }
             }

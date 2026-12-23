@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,17 +48,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
-import app.talkto.design.DayHeader
+import app.talkto.design.Binding
+import app.talkto.design.Paper
+import app.talkto.design.PaperMargin
+import app.talkto.design.PaperText
 import app.talkto.design.TalktoMono
 import app.talkto.design.TalktoScreen
+import app.talkto.design.lines
+import app.talkto.design.notepad
+import app.talkto.design.printed
+import app.talkto.design.rememberPaper
 import app.talkto.design.ruleColor
+import app.talkto.design.ruled
+import app.talkto.design.wholeLines
+import app.talkto.design.written
 import app.talkto.meeting.MeetingProcessor
 import app.talkto.meeting.MeetingRecording
 import app.talkto.meeting.MeetingService
@@ -69,7 +81,6 @@ import app.talkto.model.MeetingWait
 import app.talkto.ui.home.dayLabel
 import app.talkto.ui.voice.rememberVoiceStarter
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Settings2
 import java.time.Instant
 import java.time.LocalDate
@@ -149,57 +160,55 @@ fun MeetingsContent(
     ) { slot ->
         val today = remember(meetings) { LocalDate.now(zone) }
         val days = remember(meetings) { meetings.orEmpty().groupBy { Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() }.toList() }
-        if (meetings != null && meetings.isEmpty() && query.isEmpty()) Empty(slot.topPad)
-        else LazyColumn(slot.source.fillMaxSize().testTag("meetings-list"), contentPadding = PaddingValues(top = slot.topPad + 8.dp, bottom = 112.dp)) {
+        val paper = rememberPaper(); val list = rememberLazyListState()
+        if (meetings != null && meetings.isEmpty() && query.isEmpty()) LazyColumn(slot.source.fillMaxSize().notepad(list, paper).testTag("meetings-empty"), list, PaddingValues(top = slot.topPad, bottom = 112.dp)) { item { Binding(paper) }; item { Empty(paper) } }
+        else LazyColumn(slot.source.fillMaxSize().notepad(list, paper).testTag("meetings-list"), list, PaddingValues(top = slot.topPad, bottom = 112.dp)) {
+            item(key = "binding") { Binding(paper) }
             item(key = "search") {
-                OutlinedTextField(query, onQuery, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("meetings-search"), singleLine = true, shape = CircleShape, placeholder = { Text(stringResource(R.string.meetings_search)) })
-                if (meetings != null && meetings.isEmpty()) Text(stringResource(R.string.empty_search), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(query, onQuery, Modifier.wholeLines(paper).fillMaxWidth().padding(horizontal = 20.dp).background(paper.sheet, CircleShape).testTag("meetings-search"), singleLine = true, shape = CircleShape, placeholder = { Text(stringResource(R.string.meetings_search)) })
+                if (meetings != null && meetings.isEmpty()) Text(stringResource(R.string.empty_search), Modifier.padding(start = PaperText, end = 20.dp).ruled(paper), style = paper.printed(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             for ((day, rows) in days) {
-                item(key = "day-$day") { DayHeader(dayLabel(context, day, today), rows.size, Modifier.animateItem()) }
-                items(rows, key = { it.id }) { m -> MeetingRowItem(m, statusText(m, now, waiting), if (now?.id == m.id && m.status != MeetingStatus.Ready) now.progress else null, on?.takeIf { it.id == m.id }, zone, { onOpen(m.id) }, Modifier.animateItem()) }
+                item(key = "day-$day") { Text(dayLabel(context, day, today), Modifier.animateItem().padding(start = PaperText, end = 20.dp).ruled(paper, more = 1), style = paper.written(29.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(rows, key = { it.id }) { m -> MeetingRowItem(paper, m, statusText(m, now, waiting), if (now?.id == m.id && m.status != MeetingStatus.Ready) now.progress else null, on?.takeIf { it.id == m.id }, zone, { onOpen(m.id) }, Modifier.animateItem()) }
             }
         }
     }
 }
 
 @Composable
-private fun Empty(topPad: androidx.compose.ui.unit.Dp) {
-    Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = topPad, bottom = 96.dp).testTag("meetings-empty"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Lucide.NotebookPen, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.outline)
-        Text(stringResource(R.string.meetings_empty), Modifier.padding(top = 20.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.meetings_empty_hint), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Empty(paper: Paper) {
+    Column(Modifier.fillMaxWidth().padding(start = PaperText, end = 24.dp)) {
+        Text(stringResource(R.string.meetings_empty), Modifier.ruled(paper, more = 2), style = paper.written(38.sp, every = 2))
+        Text(stringResource(R.string.meetings_empty_hint), Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** A meeting in the log: when and how long, what it was called, the first sentence of what it was about, and how much was decided. */
+/** A meeting in the notebook: when it began in the margin, its name by hand, the first sentence of what it was about, and how much was decided. */
 @Composable
-private fun MeetingRowItem(m: Meeting, status: String?, progress: Float?, live: MeetingRecording.On?, zone: ZoneId, onOpen: () -> Unit, modifier: Modifier) {
+private fun MeetingRowItem(paper: Paper, m: Meeting, status: String?, progress: Float?, live: MeetingRecording.On?, zone: ZoneId, onOpen: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("meeting-${m.id}")) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (live != null) Box(Modifier.size(8.dp).clip(CircleShape).background(scheme.primary))
-                val long = live?.let { it.seconds * 1000L } ?: m.durationMs
-                Text(listOfNotNull(Clock.format(Instant.ofEpochMilli(m.createdAt).atZone(zone)), MeetingNotes.clock(long), m.app).joinToString("  "), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text(meetingTitle(m), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            m.summary?.overview?.firstOrNull()?.let { Text(it.text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            if (status != null) Text(status, Modifier.testTag("meeting-status-${m.id}"), style = MaterialTheme.typography.bodySmall, color = if (m.status == MeetingStatus.Failed) scheme.error else if (live != null || progress != null) scheme.primary else scheme.onSurfaceVariant)
-            if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(top = 2.dp))
+    val mono = paper.printed(MaterialTheme.typography.bodySmall.copy(fontFamily = TalktoMono, fontSize = 11.sp))
+    Row(modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("meeting-${m.id}")) {
+        Column(Modifier.width(PaperMargin).padding(end = 7.dp), horizontalAlignment = Alignment.End) {
+            Text(Clock.format(Instant.ofEpochMilli(m.createdAt).atZone(zone)), Modifier.ruled(paper, more = 1), style = mono, color = if (live != null) scheme.primary else scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+            Text(MeetingNotes.clock(live?.let { it.seconds * 1000L } ?: m.durationMs), Modifier.ruled(paper), style = mono, color = scheme.outline, maxLines = 1, softWrap = false)
+        }
+        Column(Modifier.weight(1f).padding(start = PaperText - PaperMargin, end = 20.dp)) {
+            Text(meetingTitle(m), Modifier.ruled(paper, more = 1), style = paper.written(27.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            m.summary?.overview?.firstOrNull()?.let { Text(it.text, Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodyMedium), color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            if (status != null) Text(status, Modifier.ruled(paper).testTag("meeting-status-${m.id}"), style = paper.printed(MaterialTheme.typography.bodySmall), color = if (m.status == MeetingStatus.Failed) scheme.error else if (live != null || progress != null) scheme.primary else scheme.onSurfaceVariant)
+            if (progress != null) Box(Modifier.lines(paper, 1), contentAlignment = Alignment.Center) { LinearProgressIndicator({ progress }, Modifier.fillMaxWidth()) }
             m.summary?.let { s ->
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    for (k in listOf(LineKind.Decision, LineKind.Action, LineKind.Question)) s.of(k).size.takeIf { it > 0 }?.let { n -> KindCount(k, n) }
-                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) { for (k in listOf(LineKind.Decision, LineKind.Action, LineKind.Question)) s.of(k).size.takeIf { it > 0 }?.let { n -> KindCount(paper, k, n) } }
             }
         }
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = ruleColor())
     }
 }
 
 @Composable
-private fun KindCount(k: LineKind, n: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun KindCount(paper: Paper, k: LineKind, n: Int) {
+    Row(Modifier.lines(paper, 1).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(MeetingColours.of(k)))
         Text("$n", fontFamily = TalktoMono, fontSize = 12.sp)
         Text(stringResource(if (n == 1) MeetingColours.name(k) else MeetingColours.names(k)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

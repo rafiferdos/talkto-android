@@ -207,7 +207,7 @@ fun HomeScreen(
         drawerState = drawer,
         gesturesEnabled = !state.selecting,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(Modifier.width(drawerWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)).testTag("drawer")) {
                 DrawerContent(state, onSelect = { scope.launch { drawer.close() } }, vm = vm, onEditLabels = { scope.launch { drawer.close() }; onEditLabels() }, onModels = onModels?.let { m -> { scope.launch { drawer.close() }; m() } }, onSettings = onSettings?.let { m -> { scope.launch { drawer.close() }; m() } }, onHistory = onHistory?.let { m -> { scope.launch { drawer.close() }; m() } }, onWords = onWords?.let { m -> { scope.launch { drawer.close() }; m() } }, onNewList = { scope.launch { drawer.close() }; onNewNote(NoteKind.List, state.label) })
             }
         },
@@ -396,6 +396,9 @@ private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeView
     }
 }
 
+/** The drawer leaves a good part of the notes in sight: 288 dp, and never more than three quarters of the screen. */
+private fun drawerWidth(screenDp: Int) = minOf(288f, screenDp * 0.75f).dp
+
 @Composable
 private fun DrawerCaption(text: String) {
     Text(text.uppercase(), Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp), fontFamily = TalktoMono, fontSize = 11.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -417,7 +420,7 @@ private fun DrawerItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     ) {
         Box(Modifier.width(bar).height(24.dp).clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(scheme.primary))
         Icon(icon, null, Modifier.padding(start = 12.dp - bar.coerceAtMost(4.dp) + 4.dp).size(22.dp), tint = if (selected) scheme.primary else scheme.onSurfaceVariant)
-        Text(label, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.titleMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0.86f))
+        Text(label, Modifier.padding(start = 16.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0.86f))
     }
 }
 
