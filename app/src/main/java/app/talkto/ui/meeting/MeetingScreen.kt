@@ -228,7 +228,7 @@ fun MeetingContent(
     /** Goes to where a statement was said, and plays it. */
     fun jump(ids: List<Long>) {
         val line = lines.firstOrNull { it.id in ids } ?: return
-        only = null; searching = false
+        only = null; searching = false; query = ""
         scope.launch {
             delay(30)   // the filter is gone from the list only after it was drawn again
             val i = blocks.indexOfFirst { it.key == "line-${line.id}" }

@@ -8,11 +8,11 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import app.talkto.design.SearchField
 import com.composables.icons.lucide.ArrowLeft
-import com.composables.icons.lucide.Rows2
 import com.composables.icons.lucide.Rows4
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.statusBars
@@ -77,7 +77,6 @@ import com.composables.icons.lucide.Pin
 import com.composables.icons.lucide.PinOff
 import com.composables.icons.lucide.Replace
 import com.composables.icons.lucide.Rows4
-import com.composables.icons.lucide.Rows2
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.Tag
@@ -260,7 +259,7 @@ fun HomeScreen(
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).statusBarsPadding().onSizeChanged { headerPx = it.height + statusPx }) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), Alignment.Center) {   // the two bars are equally high, so selecting does not move the list
                     if (state.selecting) SelectionBar(state, vm, onDeleteForever = { confirmDelete = true })
-                    else HomeSearchBar(state, text, { text = it; vm.setSearch(it) }, searching, { open = true }, ::endSearch, { scope.launch { drawer.open() } }, vm::toggleListView)
+                    else HomeSearchBar(state, text, { text = it; vm.setSearch(it) }, searching, { open = true }, ::endSearch, { scope.launch { drawer.open() } })
                 }
                 if (!searching) SectionTitle(state)
                 if (state.section == Section.Trash && !state.isEmpty && !searching) TrashBanner(onEmpty = { confirmEmptyTrash = true })
@@ -318,20 +317,19 @@ private suspend fun showSnack(context: Context, host: SnackbarHostState, e: Home
 // ---- top bars ---------------------------------------------------------------------------------------------------
 
 /**
- * Material's search app bar: the menu, the search pill, and how dense the list is. Touching the pill turns the bar into the search: the two buttons step aside, the pill takes
- * their room and its magnifier becomes the way back.
+ * Material's search app bar: the menu and the search pill. Touching the pill turns the bar into the search: the menu steps aside, the pill takes its room and its magnifier
+ * becomes the way back.
  */
 @Composable
-private fun HomeSearchBar(state: HomeUiState, text: String, onText: (String) -> Unit, searching: Boolean, onOpen: () -> Unit, onClose: () -> Unit, onMenu: () -> Unit, onDense: () -> Unit) {
+private fun HomeSearchBar(state: HomeUiState, text: String, onText: (String) -> Unit, searching: Boolean, onOpen: () -> Unit, onClose: () -> Unit, onMenu: () -> Unit) {
     val motion = MaterialTheme.motionScheme; val reduced = LocalReducedMotion.current
     val side by animateDpAsState(if (searching) 12.dp else 4.dp, if (reduced) snap() else motion.fastSpatialSpec(), label = "search-side")
     val found = state.pinned.size + state.others.size
-    @Composable fun RowScope.beside(content: @Composable () -> Unit) = AnimatedVisibility(
-        !searching, enter = fadeIn(motion.fastEffectsSpec()) + if (reduced) fadeIn() else expandHorizontally(motion.fastSpatialSpec()),
-        exit = fadeOut(motion.fastEffectsSpec()) + if (reduced) fadeOut() else shrinkHorizontally(motion.fastSpatialSpec()),
-    ) { content() }
-    Row(Modifier.fillMaxWidth().padding(horizontal = side.coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
-        beside { IconButton(onMenu) { Icon(Lucide.Menu, stringResource(R.string.open_drawer)) } }
+    Row(Modifier.fillMaxWidth().padding(start = side.coerceAtLeast(0.dp), end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        AnimatedVisibility(
+            !searching, enter = fadeIn(motion.fastEffectsSpec()) + if (reduced) fadeIn() else expandHorizontally(motion.fastSpatialSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()) + if (reduced) fadeOut() else shrinkHorizontally(motion.fastSpatialSpec()),
+        ) { IconButton(onMenu) { Icon(Lucide.Menu, stringResource(R.string.open_drawer)) } }
         SearchField(
             text, onText,
             if (state.label != null) stringResource(R.string.search_hint_in, state.label) else stringResource(when (state.section) { Section.Notes -> R.string.search_hint; Section.Archive -> R.string.search_hint_archive; Section.Trash -> R.string.search_hint_trash }),
@@ -339,9 +337,6 @@ private fun HomeSearchBar(state: HomeUiState, text: String, onText: (String) -> 
             found = if (state.narrowed) found to pluralStringResource(R.plurals.search_found, found, found) else null, onFocus = onOpen,
             leading = if (searching) ({ IconButton(onClose, Modifier.testTag("search-close")) { Icon(Lucide.ArrowLeft, stringResource(R.string.search_close)) } }) else null,
         )
-        beside {
-            IconToggleButton(state.listView, { onDense() }, Modifier.testTag("home-view")) { Icon(if (state.listView) Lucide.Rows2 else Lucide.Rows4, stringResource(R.string.view_as_list)) }
-        }
     }
 }
 
@@ -403,6 +398,7 @@ private fun DrawerContent(state: HomeUiState, onSelect: () -> Unit, vm: HomeView
         state.labels.forEach { name -> DrawerItem(Lucide.Tag, name, state.section == Section.Notes && state.label == name, "drawer-label-$name") { vm.openLabel(name); onSelect() } }
         DrawerItem(Lucide.Pencil, stringResource(R.string.drawer_edit_labels), false, "drawer-edit-labels", onClick = onEditLabels)
         DrawerItem(Lucide.ListChecks, stringResource(R.string.new_checklist), false, "new-list", onClick = onNewList)
+        DrawerItem(Lucide.Rows4, stringResource(R.string.view_as_list), false, "home-view", on = state.listView, onClick = vm::toggleListView)
         DrawerCaption(stringResource(R.string.drawer_caption_voice))
         if (onHistory != null) DrawerItem(Lucide.History, stringResource(R.string.drawer_history), false, "drawer-history", onClick = onHistory)
         if (onWords != null) DrawerItem(Lucide.Replace, stringResource(R.string.drawer_words), false, "drawer-words", onClick = onWords)
@@ -425,9 +421,9 @@ private fun DrawerCaption(text: String) {
     Text(text, Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** A drawer row: the active one has a tinted pill and an accent bar that grows in; press feedback is a slight squeeze. */
+/** A drawer row: the active one has a tinted pill and an accent bar that grows in; press feedback is a slight squeeze. With [on] it is a switch. */
 @Composable
-private fun DrawerItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+private fun DrawerItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, tag: String, on: Boolean? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val fill by androidx.compose.animation.animateColorAsState(if (selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent, androidx.compose.animation.core.tween(200), label = "drawer-fill")
     val bar by androidx.compose.animation.core.animateDpAsState(if (selected) 4.dp else 0.dp, androidx.compose.animation.core.spring(0.7f, 600f), label = "drawer-bar")
@@ -436,12 +432,13 @@ private fun DrawerItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     val squeeze by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f, androidx.compose.animation.core.spring(0.8f, 800f), label = "drawer-press")
     Row(
         Modifier.fillMaxWidth().padding(vertical = 1.dp).graphicsLayer { scaleX = squeeze; scaleY = squeeze }.clip(RoundedCornerShape(16.dp)).background(fill)
-            .clickable(interactionSource = source, indication = null, onClick = onClick).padding(end = 16.dp).heightIn(min = 52.dp).testTag(tag),
+            .then(if (on == null) Modifier.clickable(source, null, onClick = onClick) else Modifier.toggleable(on, source, null, role = Role.Switch) { onClick() }).padding(end = 16.dp).heightIn(min = 52.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(bar).height(24.dp).clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(scheme.primary))
         Icon(icon, null, Modifier.padding(start = 12.dp - bar.coerceAtMost(4.dp) + 4.dp).size(22.dp), tint = if (selected) scheme.primary else scheme.onSurfaceVariant)
-        Text(label, Modifier.padding(start = 16.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0.86f))
+        Text(label, Modifier.weight(1f).padding(start = 16.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) scheme.onSurface else scheme.onSurface.copy(alpha = 0.86f))
+        if (on != null) Switch(on, null)
     }
 }
 

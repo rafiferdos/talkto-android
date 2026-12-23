@@ -32,17 +32,17 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Four Models page tests | passed on the 3 GB emulator only when another test had set the memory before them |
 
 ### Measured on the Redmi K50i, 2026-12-23
-Scrolling Home with the same 120 made-up notes, both builds not debuggable, run alternately, six times each, on the final code.
+Scrolling Home with the same 120 made-up notes, both builds not debuggable, six runs each: 1.1.1 in turns with a nearly final 1.1.2 (77 to 84 % within 8 ms), then the final 1.1.2 alone.
 
 | | 1.1.1 | 1.1.2 |
 |---|---|---|
-| Late frames (Android's count) | 1.7 to 2.6 % | 1.7 to 2.5 % |
-| Frames within 8 ms | 85 to 87 % | 77 to 84 % |
+| Late frames (Android's count) | 1.7 to 2.6 % | 1.5 to 2.4 % |
+| Frames within 8 ms | 85 to 87 % | 78 to 87 % |
 
 So as few late frames as before, and a little less room to spare in each (the graphics chip works 0.1 to 0.2 ms longer per frame).
 
 ### Tests
-K50i: 331 screen tests, 0 failures (the live typing and reminder alarm tests are left out there). Emulator: 334, plus 3 reminder tests; the only failures were the Models tests above, fixed and repeated. Unit tests: 659, 0 failures, 1 skipped. After that only how the bottom bar and the rows are drawn changed; the Home and Notetaker tests were repeated on the final build.
+K50i: 331 screen tests, 0 failures (the live typing and reminder alarm tests are left out there). Emulator: 334, plus 3 reminder tests; the only failures were the Models tests above, fixed and repeated. Unit tests: 659, 0 failures, 1 skipped. After that the drawing of the rows and the bottom bar changed, and the compact view moved into the drawer; the Home, label and Notetaker tests (60) were repeated on the final build on both.
 
 Not verified: the Vivo X200; large text (1.3 and 2.0), landscape, a small screen and animations off were looked at on the emulator only; TalkBack was not listened to.
 

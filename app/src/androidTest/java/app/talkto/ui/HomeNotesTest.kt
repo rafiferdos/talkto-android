@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.model.NoteKind
 import org.junit.After
@@ -61,7 +62,8 @@ class HomeNotesTest {
         fx.note("One"); fx.note("Two")
         fx.show(compose)
         compose.waitForText("One")
-        compose.onNodeWithTag("home-view").assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithContentDescription("Open navigation drawer").performClick()
+        compose.onNodeWithTag("home-view").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithTag("home-view").performClick().assertIsOff()
     }
 

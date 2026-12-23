@@ -6,7 +6,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -39,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -75,12 +75,15 @@ private val GAP = 10.dp
 @Composable
 internal fun HomeBar(onVoice: (() -> Unit)?, onNew: () -> Unit, onTasks: () -> Unit, onMeetings: () -> Unit, today: Int, folded: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme; val motion = MaterialTheme.motionScheme; val reduced = LocalReducedMotion.current
+    // Behind the open toolbar the notes are gone before they reach it; folded, the orb floats alone over notes you can read to the bottom.
+    val fade = remember(scheme.background) { Brush.verticalGradient(0f to scheme.background.copy(alpha = 0f), 0.28f to scheme.background, 1f to scheme.background) }
+    val ground = animateFloatAsState(if (folded && onVoice != null) 0f else 1f, motion.defaultEffectsSpec(), label = "ground")
     // The bar keeps its height, so its small words grow with the text size only as far as they fit there.
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) { BoxWithConstraints(
         // One picture, kept on the graphics chip: while the list scrolls behind it, the orb's shader and the shadow are not drawn again.
-        modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).fillMaxWidth().background(Brush.verticalGradient(0f to scheme.background.copy(alpha = 0f), 0.55f to scheme.background.copy(alpha = 0.85f), 1f to scheme.background))
-            .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
+        modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).fillMaxWidth().drawBehind { drawRect(fade, alpha = ground.value.coerceIn(0f, 1f)) }
+            .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp),
     ) {
         val each = ((maxWidth - (if (onVoice != null) ORB + GAP else 0.dp) - 17.dp) / 3).coerceAtMost(104.dp)
         // One size for the three names, small enough for the longest: with large text on a small phone "Notetaker" decides.

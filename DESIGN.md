@@ -213,13 +213,13 @@ Glass bar. Secondary screens (`TalktoScreen`): back arrow, display-face title (h
 
 ### Search (1.1.2, `SearchField`, `HomeSearchBar`, `SearchStart`)
 - **One field for the whole app:** Material's search input in its filled pill (surfaceContainerHigh, 56dp and higher with large text): Home, Notetaker, a meeting, Settings, Models, dictations. The number found stands before the cross.
-- **Home at rest:** menu, pill, and a toggle for the compact list. No filters in sight.
-- **Touched,** the two buttons step aside, the pill takes their room and its magnifier becomes the way back. Below it stand the ways to narrow the notes down, each with how many there are: voice notes, lists, pictures, how they sounded, colours. Only what some note has is offered.
+- **Home at rest:** menu and pill, nothing else. The compact view is a named switch in the drawer.
+- **Touched,** the menu steps aside, the pill takes its room and its magnifier becomes the way back. Below it stand the ways to narrow the notes down, each with how many there are: voice notes, lists, pictures, how they sounded, colours. Only what some note has is offered.
 - **While something is typed or picked** the notes are the results, with the filter chips over them. Leaving the search (arrow or Back) clears the words and every filter.
 - **Notetaker and meeting:** only an icon in the top bar; open, the field takes the place of title and actions (`TalktoScreen(bar = ...)`).
 
 ### Floating toolbar (1.1.2, `HomeBar.kt`)
-The bottom of Home: Material's `HorizontalFloatingToolbar` with Notetaker, Tasks (a neutral badge with today's number, late ones included) and Note, each an icon with its name under it, and the orb (72dp) beside it as the one big button. Reading on folds the toolbar into the orb, which never moves; scrolling up opens it again. With TalkBack it stays open. Its small words stop growing at 1.3 times the text size.
+The bottom of Home: Material's `HorizontalFloatingToolbar` with Notetaker, Tasks (a neutral badge with today's number, late ones included) and Note, each an icon with its name under it, and the orb (72dp) beside it as the one big button. Reading on folds the toolbar into the orb, which never moves; scrolling up opens it again. Behind the open toolbar the notes fade out before they reach it; folded, the orb floats over readable notes. With TalkBack it stays open. Its small words stop growing at 1.3 times the text size.
 
 ### Orbs and waves
 Five looks of our own (AGSL, `OrbShaders.kt`): Pearl (the default), Eclipse, Halo, Droplet, Ember; and seven from Mirage. All take the same three-colour palette, drift toward the current tone and swell with the voice. The waves behind the live page are drawn at a third of the screen's resolution, 60 times a second, with their dark shade in the same picture. Loops stop under reduced motion; a parked orb is a still picture.
