@@ -36,6 +36,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -416,6 +419,7 @@ private fun BoxScope.RecordingStage(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val stage = animateFloatAsState(if (recording) 1f else 0f, if (reduced) tween(150) else Motion.weighty(), label = "tasks-stage")
     val open by remember { androidx.compose.runtime.derivedStateOf { stage.value > 0.001f } }   // the flight itself is read only while drawing
+    val ime = WindowInsets.ime; val nav = WindowInsets.navigationBars
     var origin by remember { mutableStateOf(Offset.Zero) }
     var box by remember { mutableStateOf(IntSize.Zero) }
     var slot by remember { mutableStateOf<Offset?>(null) }
@@ -425,7 +429,8 @@ private fun BoxScope.RecordingStage(
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}).testTag("tasks-recording-scrim"),
         )
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            below()
+            // with the keyboard open the message stands on it (the orb stays behind it): under it nobody could reach Undo
+            Column(Modifier.offset { IntOffset(0, -(ime.getBottom(this) - nav.getBottom(this) - 94.dp.roundToPx()).coerceAtLeast(0)) }, verticalArrangement = Arrangement.spacedBy(10.dp)) { below() }
             Box(
                 Modifier.size(80.dp).graphicsLayer { alpha = (1f - stage.value).coerceIn(0f, 1f) }.clip(CircleShape).glass(glass, strength = 0.55f).border(1.dp, ruleColor(), CircleShape).onGloballyPositioned { slot = it.boundsInRoot().center },
             )

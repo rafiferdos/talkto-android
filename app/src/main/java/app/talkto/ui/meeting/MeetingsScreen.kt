@@ -280,4 +280,4 @@ fun MissingModels(needs: MeetingNeeds, onDownload: () -> Unit, onCancel: (() -> 
     }
 }
 
-fun sizeText(mb: Int) = if (mb >= 1000) "%.1f GB".format(java.util.Locale.ROOT, mb / 1000f) else "$mb MB"
+fun sizeText(mb: Int) = if (mb >= 1000) "%.1f GB".format(java.util.Locale.ROOT, mb / 1024f) else "$mb MB"

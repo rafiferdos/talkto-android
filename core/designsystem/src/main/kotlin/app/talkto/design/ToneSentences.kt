@@ -144,7 +144,11 @@ private class Before { var text = ""; var ink = emptyList<InkStroke>() }
 private fun TextLayoutResult.boxes(from: Int, to: Int): List<Rect> {
     if (to <= from || to > layoutInput.text.length) return emptyList()
     val first = getLineForOffset(from); val last = getLineForOffset(to - 1)
-    return (first..last).map { l -> Rect(if (l == first) getBoundingBox(from).left else getLineLeft(l), getLineTop(l), if (l == last) getBoundingBox(to - 1).right else getLineRight(l), getLineBottom(l)) }
+    return (first..last).map { l ->
+        val left = if (l == first) getBoundingBox(from).left else getLineLeft(l)
+        // the space that ends a wrapped line stands right of the line's end: a box that starts there is empty, never narrower than nothing
+        Rect(left, getLineTop(l), maxOf(left, if (l == last) getBoundingBox(to - 1).right else getLineRight(l)), getLineBottom(l))
+    }
 }
 
 /**

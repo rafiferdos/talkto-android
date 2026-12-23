@@ -19,6 +19,24 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 1.1.3 changed (used like a person on two phones)
+Both phones over wireless debugging: a Vivo X200 set up from nothing (first run, the Light set, a note, search, dictation, tasks, a meeting) and the Redmi K50i.
+
+| Where | What was wrong |
+|---|---|
+| **Live words** | **the app closed itself while you talked**, and the recording was lost, when new words started on a new line (`ToneParagraph`: the space that ends a wrapped line gave a box narrower than nothing). Twice within half a minute of talking on the X200; since 1.1.0 |
+| Small models and noise | Canary wrote "no, no, no, ..." for lines, or a lone "." before the first word (`Stuck`) |
+| Tasks by voice | "to morrow" and hours in words ("at five PM") were not read as a time, so the reminder was lost |
+| **Reminders by voice** | **"remind me to call the clinic tomorrow at 5" made the task without a reminder** when the writing model did not repeat "remind me" in its answer. The spoken words decide now (`TaskExtraction.fromReply`); "no need to remind me" makes none. The model also gave a priority nobody had said |
+| Tasks, typing | "Added 1 task, Undo" stood behind the keyboard |
+| New note | no cursor and no keyboard until you tapped the page |
+| Meeting without a writing model | "Run now" did nothing; it is hidden until there is a model |
+| Texts | "Start talking" only opened Home (now "Open talkto"); the hint about moods names the Feelings set; one model had two sizes (2.3 and 2.4 GB) |
+
+Tests: 673 unit tests, 0 failures, 1 skipped. K50i: 330 screen tests, 0 failures (live typing, reminder alarm and keyboard tests left out); after that only the task reader changed, and its task and voice tests were repeated. X200: 91 screen tests, one at a time (OriginOS freezes the app between two tests), 0 failures; its full suite was not run.
+
+Known: words that are being recorded are lost if Android ends the app before you press Done. Not verified: the floating orb on the X200 (it needs a permission only its owner should give); TalkBack was not listened to.
+
 ## What 1.1.2 changed (Home on Material's parts)
 - **Home:** the strip of notes and the drawn horizon of 1.1.1 are gone; the user rejected them. Now Material 3 Expressive: a search app bar, one segmented group of notes per day, the floating toolbar (Notetaker, Tasks with today's number, Note, each named) that folds into the orb while you read on.
 - **Search:** opens a page with what your notes have (voice, lists, pictures, moods, colours, each with a count), marks the found words, and leaves no hidden filter behind. One search field for the whole app (`SearchField`).

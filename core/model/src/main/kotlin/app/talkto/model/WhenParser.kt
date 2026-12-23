@@ -91,18 +91,21 @@ object WhenParser {
     private val rDuration = r("""${BS}in\s+(\d+|a|an|half an?|one|two|three|four|five|six|ten|fifteen|twenty|thirty)\s*(minutes?|mins?|hours?|hrs?|days?|weeks?)$BE""")
     private val rDurationBn = r("""(\d+)\s*(মিনিট|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ)\s*(?:পরে|পর)$BE""")
 
+    private const val HOURS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
     private val rNoon = r("""$BS(?:at\s+)?(noon|midday|midnight)$BE""")
-    private val rAmPm = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$BE""")
+    private val rAmPm = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2}|$HOURS)(?::(\d{2}))?\s*([ap])\.?\s?m\.?$BE""")
     private val rColon = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2}):(\d{2})$BE""")
     private val rDot = r("""$BS(?:(?:at|by|around)\s+)?(\d{1,2})\.(\d{2})$BE(?!\s*(?:%|kg|km|g|mg|ml|l|dollars?|usd|bdt|taka|tk|rupees?))""")   // "17.00": only with at/by/around or an hour past noon (a bare "5.30" is a number)
     private val clockWords = mapOf("one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12)
-    private val rHalfPast = r("""$BS(?:(?:at|by|around)\s+)?(half|quarter)\s+(past|to)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$BE""")
+    private val rHalfPast = r("""$BS(?:(?:at|by|around)\s+)?(half|quarter)\s+(past|to)\s+(\d{1,2}|$HOURS)$BE""")
     private val rAt = r("""$BS(?:at|by|around)\s+(\d{1,2})(?:\s*o'?clock)?(?![\d:])(?!\s*(?:st|nd|rd|th)$BE)$BE""")
+    /** "at five": an hour in words only where nothing else can be meant ("at one point" and "around ten people" are not times). */
+    private val rAtWord = r("""$BS(?:(?:at|by|around)\s+($HOURS)(?=\s*(?:$|[,.;!?।]|(?:today|to ?morrow|tonight|on|in the|and|$EN_DAYS)$BE))|($HOURS)\s*o'?clock$BE)""")
     private val rClockBn = r("""$BS(?:($BN_PERIODS)$BN_SUFFIX\s*)?(?:(সাড়ে|সওয়া|পৌনে)\s*)?(\d{1,2})(?::(\d{2}))?\s*(?:টায়|টার|টা)(?:\s*সময়ে?)?$BE""")
     private val rClockRoman = r("""$BS(?:($ROMAN_PERIODS)\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:tay|ta)$BE""")
 
-    private val rDayAfter = r("""$BS(?:on\s+)?day after tomorrow$BE""")
-    private val rTomorrow = r("""$BS(?:by\s+)?tomorrow$BE""")
+    private val rDayAfter = r("""$BS(?:on\s+)?day after to ?morrow$BE""")
+    private val rTomorrow = r("""$BS(?:by\s+)?to ?morrow$BE""")   // Canary writes "to morrow"
     private val rToday = r("""$BS(?:by\s+)?today$BE""")
     private val rTonight = r("""${BS}tonight$BE""")
     private val rTomorrowBn = r("""$BS(আগামীকাল|আগামী\s*কাল|কালকে|কাল)$BE""")
@@ -220,7 +223,7 @@ object WhenParser {
         var per: Period? = null
         find(rNoon)?.let { m -> if (m.groupValues[1] == "midnight") { hour = 0; shift = 1 } else hour = 12; known = true }
         if (hour == null) find(rAmPm)?.let { m ->
-            val h = m.groupValues[1].toInt()
+            val h = m.groupValues[1].let { it.toIntOrNull() ?: clockWords[it]!! }
             if (h in 1..12) { hour = h % 12 + if (m.groupValues[3] == "p") 12 else 0; minute = m.groupValues[2].ifEmpty { "0" }.toInt(); known = true } else claimed.removeAt(claimed.lastIndex)
         }
         if (hour == null) find(rColon)?.let { m ->
@@ -243,6 +246,7 @@ object WhenParser {
             val h = m.groupValues[1].toInt()
             if (h in 1..23) { hour = h; known = h >= 13 } else claimed.removeAt(claimed.lastIndex)
         }
+        if (hour == null) find(rAtWord)?.let { m -> hour = clockWords[m.groupValues[1].ifEmpty { m.groupValues[2] }] }
         if (hour == null) find(rClockBn)?.let { m ->
             var h = m.groupValues[3].toInt()
             val special = m.groupValues[2]

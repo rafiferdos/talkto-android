@@ -1,11 +1,14 @@
 package app.talkto.ui
 
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -111,6 +114,14 @@ class EditorTest {
             assertEquals("Diary", v.state.value.title)
         } finally { fx.controller.drop() }
         compose.waitUntil(5_000) { !v.state.value.recording }
+    }
+
+    @Test fun a_new_note_has_the_cursor_and_an_old_one_is_only_opened() {
+        var v by androidx.compose.runtime.mutableStateOf(vm())
+        compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { androidx.compose.runtime.key(v) { CompositionLocalProvider(LocalFileStore provides fx.files) { EditorScreen(onBack = {}, vm = v) } } } }
+        compose.waitUntil(3_000) { v.state.value.loaded }; compose.onNodeWithTag("editor-body").assertIsFocused()
+        v = vm(fx.note("Plan", "buy milk").id)
+        compose.waitUntil(3_000) { v.state.value.loaded }; compose.onNodeWithTag("editor-body").assertIsNotFocused()
     }
 
     @Test fun a_new_note_left_empty_is_never_stored() {

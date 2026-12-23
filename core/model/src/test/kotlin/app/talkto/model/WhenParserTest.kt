@@ -39,7 +39,8 @@ class WhenParserTest {
             // English: engines write the clock in other ways (P1)
             c("at 17.00", "2026-12-16T17:00"), c("17.30", "2026-12-16T17:30"), c("at 9.30", "2026-12-16T21:30"), c("5 p.m.", "2026-12-16T17:00"), c("by 9 a.m.", "2026-12-17T09:00"),
             c("half past five", "2026-12-16T17:30"), c("at half past five", "2026-12-16T17:30"), c("quarter past three", "2026-12-16T15:15"), c("quarter to six", "2026-12-16T17:45"),
-            c("tomorrow at half past nine", "2026-12-17T09:30"), c("2.5 kg", "-"), c("5.30", "-"),
+            c("tomorrow at half past nine", "2026-12-17T09:30"), c("to morrow at five PM", "2026-12-17T17:00"), c("tomorrow at five p m", "2026-12-17T17:00"), c("at five tomorrow", "2026-12-17T17:00"), c("tomorrow at nine.", "2026-12-17T09:00"),
+            c("tomorrow at ten o'clock", "2026-12-17T10:00"), c("at one point", "-"), c("around ten people", "-"), c("by two friends", "-"), c("day after to morrow", "2026-12-18"), c("2.5 kg", "-"), c("5.30", "-"),
             // English: in a while
             c("in 20 minutes", "2026-12-16T10:20"), c("in 2 hours", "2026-12-16T12:00"), c("in an hour", "2026-12-16T11:00"),
             c("in half an hour", "2026-12-16T10:30"), c("in 3 days", "2026-12-19"), c("in 2 weeks", "2026-12-30"),

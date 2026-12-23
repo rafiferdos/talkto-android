@@ -124,7 +124,7 @@ class TaskExtractionTest {
     @Test fun `a when phrase that is not in the transcript gives no date`() {
         val reply = """[{"title":"Buy milk","when_phrase":"next Tuesday at noon","remind_phrase":"","repeat":"weekly","priority":3,"steps":[]}]"""
         val t = TaskExtraction.fromReply(reply, "buy milk", now)!!.single()
-        assertNull(t.dueAt); assertNull(t.repeat); assertEquals(3, t.priority)
+        assertNull(t.dueAt); assertNull(t.repeat); assertEquals(0, t.priority)
     }
 
     @Test fun `a model's date arithmetic is ignored, the parser decides`() {
@@ -137,7 +137,7 @@ class TaskExtractionTest {
         val reply = """[{"title":"$long"},{"title":""},{"title":"Water the plants","when_phrase":"every day at 8 am","remind_phrase":"","repeat":"daily","priority":1,"steps":["fill can", " ", "pour"]}]"""
         val t = TaskExtraction.fromReply(reply, "water the plants every day at 8 am x", now)!!
         assertEquals(1, t.size)
-        assertEquals("daily", t[0].repeat); assertEquals(1, t[0].priority); assertEquals(listOf("fill can", "pour"), t[0].steps)
+        assertEquals("daily", t[0].repeat); assertEquals(0, t[0].priority); assertEquals(listOf("fill can", "pour"), t[0].steps)
     }
 
     @Test fun `no JSON at all is unreadable and an empty list is a valid answer`() {
@@ -171,5 +171,16 @@ class TaskExtractionTest {
     @Test fun `a draft becomes a task with the dictation it came from`() {
         val t = TaskExtraction.fallback("call mom tomorrow", now).single().toTask(7)
         assertEquals(7L, t.sourceDictationId); assertEquals("Call mom", t.title)
+    }
+
+    @Test fun `a reminder that was asked for is kept when the model does not repeat the asking`() {   // Gemma on the K50i, 2026-12-23: the clinic never rang
+        val at = java.time.ZonedDateTime.of(2026, 12, 23, 13, 53, 0, 0, java.time.ZoneId.of("Asia/Dhaka"))
+        val said = "So click on mobile app. Remind me to call the clinic tomorrow at 5 p.m. and buy rice on Friday."
+        val list = TaskExtraction.fromReply("""{"tasks":[{"title":"Call the clinic","when_phrase":"tomorrow at 5 p.m.","remind_phrase":""},{"title":"Buy rice","when_phrase":"on Friday","remind_phrase":"","priority":2}]}""", said, at)!!
+        assertEquals(0, list[1].priority)   // nobody said it is urgent
+        assertEquals(listOf("Call the clinic", "Buy rice"), list.map { it.title })
+        assertEquals(list[0].dueAt, list[0].remindAt); assertEquals(null, list[1].remindAt)
+        val no = TaskExtraction.fromReply("""{"tasks":[{"title":"Call the clinic","when_phrase":"tomorrow at 5 pm"}]}""", "Call the clinic tomorrow at 5 pm, no need to remind me", at)!!
+        assertEquals(null, no.single().remindAt)
     }
 }

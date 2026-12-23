@@ -4,6 +4,7 @@ import android.content.Context
 import app.talkto.model.HanText
 import app.talkto.model.EngineException
 import app.talkto.model.ModelCatalog
+import app.talkto.model.Stuck
 import app.talkto.model.TranscriptionResult
 import app.talkto.model.UnsupportedLanguageException
 import com.k2fsa.sherpa.onnx.FeatureConfig
@@ -126,7 +127,7 @@ class SherpaSpeechEngine(private val context: Context, private val store: ModelS
             stream.acceptWaveform(pcm, 16000)
             rec.decode(stream)
             val r = rec.getResult(stream)
-            val text = HanText.join(r.text.trim())
+            val text = Stuck.cut(HanText.join(r.text.trim()))
             // SenseVoice is the one model here that also names the mood ("<|HAPPY|>"): it becomes the same [Tag] text Kitten writes.
             val tone = if (family == SherpaFamily.SenseVoice) senseVoiceTone(r.emotion) else null
             val enrich = if (tone != null && text.isNotEmpty()) "[$tone]$text[/$tone]" else text
@@ -142,7 +143,7 @@ class SherpaSpeechEngine(private val context: Context, private val store: ModelS
             stream.acceptWaveform(FloatArray(8000), 16000)   // half a second of silence lets the last words out of the streaming model
             stream.inputFinished()
             while (rec.isReady(stream)) rec.decode(stream)
-            val text = HanText.join(rec.getResult(stream).text.trim())
+            val text = Stuck.cut(HanText.join(rec.getResult(stream).text.trim()))
             return TranscriptionResult(text, text, null, emptyList(), seconds)
         } finally { stream.release() }
     }

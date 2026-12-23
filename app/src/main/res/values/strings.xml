@@ -378,7 +378,7 @@
     <string name="live_edit_hint">Your edits are final. New speech continues after this text.</string>
     <string name="live_minimize">Keep recording and go back</string>
     <string name="live_text_size">Text size</string>
-    <string name="live_tone_hint">Words are coloured by tone with the Small or Medium model.</string>
+    <string name="live_tone_hint">Want your mood to colour the words? Choose the Feelings set.</string>
     <string name="live_tone_action">Models</string>
     <string name="live_return">Recording. Tap to see your words.</string>
 
@@ -631,7 +631,7 @@
     <string name="onboarding_start">Get started</string>
     <string name="onboarding_next">Continue</string>
     <string name="onboarding_later">Later</string>
-    <string name="onboarding_finish">Start talking</string>
+    <string name="onboarding_finish">Open talkto</string>
     <string name="onboarding_welcome_title">Say it. It is written.</string>
     <string name="onboarding_welcome_body">Voice notes that hear how you said it. Everything is understood on this phone: no account, no cloud.</string>
     <string name="onboarding_mic_title">The microphone</string>

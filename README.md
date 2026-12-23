@@ -4,6 +4,11 @@ Voice-first notes with fully local speech-to-text that also hears how you said i
 
 **Install:** download the APK from the latest GitHub release and open it on an ARM64 Android 10+ phone (allow "install unknown apps" for your browser). Take a set of models when talkto asks (Light is 0.5 GB, Everyday about 3.3 GB), then use the mic button. Speech needs a phone with ARMv8.2 dot-product and FP16 (most phones from 2019 on).
 
+## 1.1.3: safer dictation
+- **The app no longer closes while you talk.** In 1.1.0 to 1.1.2 this could happen when new words started on a new line, and the recording was lost.
+- **"Remind me" always sets a reminder** when you also say when; the writing model could lose it. Times written as words ("tomorrow at five PM") are understood. Noise no longer fills a note with "no, no, no".
+- A new note is ready to type in, and Undo stays above the keyboard.
+
 ## 1.1.2: a calmer home screen
 - **Search that helps you look.** Tap the search bar to see your voice notes, lists, pictures, moods and colours, each with how many there are. Type, and the found words are marked in every note.
 - **One toolbar, with names.** Notetaker, Tasks (with the number for today) and a new note float at the bottom, and the orb stands beside them. While you read on, the toolbar folds away and only the orb stays.
@@ -44,5 +49,5 @@ Record a meeting and get notes that are written on the phone, with no account an
 **What to expect.** The models are separate downloads of about 3.3 GB together (Settings, Notetaker, or the Models page). Recording during a call needs talkto's accessibility service, and a phone may still keep the other person's voice away from the microphone, even on loudspeaker: then only your side is written down (the test phone, a Redmi K50i, did so in a pretend call). Meetings in a room and meetings on a laptop beside the phone have no such limit. Always tell the others that you are recording. Measured accuracy, times and memory are in [`docs/results/meeting-eval.md`](docs/results/meeting-eval.md) and [`docs/results/call-recording.md`](docs/results/call-recording.md).
 
 ## 0.3: speak and watch
-Starting a voice note opens a full-screen page: waves behind you, your words appearing as you speak in very big type, coloured by the tone the model hears (red for anger, yellow for laughing...). A floating orb (Settings, "Floating bubble") starts a note from any app; a home-screen widget, a launcher shortcut and the Quick Settings tile do the same. Tone colours need the Small or Medium model.
+Starting a voice note opens a full-screen page: waves behind you, your words appearing as you speak in very big type, coloured by the tone the model hears (red for anger, yellow for laughing...). A floating orb (Settings, "Floating bubble") starts a note from any app; a home-screen widget, a launcher shortcut and the Quick Settings tile do the same. Tone colours need the Feelings set of models.
 

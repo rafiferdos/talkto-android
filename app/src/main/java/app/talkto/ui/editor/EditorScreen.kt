@@ -80,6 +80,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -194,6 +195,8 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettin
     val ime = WindowInsets.ime
     val list = rememberLazyListState()
     val bodyFocus = remember { FocusRequester() }
+    // a new note is opened to be written: the cursor is there and the keyboard comes up
+    LaunchedEffect(s.loaded) { if (s.loaded && s.id == 0L && s.kind == NoteKind.Text && s.title.isBlank() && s.body.isBlank()) { withFrameNanos { }; runCatching { bodyFocus.requestFocus() } } }
     var topPx by remember { mutableIntStateOf(0) }
     var bottomPx by remember { mutableIntStateOf(0) }
     // While typing the list ends above the bar: the field scrolls its cursor into the list, and a list that runs under the bar hid the line being typed.

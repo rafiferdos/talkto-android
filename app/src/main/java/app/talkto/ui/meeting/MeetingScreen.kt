@@ -251,7 +251,7 @@ fun MeetingContent(
         Column(side.wholeLines(paper).background(paper.sheet).padding(vertical = 10.dp).testTag("meeting-status"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(status, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (m.status == MeetingStatus.Failed) scheme.error else scheme.onSurfaceVariant)
-                if (progress == null && !unheard(m)) OutlinedButton(act.onRunNow, Modifier.testTag("meeting-run-now")) { Text(stringResource(if (m.status == MeetingStatus.Failed) R.string.meeting_try_again else R.string.meeting_run_now)) }
+                if (progress == null && !unheard(m) && !(m.status == MeetingStatus.Ready && m.summary == null && needs.missing.isNotEmpty())) OutlinedButton(act.onRunNow, Modifier.testTag("meeting-run-now")) { Text(stringResource(if (m.status == MeetingStatus.Failed) R.string.meeting_try_again else R.string.meeting_run_now)) }
             }
             if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
             if (m.summary == null) MissingModels(needs, act.onDownload, onModels = act.onModels)

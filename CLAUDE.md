@@ -168,6 +168,12 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, bubble, waves, tone
 - A finished file gets its real name through `File.sealAs` (bytes on the disk first); never a bare `renameTo` for a model or a recording.
 - `libtalkto_diarize.so` comes from `pwsh scripts\build-diarize.ps1` (git-ignored like the other jniLibs).
 
+## 1.1.3 rules worth keeping (found by using it on two phones)
+- A box between two text offsets can be narrower than nothing: the space that ends a wrapped line stands right of `getLineRight`. Never `coerceIn(0f, width)` on such a width. `VoiceInkTest.words_that_start_on_a_new_line_replace_their_ink`.
+- What a sherpa model wrote goes through `Stuck.cut`. Small models write numbers and "to morrow" as words: `WhenParser` reads them.
+- A message at the bottom of a page with a text field must stand above the keyboard.
+- Suites run on both phones at once (`am instrument -e numShards 4 -e shardIndex n`); opening another app on the phone makes Compose tests time out.
+
 ## 1.1.2 rules worth keeping (Home, search, fonts)
 - **Rejected by the user, must not come back:** the strip of notes and the drawn horizon of 1.1.1 ("nonsense", no use anyone could guess). Home is made of Material 3 components; a new drawn thing needs a use a stranger would guess.
 - **Fonts:** DESIGN.md has the table. The mono font is internal to `core:designsystem`; a screen uses `clockStyle(size)` and only for a running clock or a place in a recording. Handwriting (`paper.written`) only for a meeting's name and the headings on its page.

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,18 @@ class VoiceInkTest {
         words = listOf(ToneSpan("Please remind me to send", null, open = true)); ink = emptyList()
         compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeBy(64); assertTrue("the ink is still there while the words are written over it", lit() > 200)
         compose.mainClock.advanceTimeBy(600); assertTrue(lit() > 200)
+    }
+
+    /** The first new word lands on the next line: the wipe then starts at the space that ended the line before, which stands right of that line's end (this closed the app on the X200). */
+    @Test fun words_that_start_on_a_new_line_replace_their_ink() {
+        var words by mutableStateOf(emptyList<ToneSpan>()); var ink by mutableStateOf(emptyList<InkStroke>()); var wide by mutableStateOf(120)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { TalktoTheme { Box(Modifier.width(wide.dp).height(400.dp).background(Color.Black).testTag("ink-box")) { ToneParagraph(words, 32.sp, Color.White, ink = ink) } } }
+        val said = listOf("That's", "right.", "Come", "on.", "Yes.", "Very", "well", "today")
+        for (w in 120..360 step 24) for (n in 1 until said.size) for (open in listOf(false, true)) {
+            wide = w; ink = strokes(3); words = listOf(ToneSpan(said.take(n).joinToString(" "), null, open = open)); compose.mainClock.advanceTimeBy(32); lit()
+            words = listOf(ToneSpan(said.take(n + 1).joinToString(" "), null, open = open)); ink = emptyList(); compose.mainClock.advanceTimeBy(64); lit()
+        }
     }
 
     /** The real thing from a cold start: a recorded voice, the downloaded model, what is on the card every 250 ms. Pictures: files/ink-<ms>.png, times in the log. */
