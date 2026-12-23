@@ -32,6 +32,11 @@ data class Meeting(
     val notes: String = "", val names: Map<Int, String> = emptyMap(), val lines: List<MeetingLine> = emptyList(), val marks: List<MeetingMark> = emptyList(),
 ) {
     fun nameOf(speaker: Int): String = names[speaker]?.takeIf { it.isNotBlank() } ?: "Speaker ${speaker + 1}"
+
+    companion object {
+        /** A recording is named after its meeting. A backup that names any other file is not believed: deleting that meeting would delete the file. */
+        fun ownsAudio(uid: String, path: String) = uid.none { it in "/\\:" } && (path == "meetings/$uid.wav" || path == "meetings/$uid.m4a")
+    }
 }
 
 /** What a coloured line is. The order is the order of importance: a line that is several things shows the first. */

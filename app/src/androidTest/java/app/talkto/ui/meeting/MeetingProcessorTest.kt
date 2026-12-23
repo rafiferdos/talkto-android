@@ -190,6 +190,17 @@ class MeetingProcessorTest {
         assertFalse(app.talkto.meeting.MeetingMic.busy); assertTrue(f.work.drain()); assertEquals(MeetingStatus.Ready, f.repo.get(id)!!.status)
     }
 
+    @Test fun nothing_is_left_of_a_meeting_deleted_while_its_sound_is_made_smaller() = runBlocking {
+        f.installAll(); val dir = f.fx.files.resolve("meetings"); val id = meeting { copy(uid = "gone", audioPath = f.wav(900, "gone")) }; val other = meeting { copy(uid = "gone2", audioPath = f.wav(12, "gone2")) }
+        val work = launch(kotlinx.coroutines.Dispatchers.Default) { f.work.drain() }
+        until(60_000) { dir.list()!!.any { it == "gone.m4a.part" } }
+        f.controller.delete(id); work.join()
+        assertEquals("nothing of it", emptyList<String>(), dir.list()!!.filter { it.startsWith("gone.") }); assertEquals(MeetingStatus.Ready, f.repo.get(other)!!.status)
+        // talkto was stopped before the last file went away
+        f.fx.files.resolve("meetings/lost.m4a").writeText("x"); f.controller.recover()
+        assertEquals(listOf("gone2.m4a"), dir.list()!!.toList())
+    }
+
     @Test fun a_recording_cut_off_by_a_crash_is_found_again() = runBlocking {
         val path = f.wav(6, "cut")
         // the header still says the recording is empty, as it does until the end

@@ -184,4 +184,11 @@ class MeetingTests {
         assertTrue(!e.isMeeting() && e.copy(others = 2).isMeeting() && e.copy(text = "Join https://meet.google.com/abc").isMeeting() && !e.copy(others = 2, allDay = true).isMeeting())
         assertTrue(e.isStarting(950_000) && e.isStarting(1_500_000) && !e.isStarting(900_000) && !e.isStarting(1_700_000))
     }
+
+    @Test fun a_backup_can_only_name_a_meetings_own_recording() {
+        fun back(uid: String, path: String?) = Interchange.decode(Interchange.encode(Interchange.Snapshot(emptyList(), emptyList(), emptyList(), meetings = listOf(Meeting(uid = uid, createdAt = 1, audioPath = path))), java.time.Instant.EPOCH, "t")).meetings.single().audioPath
+        for (ok in listOf("meetings/a-1.wav", "meetings/a-1.m4a")) assertEquals(ok, back("a-1", ok))
+        for (bad in listOf("audio/notes/x.wav", "meetings/b.wav", "meetings/a-1.txt", "images/a-1.wav", "../a-1.wav", null)) assertNull(back("a-1", bad), "$bad")
+        assertNull(back("../audio/x", "meetings/../audio/x.wav")); assertNull(back("sub/x", "meetings/sub/x.wav"))
+    }
 }

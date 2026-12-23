@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -109,7 +111,8 @@ class MeetingWork @Inject constructor(
                     if (e.why != MeetingWait.Asked && e.why != MeetingWait.TooBig) left = true   // these two wait for the user, not for a better moment
                     _waiting.value = _waiting.value + (m.id to e.why)
                 } catch (e: CancellationException) { throw e
-                } catch (e: Exception) { asked -= m.id }   // its page says what failed
+                } catch (e: Exception) { asked -= m.id   // its page says what failed
+                } finally { withContext(NonCancellable) { if (repo.get(m.id) == null) controller.get().wipe(m) } }   // deleted while it was read
                 _now.value = null
             }
             _waiting.value = _waiting.value.filterKeys { id -> repo.unfinished().any { it.id == id } }

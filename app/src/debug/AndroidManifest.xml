@@ -3,17 +3,17 @@
     <application>
         <!-- Debug only: the design gallery. Extras: mode (light, dark, system), accent (aurora, violet, rose, amber, ocean, forest),
              amoled (boolean), dynamic (boolean), section (all, controls, notes, type, components). See scripts/shoot-gallery.ps1.
-             Exported on purpose: adb shell cannot start a non-exported activity (SecurityException). Debug builds only. -->
+             Exported on purpose: adb shell cannot start a non-exported activity (SecurityException). DUMP keeps other apps out: only adb has it. Debug builds only. -->
         <activity
             android:name="app.talkto.gallery.DesignGalleryActivity"
-            android:exported="true"
+            android:exported="true" android:permission="android.permission.DUMP"
             android:label="talkto design gallery" />
         <activity
             android:name="app.talkto.gallery.EngineBenchActivity"
-            android:exported="true"
+            android:exported="true" android:permission="android.permission.DUMP"
             android:label="talkto engine bench" />
-        <activity android:name="app.talkto.gallery.MeetingBenchActivity" android:exported="true" />
-        <activity android:name="app.talkto.gallery.MicProbeActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity android:name="app.talkto.gallery.MeetingBenchActivity" android:exported="true" android:permission="android.permission.DUMP" />
+        <activity android:name="app.talkto.gallery.MicProbeActivity" android:exported="true" android:permission="android.permission.DUMP" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name="app.talkto.gallery.MicProbeService" android:exported="false" android:foregroundServiceType="microphone" />
         <activity android:name="app.talkto.gallery.LiveTypeTargetActivity" android:exported="false" />
     </application>

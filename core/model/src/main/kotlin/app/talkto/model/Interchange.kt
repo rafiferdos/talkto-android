@@ -109,7 +109,7 @@ object Interchange {
         m.lines.map { LineDto(it.id, it.startMs, it.endMs, it.speaker, it.text, it.language, it.mark) }, m.marks.map { MarkDto(it.atMs, it.note) })
 
     /** A meeting from a file is as finished as it was; work that had not been done is not started here. */
-    private fun meeting(d: MeetingDto) = Meeting(0, d.uid.ifBlank { UUID.randomUUID().toString() }, d.title, d.createdAt, d.updatedAt, d.durationMs, d.origin, d.app, d.language, d.audioPath?.takeIf(FileStore::isSafeRelative),
+    private fun meeting(d: MeetingDto) = Meeting(0, d.uid.ifBlank { UUID.randomUUID().toString() }, d.title, d.createdAt, d.updatedAt, d.durationMs, d.origin, d.app, d.language, d.audioPath?.takeIf { Meeting.ownsAudio(d.uid, it) },
         MeetingStatus.Ready, MeetingStep.Done, 0, null, d.speechModel, d.summary, d.summaryEdited, null, d.notes, d.names,
         d.lines.map { MeetingLine(it.id, it.startMs, it.endMs, it.speaker, it.text, it.language, it.mark) }, d.marks.map { MeetingMark(0, it.atMs, it.note) })
 

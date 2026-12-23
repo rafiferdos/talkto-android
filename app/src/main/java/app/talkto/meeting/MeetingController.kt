@@ -131,21 +131,24 @@ class MeetingController @Inject constructor(
             repo.setAudio(s.id, repo.get(s.id)?.audioPath, ms)
             repo.setProgress(s.id, MeetingStatus.Waiting, MeetingStep.Speakers)
             ended.value = s.id
-        } else { drop(s.id); if (keep) notice.value = MeetingNotice.TooShort }
+        } else { delete(s.id); if (keep) notice.value = MeetingNotice.TooShort }
         MeetingMic.busy = false
         _state.value = MeetingRecording.Idle
         work.get().recordingOver(s.id.takeIf { keep && ms >= MIN_MS })
         me?.cancel()
     }
 
-    private suspend fun drop(id: Long) { val p = repo.get(id)?.audioPath; repo.delete(id); p?.let { files.delete(listOf(it)) } }
-
     /** Deletes a meeting with its recording. */
     suspend fun delete(id: Long) {
-        val p = repo.get(id)?.audioPath
+        val m = repo.get(id) ?: return
         repo.delete(id)
-        if (p != null) files.delete(listOf(p, p.substringBeforeLast('.') + ".wav", p.substringBeforeLast('.') + ".work.wav"))
+        wipe(m)
     }
+
+    /** Removes every form of [m]'s recording: as recorded, made smaller, unpacked for work, and half-written ones. The queue calls it again for a meeting that was deleted while it was read. */
+    internal fun wipe(m: Meeting) { val own = stems(m); recordings().filter { f -> own.any { f.name.startsWith("$it.") } }.forEach { it.delete() } }
+    private fun stems(m: Meeting) = listOfNotNull(m.uid, m.audioPath?.substringAfterLast('/')?.substringBefore('.')).filter { it.isNotEmpty() }
+    private fun recordings() = files.resolve("meetings").listFiles().orEmpty()
 
     /** At the start of the app: recordings that never got their end are repaired and read like any other. */
     suspend fun recover() = door.withLock {
@@ -154,8 +157,11 @@ class MeetingController @Inject constructor(
             if (m.id == now) continue
             val f = m.audioPath?.let { files.resolve(it) }
             val ms = if (f?.isFile == true) runCatching { WavDisk.repair(f) }.getOrDefault(0) else 0
-            if (ms < MIN_MS) drop(m.id) else { repo.setAudio(m.id, m.audioPath, ms); repo.setProgress(m.id, MeetingStatus.Waiting, MeetingStep.Speakers) }
+            if (ms < MIN_MS) delete(m.id) else { repo.setAudio(m.id, m.audioPath, ms); repo.setProgress(m.id, MeetingStatus.Waiting, MeetingStep.Speakers) }
         }
+        // sound that belongs to no meeting any more: talkto was stopped between deleting a meeting and its last file
+        val known = repo.list().flatMap(::stems)
+        recordings().filter { f -> known.none { f.name.startsWith("$it.") } }.forEach { it.delete() }
     }
 
     companion object { const val MIN_MS = 3_000L }
