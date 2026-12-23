@@ -22,10 +22,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,12 +54,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.bubble.BubbleService
 import app.talkto.design.TalktoOrb
-import app.talkto.model.AutoPick
-import app.talkto.model.CleanupHardware
-import app.talkto.model.HardwareProfile
-import app.talkto.model.ModelCatalog
+import app.talkto.model.ModelSet
 import app.talkto.speech.ModelStore
+import app.talkto.ui.models.DownloadLine
 import app.talkto.ui.models.ModelDownloads
+import app.talkto.ui.models.ModelSetChoice
+import app.talkto.ui.models.ModelSetRow
+import app.talkto.ui.models.SetRow
+import app.talkto.ui.models.rememberDownloadGuard
 import app.talkto.ui.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -65,8 +69,9 @@ import javax.inject.Inject
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(val settings: SettingsRepository, val downloads: ModelDownloads, val store: ModelStore) : ViewModel() {
-    /** The speech model Auto would pick for this phone, among those this build can run. */
-    val recommended = ModelCatalog.find(AutoPick.speech(HardwareProfile(CleanupHardware.totalMb, 0), preferTone = true, language = settings.language))!!
+    private val choice = ModelSetChoice(store, settings, downloads)
+    fun sets() = choice.sets()
+    fun use(row: ModelSetRow) = choice.use(row)
 }
 
 /**
@@ -116,22 +121,27 @@ fun OnboardingScreen(onDone: () -> Unit, vm: OnboardingViewModel = hiltViewModel
     }
 }
 
+/** The sets of the Models page, the recommended one opened. The download goes on behind the next pages. */
 @Composable
 private fun ModelPage(vm: OnboardingViewModel, next: () -> Unit) {
-    val m = vm.recommended
-    val progress by vm.downloads.progress.collectAsStateWithLifecycle()
+    val batch by vm.downloads.batch.collectAsStateWithLifecycle()
     val errors by vm.downloads.errors.collectAsStateWithLifecycle()
     val changes by vm.downloads.changes.collectAsStateWithLifecycle()
-    val installed = remember(changes) { vm.store.isInstalled(m.id) }
-    val p = progress[m.id]
-    Page(stringResource(R.string.onboarding_model_title), stringResource(R.string.onboarding_model_body, m.name, if (m.downloadMb >= 1024) "%.1f GB".format(m.downloadMb / 1024.0) else "${m.downloadMb} MB"), { TalktoOrb({ 0f }, Modifier.size(120.dp), animate = p != null) }) {
-        if (p != null) { if (p >= 0) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        errors[m.id]?.let { Text(stringResource(R.string.models_failed, it), color = MaterialTheme.colorScheme.error) }
-        when {
-            installed -> { Text(stringResource(R.string.onboarding_model_ready, m.name), color = MaterialTheme.colorScheme.primary); Button({ vm.store.selected = m.id; next() }, Modifier.fillMaxWidth().testTag("onboarding-model-next")) { Text(stringResource(R.string.onboarding_next)) } }
-            p != null -> OutlinedButton({ vm.downloads.cancel(m.id) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.models_cancel)) }
-            else -> { Button({ vm.store.selected = m.id; vm.downloads.start(m.id) }, Modifier.fillMaxWidth().testTag("onboarding-download")) { Text(stringResource(R.string.models_download, if (m.downloadMb >= 1024) "%.1f GB".format(m.downloadMb / 1024.0) else "${m.downloadMb} MB")) }; TextButton(next) { Text(stringResource(R.string.onboarding_later)) } }
+    val chosen by vm.store.changes.collectAsStateWithLifecycle()
+    val sets = remember(changes, chosen) { vm.sets() }
+    var open by rememberSaveable { mutableStateOf<ModelSet?>(null) }
+    val shown = open ?: sets.firstOrNull { it.inUse }?.set ?: sets.first().set
+    val guard = rememberDownloadGuard()
+    Column(Modifier.fillMaxSize()) {
+        Text(stringResource(R.string.onboarding_model_title), Modifier.padding(top = 24.dp), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(R.string.onboarding_model_body), Modifier.padding(top = 10.dp, bottom = 10.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            for (r in sets) SetRow(r, shown == r.set, r.missing.firstNotNullOfOrNull { errors[it.id] }.takeIf { r.inUse }, batch != null, { open = r.set }) { guard(r.mbLeft) { vm.use(r) } }
         }
+        batch?.let { DownloadLine(it, vm.downloads::cancelAll, Modifier.padding(top = 8.dp)) }
+        val any = batch != null || sets.any { it.inUse }
+        if (any) Button(next, Modifier.fillMaxWidth().padding(top = 10.dp).testTag("onboarding-model-next")) { Text(stringResource(R.string.onboarding_next)) }
+        else TextButton(next, Modifier.fillMaxWidth().testTag("onboarding-model-later")) { Text(stringResource(R.string.onboarding_later)) }
     }
 }
 

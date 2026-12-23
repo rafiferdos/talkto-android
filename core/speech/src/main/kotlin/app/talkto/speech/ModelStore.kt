@@ -85,7 +85,7 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
 
     /** Bumped whenever the pick, the Auto profile or a download changes, so a screen showing "the model in use" can follow it instead of reading it once. */
     val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
-    fun touch() { changes.value++ }
+    fun touch() { settle(); changes.value++ }
 
     init {
         // 0.8: there is no default model any more. An install that already worked on the old default (never written, Kitten Small downloaded) keeps it, once:
@@ -94,12 +94,47 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
             prefs.edit().putBoolean("model_migrated", true).apply()
             if (!prefs.contains("model") && isInstalled(OLD_DEFAULT)) prefs.edit().putString("model", OLD_DEFAULT).apply()
         }
+        settle()
     }
+
+    /** The model chosen for Bangla, or null while [selected] is asked for Bangla too. */
+    val selectedBn: String? get() = prefs.getString("model_bn", null)?.takeIf { app.talkto.model.ModelCatalog.find(it) != null }
+
+    /**
+     * Chooses [id] for Bangla, or for English and every other language, and turns Auto off. A model that is still to be downloaded takes its place when it
+     * has arrived ([settle]); until then the one before it goes on working.
+     */
+    fun choose(id: String, bangla: Boolean) {
+        val key = if (bangla) "model_bn" else "model"
+        prefs.edit().putString("auto_profile", "manual").putString("${key}_next", id).apply()
+        touch()
+    }
+
+    /** What was chosen last, also when it is not on the phone yet. */
+    fun chosen(bangla: Boolean): String? = prefs.getString(if (bangla) "model_bn_next" else "model_next", null) ?: if (bangla) selectedBn else selected
+
+    private fun settle() {
+        for (key in listOf("model", "model_bn")) prefs.getString("${key}_next", null)?.let { if (isInstalled(it)) prefs.edit().putString(key, it).remove("${key}_next").apply() }
+    }
+
+    /** What is left to fetch of a pack of about [mb] MB, in bytes: half a download counts, and a packed one needs room to be unpacked. */
+    fun bytesLeft(engineId: String, mb: Int): Long {
+        val p = packs.firstOrNull { it.engineId == engineId } ?: return 0
+        if (isInstalled(engineId)) return 0
+        val have = File(root, p.folder).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+        return (mb * 1_048_576L * (if (p.archive != null) 3 else 1) - have).coerceAtLeast(0)
+    }
+    fun bytesFree(): Long = root.also { it.mkdirs() }.usableSpace
+
+    /** The downloads that were asked for and are not done, so they go on after Android ended the app. */
+    var queue: List<String>
+        get() = prefs.getString("download_queue", "")!!.split('\n').filter { id -> packs.any { it.engineId == id } }
+        set(v) { prefs.edit().putString("download_queue", v.joinToString("\n")).apply() }
 
     /** The speech model the user chose, or null when none was ever chosen (or its id is no longer in the catalogue). It is never guessed. */
     var selected: String?
         get() = prefs.getString("model", null)?.takeIf { app.talkto.model.ModelCatalog.find(it) != null }
-        set(v) { prefs.edit().apply { if (v == null) remove("model") else putString("model", v) }.apply(); touch() }
+        set(v) { prefs.edit().apply { if (v == null) remove("model") else putString("model", v); remove("model_next") }.apply(); touch() }
 
     /** "manual" (use [selected]), "quality" or "speed": Auto picks among the downloaded models each time you start recording. */
     var autoProfile: String
@@ -136,12 +171,13 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
     fun resolve(language: String = "en"): Pick {
         val profile = app.talkto.model.AutoProfile.of(autoProfile)
         // the usual case, without looking at the files of every model there is: this runs on the way from a tap to the microphone
-        if (profile == app.talkto.model.AutoProfile.Manual) selected?.let { if (isInstalled(it) && app.talkto.model.ModelCatalog.find(it)?.hears(language) == true) return Pick.Chosen(it) }
+        val own = if (language == "bn") selectedBn?.takeIf { isInstalled(it) } ?: selected ?: selectedBn else selected
+        if (profile == app.talkto.model.AutoProfile.Manual) own?.let { if (isInstalled(it) && app.talkto.model.ModelCatalog.find(it)?.hears(language) == true) return Pick.Chosen(it) }
         val installed = app.talkto.model.ModelCatalog.all.map { it.id }.filter { isInstalled(it) }.toSet()
         val speaks = { id: String -> app.talkto.model.ModelCatalog.find(id)?.hears(language) != false }
         val auto = app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed, phone = measures())?.takeIf(speaks)   // null for Manual
         if (auto != null) return Pick.Auto(auto, profile)
-        val pick = selected
+        val pick = own
         if (pick == null) return Pick.None(Pick.Reason.NotChosen)
         if (pick !in installed) return Pick.None(Pick.Reason.Deleted, pick)
         if (speaks(pick)) return Pick.Chosen(pick)

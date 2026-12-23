@@ -103,6 +103,21 @@ class ModelStoreTest {
         assertEquals(ModelStore.Pick.Chosen("kitten-asr-small-enhanced"), store.resolve("en"))
     }
 
+    @Test fun Bangla_has_its_own_model_and_a_choice_waits_for_its_download() {   // 1.1
+        context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val store = ModelStore(context, root)
+        install(store, "kitten-asr-small-enhanced"); install(store, "indic-bn")
+        store.choose("kitten-asr-small-enhanced", bangla = false); store.choose("indic-bn", bangla = true)
+        assertEquals(ModelStore.Pick.Chosen("kitten-asr-small-enhanced"), store.resolve("en")); assertEquals(ModelStore.Pick.Chosen("indic-bn"), store.resolve("bn"))
+        store.choose("parakeet-v2", bangla = false)
+        assertEquals("not on the phone yet: the old one goes on", "kitten-asr-small-enhanced", store.active("en")); assertEquals("parakeet-v2", store.chosen(false))
+        install(store, "parakeet-v2")
+        assertEquals("also when the app was closed in between", "parakeet-v2", ModelStore(context, root).active("en"))
+        store.remove("indic-bn")
+        assertEquals(ModelStore.Pick.None(ModelStore.Pick.Reason.Language, "parakeet-v2"), store.resolve("bn"))
+        assertEquals(ModelStore.Pick.Chosen("parakeet-v2"), store.resolve("en"))
+    }
+
     @Test fun an_install_that_worked_on_the_old_default_keeps_it_once() {
         val prefs = context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE)
         prefs.edit().clear().commit()

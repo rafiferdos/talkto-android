@@ -74,7 +74,7 @@ fun NotetakerSettings(
                 if (!waiting.working) OutlinedButton(onRunNow, Modifier.testTag("notetaker-run-now")) { Text(stringResource(R.string.meeting_run_now)) }
             }
         }
-        if (needs.missing.isNotEmpty()) Group(stringResource(R.string.meeting_set_models)) { MissingModels(needs, onDownload) }
+        if (needs.missing.isNotEmpty()) Group(stringResource(R.string.meeting_set_models)) { MissingModels(needs, onDownload, onModels = onModels) }
         Group(stringResource(R.string.meeting_set_language)) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 LanguageChoice(s.meetingLanguage) { s.meetingLanguage = it }

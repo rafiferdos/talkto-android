@@ -48,9 +48,9 @@ class CleanupService @Inject constructor(private val settings: SettingsRepositor
     val gpuBlocked: Boolean get() = lite?.gpuBlocked == true
     private val lite: LiteRtCleanup? get() = (local as? RoutingLocalCleanup)?.lite
 
-    /** The model the user chose, or what "Auto" resolves to: the best downloaded model that fits this phone; the best fit overall when none is downloaded. */
+    /** The model the user chose (while it is still being downloaded, one that is already here), or what "Auto" resolves to: the best downloaded model that fits this phone; the best fit overall when none is downloaded. */
     fun model(totalMb: Int): CleanupModel =
-        CleanupModels.find(settings.cleanupModel) ?: installedAuto(totalMb) ?: CleanupModels.pick(totalMb, settings.language)
+        CleanupModels.find(settings.cleanupModel).let { own -> own?.takeIf { store.isInstalled(CleanupPacks.idOf(it)) } ?: installedAuto(totalMb) ?: own ?: CleanupModels.pick(totalMb, settings.language) }
 
     private fun installedAuto(totalMb: Int): CleanupModel? =
         CleanupModels.pickInstalled(totalMb, settings.language, CleanupModels.all.map { it.id }.filter { store.isInstalled(CleanupPacks.idOf(CleanupModels.find(it)!!)) }.toSet())

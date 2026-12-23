@@ -142,8 +142,25 @@ class MeetingProcessorTest {
 
     @Test fun a_model_that_never_fits_is_not_waited_for() = runBlocking {
         app.talkto.model.CleanupHardware.totalMb = 7850; f.installAll(); f.install("cleanup:gemma4:e4b"); val id = meeting()
-        assertNull(f.models.better()); assertTrue(f.models.jobs().single { it.packId == "cleanup:gemma4:e4b" }.tooBig)
+        assertNull(f.models.better()); assertFalse(f.models.fits(app.talkto.model.CleanupModels.find("gemma4:e4b")!!))
         assertTrue(f.work.drain()); assertEquals(MeetingStep.Done, f.repo.get(id)!!.step)
+    }
+
+    @Test fun without_a_writing_model_the_words_stay_and_nobody_is_told_that_no_one_spoke() = runBlocking {   // 1.1
+        f.install(app.talkto.speech.SpeakerPacks.ID, "parakeet-v2"); f.settings.meetingLanguage = "en"; val id = meeting()
+        assertTrue(f.work.drain()); val m = f.repo.get(id)!!
+        assertEquals(MeetingStep.Done, m.step); assertNull(m.summary); assertTrue(m.lines.any { !it.text.isNullOrBlank() })
+        assertFalse(app.talkto.ui.meeting.unheard(m)); assertFalse("the list has no transcript to look at", app.talkto.ui.meeting.unheard(f.repo.list().single { it.id == id }))
+    }
+
+    @Test fun the_models_chosen_for_dictation_are_the_ones_a_meeting_asks_for() {   // 1.1
+        f.settings.cleanupModel = "auto"
+        assertEquals(listOf("speakers", "parakeet-v2", "indic-bn", "whisper-tiny", "cleanup:gemma4:e2b"), f.models.wanted("mix").map { it.packId })
+        f.store.choose("whisper-turbo", false); f.store.choose("fastconformer-bn", true); f.settings.cleanupModel = "gemma4:e4b"
+        assertEquals(listOf("speakers", "whisper-turbo", "fastconformer-bn", "whisper-tiny", "cleanup:gemma4:e4b"), f.models.wanted("mix").map { it.packId })
+        app.talkto.model.CleanupHardware.totalMb = 4096
+        assertEquals("a phone that can never run it is not asked to download it", listOf("speakers", "whisper-turbo"), f.models.wanted("en").map { it.packId })
+        f.settings.cleanupModel = "auto"
     }
 
     @Test fun a_meeting_that_ends_during_a_question_is_read_after_it() = runBlocking {

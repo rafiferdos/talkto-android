@@ -17,51 +17,17 @@ import app.talkto.model.ModelSections
 import app.talkto.speech.CleanupPacks
 import app.talkto.speech.ModelStore
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import javax.inject.Singleton
-
-/** Downloads run in the app's own scope so leaving the screen does not stop them; killing the process pauses them (the `.part` files stay). */
-@Singleton
-class ModelDownloads @Inject constructor(private val store: ModelStore) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val jobs = HashMap<String, Job>()
-    /** 0..1 per model being downloaded; -1 while the size is unknown. */
-    val progress = MutableStateFlow<Map<String, Float>>(emptyMap())
-    val errors = MutableStateFlow<Map<String, String>>(emptyMap())
-    val changes = MutableStateFlow(0)
-
-    @Synchronized fun start(id: String) {
-        if (jobs[id]?.isActive == true) return
-        errors.update { it - id }
-        jobs[id] = scope.launch {
-            try {
-                progress.update { it + (id to -1f) }
-                store.download(id).collect { p -> progress.update { it + (id to if (p.total > 0) p.done.toFloat() / p.total else -1f) } }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { errors.update { it + (id to (e.message ?: "unknown error")) } }
-            finally { progress.update { it - id }; changes.update { it + 1 }; store.touch() }
-        }
-    }
-
-    @Synchronized fun cancel(id: String) { jobs[id]?.cancel() }
-    fun remove(id: String) { cancel(id); store.remove(id); changes.update { it + 1 } }
-}
 
 data class CleanupRow(val model: CleanupModel, val installed: Boolean, val progress: Float?, val error: String?, val chosen: Boolean, val auto: Boolean)
-
-/** One model of the Notetaker and what it does there ([job] is a string resource). */
-data class MeetingModelRow(val job: Int, val packId: String, val name: String, val mb: Int, val installed: Boolean, val progress: Float?, val error: String?, val tooBig: Boolean)
 
 /** One card on the Models page: the model, where it stands, and its three meters (accuracy, speed, size) for the language the page is showing. */
 data class ModelRow(
@@ -82,8 +48,8 @@ class ModelsViewModel @Inject constructor(
     private val store: ModelStore, private val downloads: ModelDownloads,
     private val settings: app.talkto.ui.settings.SettingsRepository, private val measuring: app.talkto.speech.ModelMeasuring,
 ) : ViewModel() {
-    /** The speech model Auto would pick for this phone and the language in Settings (it gets the filled download button). */
-    val recommendedId: String = app.talkto.model.AutoPick.speech(HardwareProfile(CleanupHardware.totalMb, 0), true, settings.language)
+    /** The speech model of the recommended set for the language in Settings (it gets the filled download button). */
+    val recommendedId: String get() = app.talkto.model.ModelSet.recommended(CleanupHardware.totalMb, settings.language).let { if (settings.language == "bn") it.bangla else it.english }
     /** 0 = speech models, 1 = cleanup models. */
     val tab = MutableStateFlow(0)
     val language = MutableStateFlow(ModelLanguage.of(settings.language))
@@ -94,11 +60,19 @@ class ModelsViewModel @Inject constructor(
         val auto = CleanupModels.pick(CleanupHardware.totalMb, settings.language).id
         CleanupModels.all.filter { it.offered(CleanupHardware.totalMb) || choice == it.id }.map { m -> val id = CleanupPacks.idOf(m); CleanupRow(m, store.isInstalled(id), prog[id], err[id], choice == m.id, m.id == auto) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    private val meeting = app.talkto.meeting.MeetingModels(store, settings)
-    /** What the Notetaker uses, one row per job. */
-    val meetingRows: StateFlow<List<MeetingModelRow>> = combine(downloads.progress, downloads.errors, downloads.changes, store.changes) { prog, err, _, _ ->
-        meeting.jobs().map { j -> MeetingModelRow(j.job, j.packId, j.name, j.mb, store.isInstalled(j.packId), prog[j.packId], err[j.packId], j.tooBig) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val choice = ModelSetChoice(store, settings, downloads)
+    /** The front page: the sets, the three choices and the Notetaker's helpers. */
+    data class Front(val sets: List<ModelSetRow>, val jobs: List<ModelJobRow>, val helpers: List<ModelPart>, val language: String)
+    val front: StateFlow<Front?> = combine(downloads.changes, store.changes, cleanupChoice) { _, _, _ -> Front(choice.sets(), choice.jobs(), choice.helpers(), settings.language) }
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val batch = downloads.batch
+    val errors = downloads.errors
+    fun use(row: ModelSetRow) { choice.use(row); cleanupChoice.value = settings.cleanupModel }
+    fun use(p: ModelPart) { choice.use(p); cleanupChoice.value = settings.cleanupModel }
+    fun cancelAll() = downloads.cancelAll()
+    /** The long list of every model, behind the front page. */
+    val all = MutableStateFlow(false)
 
     fun downloadCleanup(m: CleanupModel) = downloads.start(CleanupPacks.idOf(m))
     fun cancelCleanup(m: CleanupModel) = downloads.cancel(CleanupPacks.idOf(m))
@@ -157,7 +131,7 @@ class ModelsViewModel @Inject constructor(
     fun cancel(id: String) = downloads.cancel(id)
     fun remove(id: String) { downloads.remove(id) }
     /** Choosing a model turns Auto off: with Auto on the pick would be ignored and the page would say one thing while recordings did another. */
-    fun use(id: String) { store.autoProfile = "manual"; store.selected = id }
+    fun use(id: String) { val m = ModelCatalog.find(id); store.choose(id, bangla = m?.bangla == true && (!m.english || settings.language == "bn")) }
     /** The banner's action: stop letting Auto choose. If nothing of the user's own was ever chosen, the model Auto is using becomes the choice. */
     fun useOwnChoice() {
         val now = (store.resolve(settings.language) as? app.talkto.speech.ModelStore.Pick.Auto)?.id

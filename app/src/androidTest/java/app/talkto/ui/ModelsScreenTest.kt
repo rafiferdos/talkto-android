@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -47,20 +48,26 @@ class ModelsScreenTest {
     private val profileBefore = store.autoProfile
     private val languageBefore = settings.language
 
+    private val prefs = fx.context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE)
+    private val prefsBefore = HashMap(prefs.all)
+    private val writerBefore = settings.cleanupModel
+    private val memoryBefore = app.talkto.model.CleanupHardware.totalMb
     @Before fun manual() { store.autoProfile = "manual" }
 
-    @After fun tearDown() { store.selected = selectedBefore; store.autoProfile = profileBefore; settings.language = languageBefore; fx.close(); root.deleteRecursively() }
+    @After fun tearDown() {
+        store.selected = selectedBefore; store.autoProfile = profileBefore; settings.language = languageBefore; settings.cleanupModel = writerBefore; app.talkto.model.CleanupHardware.totalMb = memoryBefore
+        prefs.edit().apply { for (k in listOf("model_bn", "model_bn_next", "model_next", "download_queue")) (prefsBefore[k] as String?).let { if (it == null) remove(k) else putString(k, it) } }.commit(); fx.close(); root.deleteRecursively() }
 
     private fun install(id: String) {
         val pack = (KittenPacks.all + SherpaPacks.all).first { it.engineId == id }
         for (name in pack.sha256.keys) File(store.packDir(id)!!, name).apply { parentFile!!.mkdirs(); writeText("stand-in") }
     }
 
-    private fun show(language: String = "en") {
+    private fun show(language: String = "en", all: Boolean = true) {
         settings.language = language
-        val vm = ModelsViewModel(store, downloads, settings, ModelMeasuring(fx.context, store, FakeSpeechEngine()))
+        val vm = ModelsViewModel(store, downloads, settings, ModelMeasuring(fx.context, store, FakeSpeechEngine())).also { it.all.value = all }
         compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { CompositionLocalProvider(LocalReducedMotion provides true) { ModelsScreen(onBack = {}, vm = vm) } } }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("models-kind")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(if (all) "models-kind" else "set-everyday")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun scrollTo(tag: String) { compose.onNodeWithTag("models-list").performScrollToNode(hasTestTag(tag)) }
@@ -282,4 +289,49 @@ class ModelsScreenTest {
         compose.onNodeWithTag("models-list").performScrollToNode(hasTestTag("cleanup-model-gemma4:e2b"))
         assertTrue(exists("cleanup-model-gemma4:e2b"))
     }
+
+    // ---- 1.1: the sets
+
+    private fun tap(tag: String) { compose.onNodeWithTag("models-front").performScrollToNode(hasTestTag(tag)); compose.onNodeWithTag(tag).performClick() }
+    private val everyday = listOf("parakeet-v2", "indic-bn", "whisper-tiny")
+
+    @Test fun one_tap_on_a_set_that_is_here_chooses_every_model() {
+        app.talkto.model.CleanupHardware.totalMb = 3_500   // too little memory for the writing model, which would be a real download
+        everyday.forEach(::install); installSpeakers(); store.selected = "kitten-asr-small-enhanced"
+        show(all = false)
+        tap("set-open-everyday"); compose.waitUntil(3_000) { exists("set-use-everyday") }; tap("set-use-everyday")
+        compose.waitUntil(3_000) { store.active("en") == "parakeet-v2" && store.active("bn") == "indic-bn" }
+        compose.waitUntil(3_000) { runCatching { compose.onNodeWithTag("set-note-everyday", useUnmergedTree = true).assertTextEquals("In use") }.isSuccess }
+        assertEquals("nothing was downloaded", emptyMap<String, Float>(), downloads.progress.value)
+    }
+
+    @Test fun only_sets_this_phone_can_run_are_offered() {
+        app.talkto.model.CleanupHardware.totalMb = 16_000; show(all = false)
+        assertTrue(exists("set-biggest")); compose.onNodeWithTag("set-note-everyday", useUnmergedTree = true).assertTextEquals("Recommended for this phone")
+        app.talkto.model.CleanupHardware.totalMb = 7_500; store.touch(); compose.waitUntil(3_000) { !exists("set-biggest") }
+        app.talkto.model.CleanupHardware.totalMb = 2_500; store.touch(); compose.waitUntil(3_000) { !exists("set-many") }
+        assertTrue(exists("set-light"))
+    }
+
+    @Test fun one_model_is_changed_from_a_short_list_without_touching_the_others() {
+        install("parakeet-v2"); install("kitten-asr-small-enhanced"); install("indic-bn"); store.choose("parakeet-v2", false); store.choose("indic-bn", true)
+        show(all = false)
+        tap("job-english"); compose.waitUntil(3_000) { exists("job-sheet") }
+        assertTrue("the Notetaker's helper is never offered for dictation", !exists("job-pick-whisper-tiny"))
+        compose.onNodeWithTag("job-pick-kitten-asr-small-enhanced").performClick()
+        compose.waitUntil(3_000) { store.active("en") == "kitten-asr-small-enhanced" }; assertEquals("indic-bn", store.active("bn"))
+        compose.waitUntil(3_000) { runCatching { compose.onNodeWithTag("job-name-english", useUnmergedTree = true).assertTextEquals("Kitten Small") }.isSuccess }
+    }
+
+    @Test fun with_Auto_detect_an_English_only_model_is_called_that() {
+        install("parakeet-v2"); store.choose("parakeet-v2", false); show("auto", all = false)
+        compose.onNodeWithTag("models-front").performScrollToNode(hasTestTag("models-auto-note")); compose.onNodeWithTag("models-auto-note").assertTextContains("Parakeet v2 hears only English", substring = true)
+    }
+
+    @Test fun the_long_list_opens_from_the_front_and_goes_back_to_it() {
+        show(all = false); tap("models-all"); compose.waitUntil(3_000) { exists("models-kind") }
+        compose.onNodeWithContentDescription("Navigate back").performClick(); compose.waitUntil(3_000) { exists("models-front") }
+    }
+
+    private fun installSpeakers() { for (name in app.talkto.speech.SpeakerPacks.all.single().sha256.keys) File(store.packDir("speakers")!!, name).apply { parentFile!!.mkdirs(); writeText("stand-in") } }
 }

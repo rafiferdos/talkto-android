@@ -164,7 +164,7 @@ class MeetingProcessor @Inject constructor(
                 onProgress(MeetingStep.Words, 1f - (repoLeft(m.id).toFloat() / total))
             }
         }
-        used?.let { repo.setSpeechModel(m.id, it) }
+        used?.takeIf { repo.get(m.id)?.lines.orEmpty().any { !it.text.isNullOrBlank() } }?.let { repo.setSpeechModel(m.id, it) }   // none: nobody was heard
         engine.unload()
         return MeetingStep.Summary
     }

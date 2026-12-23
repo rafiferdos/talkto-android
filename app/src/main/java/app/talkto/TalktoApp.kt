@@ -11,6 +11,7 @@ import javax.inject.Inject
 class TalktoApp : Application() {
     override fun onCreate() {
         super.onCreate(); Shortcuts.publish(this)
+        downloads.keepAlive = { app.talkto.ui.models.DownloadKeeper.start(this) }
         // The model module cannot ask Android for the phone's memory; cleanup and the Auto picks read it from here.
         val mem = android.app.ActivityManager.MemoryInfo().also { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }
         app.talkto.model.CleanupHardware.totalMb = (mem.totalMem / 1_048_576L).toInt()
@@ -18,6 +19,7 @@ class TalktoApp : Application() {
     }
 
     @Inject lateinit var engine: SpeechEngine
+    @Inject lateinit var downloads: app.talkto.ui.models.ModelDownloads
     @Inject lateinit var meetings: app.talkto.meeting.MeetingWork
 
     /** A loaded speech model is 1.6 GB or more: give it back as soon as the system asks for memory. */

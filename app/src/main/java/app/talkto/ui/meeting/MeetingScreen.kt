@@ -119,7 +119,7 @@ import java.time.format.FormatStyle
 /** Everything the page can do; the defaults let a test draw it with only what it checks. */
 class MeetingActions(
     val onTitle: (String) -> Unit = {}, val onNotes: (String) -> Unit = {}, val onRunNow: () -> Unit = {}, val onDownload: () -> Unit = {}, val onOffer: (Boolean) -> Unit = {},
-    val onLine: (MeetingLine) -> Unit = {}, val onItem: (Int) -> Unit = {}, val onSentence: (Int) -> Unit = {}, val onSpeaker: (Int) -> Unit = {}, val onTasks: () -> Unit = {}, val onDeleteMark: (Long) -> Unit = {},
+    val onLine: (MeetingLine) -> Unit = {}, val onItem: (Int) -> Unit = {}, val onSentence: (Int) -> Unit = {}, val onSpeaker: (Int) -> Unit = {}, val onTasks: () -> Unit = {}, val onDeleteMark: (Long) -> Unit = {}, val onModels: (() -> Unit)? = null,
 )
 
 private sealed interface Sheet { data class Line(val id: Long) : Sheet; data class Item(val index: Int) : Sheet; data class Sentence(val index: Int) : Sheet; data class Speaker(val speaker: Int) : Sheet; data object Tasks : Sheet; data object Ask : Sheet; data object Delete : Sheet }
@@ -153,7 +153,7 @@ private fun Page(m: Meeting, vm: MeetingViewModel, onBack: () -> Unit, onModels:
     LaunchedEffect(added) { if (tasksMade != null) { android.widget.Toast.makeText(context, tasksMade, android.widget.Toast.LENGTH_SHORT).show(); vm.added.value = null } }
     MeetingContent(
         m, statusText(m, now, waiting), now?.takeIf { it.id == m.id }?.progress, needs, file, onBack,
-        MeetingActions(vm::title, vm::notes, vm::runNow, vm::download, vm::answerOffer, { sheet = Sheet.Line(it.id) }, { sheet = Sheet.Item(it) }, { sheet = Sheet.Sentence(it) }, { sheet = Sheet.Speaker(it) }, { sheet = Sheet.Tasks }, vm::deleteMark),
+        MeetingActions(vm::title, vm::notes, vm::runNow, vm::download, vm::answerOffer, { sheet = Sheet.Line(it.id) }, { sheet = Sheet.Item(it) }, { sheet = Sheet.Sentence(it) }, { sheet = Sheet.Speaker(it) }, { sheet = Sheet.Tasks }, vm::deleteMark, onModels),
         menu = { close ->
             @Composable fun entry(label: String, tag: String, go: () -> Unit) = DropdownMenuItem({ Text(label) }, { close(); go() }, Modifier.testTag(tag))
             entry(stringResource(R.string.meeting_share), "meeting-share") { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, name).putExtra(Intent.EXTRA_TEXT, markdown), null)) }
@@ -249,7 +249,7 @@ fun MeetingContent(
                 if (progress == null && !unheard(m)) OutlinedButton(act.onRunNow, Modifier.testTag("meeting-run-now")) { Text(stringResource(if (m.status == MeetingStatus.Failed) R.string.meeting_try_again else R.string.meeting_run_now)) }
             }
             if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
-            if (m.summary == null) MissingModels(needs, act.onDownload)
+            if (m.summary == null) MissingModels(needs, act.onDownload, onModels = act.onModels)
         }
     }
     m.offer?.let { add("offer") {

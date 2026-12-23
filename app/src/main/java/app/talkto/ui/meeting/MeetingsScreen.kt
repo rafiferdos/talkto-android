@@ -33,6 +33,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +80,7 @@ import app.talkto.model.MeetingStatus
 import app.talkto.model.MeetingStep
 import app.talkto.model.MeetingWait
 import app.talkto.ui.home.dayLabel
+import app.talkto.ui.models.rememberDownloadGuard
 import app.talkto.ui.voice.rememberVoiceStarter
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Settings2
@@ -106,7 +108,8 @@ fun failText(error: String?): String = when (error) {
 }
 
 /** Finished with nothing written down: nobody was heard. */
-fun unheard(m: Meeting) = m.status == MeetingStatus.Ready && m.step == MeetingStep.Done && m.summary == null
+fun unheard(m: Meeting) = noSummary(m) && m.speechModel == null
+private fun noSummary(m: Meeting) = m.status == MeetingStatus.Ready && m.step == MeetingStep.Done && m.summary == null
 
 /** One line saying where the work on [m] stands, or null when there is nothing to say. */
 @Composable
@@ -115,6 +118,7 @@ fun statusText(m: Meeting, now: MeetingWork.Now?, waiting: Map<Long, MeetingWait
     m.status == MeetingStatus.Failed -> failText(m.error)
     now?.id == m.id -> stringResource(MeetingService.stepText(now.step)) + if (now.progress > 0f) "  ${(now.progress * 100).toInt()} %" else ""
     unheard(m) -> stringResource(if (m.origin == "call") R.string.meeting_unheard_call else R.string.meeting_unheard)
+    noSummary(m) -> stringResource(R.string.meeting_no_summary)
     m.status == MeetingStatus.Ready -> null
     else -> waiting[m.id]?.let { waitText(it) } ?: stringResource(R.string.meeting_wait_soon)
 }
@@ -122,7 +126,7 @@ fun statusText(m: Meeting, now: MeetingWork.Now?, waiting: Map<Long, MeetingWait
 /** The Notetaker: every meeting by day, the one being recorded on top, and the button that records a new one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MeetingsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onSettings: () -> Unit, vm: MeetingsViewModel = hiltViewModel()) {
+fun MeetingsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onSettings: () -> Unit, onModels: (() -> Unit)? = null, vm: MeetingsViewModel = hiltViewModel()) {
     val meetings by vm.meetings.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
@@ -137,7 +141,7 @@ fun MeetingsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onSettings: () ->
     LaunchedEffect(recording, wants) { (recording as? MeetingRecording.On)?.let { if (wants) { wants = false; onOpen(it.id) } } }
     MeetingsContent(meetings, query, { vm.query.value = it }, now, waiting, recording, { asking = true }, onOpen, onBack, onSettings)
     if (asking) ModalBottomSheet({ asking = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        StartMeeting(language, vm::speak, needs, { vm.download() }, { vm.cancelDownload() }) { asking = false; start() }
+        StartMeeting(language, vm::speak, needs, { vm.download() }, { vm.cancelDownload() }, onModels?.let { go -> { asking = false; go() } }) { asking = false; start() }
     }
 }
 
@@ -218,12 +222,12 @@ private fun KindCount(paper: Paper, k: LineKind, n: Int) {
 /** Before a recording: the language, what is still missing, and the reminder to tell the others. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StartMeeting(language: String, onLanguage: (String) -> Unit, needs: MeetingNeeds, onDownload: () -> Unit, onCancel: () -> Unit, onStart: () -> Unit) {
+fun StartMeeting(language: String, onLanguage: (String) -> Unit, needs: MeetingNeeds, onDownload: () -> Unit, onCancel: () -> Unit, onModels: (() -> Unit)? = null, onStart: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp).testTag("meeting-start-sheet"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(R.string.meeting_record), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
         LanguageChoice(language, onLanguage)
         Text(stringResource(R.string.meeting_start_tip), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MissingModels(needs, onDownload, onCancel)
+        MissingModels(needs, onDownload, onCancel, onModels)
         Button(onStart, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("meeting-start")) { Text(stringResource(R.string.meeting_start), style = MaterialTheme.typography.titleMedium) }
     }
 }
@@ -240,20 +244,24 @@ fun LanguageChoice(language: String, onLanguage: (String) -> Unit) {
 
 /** What is not downloaded yet, with one button for all of it. Recording works without; the reading waits for it. */
 @Composable
-fun MissingModels(needs: MeetingNeeds, onDownload: () -> Unit, onCancel: (() -> Unit)? = null) {
+fun MissingModels(needs: MeetingNeeds, onDownload: () -> Unit, onCancel: (() -> Unit)? = null, onModels: (() -> Unit)? = null) {
     if (needs.missing.isEmpty()) return
-    val scheme = MaterialTheme.colorScheme
+    val scheme = MaterialTheme.colorScheme; val guard = rememberDownloadGuard()
     Column(Modifier.fillMaxWidth().testTag("meeting-missing"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(color = ruleColor())
         Text(stringResource(R.string.meeting_missing), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium)
         for (w in needs.missing) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(w.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium); Text(sizeText(w.mb), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+            Column(Modifier.weight(1f)) { Text(w.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium); Text(stringResource(w.job), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }; Text(sizeText(w.mb), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
         }
         needs.error?.let { Text(stringResource(R.string.meeting_download_failed, it), style = MaterialTheme.typography.bodySmall, color = scheme.error) }
         if (needs.progress != null) {
             LinearProgressIndicator({ needs.progress }, Modifier.fillMaxWidth())
             if (onCancel != null) OutlinedButton(onCancel) { Text(stringResource(R.string.tasks_settings_cancel)) }
-        } else OutlinedButton(onDownload, Modifier.testTag("meeting-download")) { Text(stringResource(R.string.meeting_download, sizeText(needs.missing.sumOf { it.mb }))) }
+        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val mb = needs.missing.sumOf { it.mb }
+            OutlinedButton({ guard(mb, onDownload) }, Modifier.testTag("meeting-download")) { Text(stringResource(R.string.meeting_download, sizeText(mb))) }
+            if (onModels != null) TextButton(onModels, Modifier.testTag("meeting-other-models")) { Text(stringResource(R.string.meeting_other_models)) }
+        }
     }
 }
 

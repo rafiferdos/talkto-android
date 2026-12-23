@@ -47,10 +47,9 @@ import javax.inject.Inject
 /** The models a meeting needs that are not on the phone, and how far their download is (0..1, null when none runs). */
 data class MeetingNeeds(val missing: List<MeetingModels.Wanted> = emptyList(), val progress: Float? = null, val error: String? = null)
 
-internal fun needs(models: MeetingModels, downloads: ModelDownloads, language: () -> String) = combine(downloads.changes, downloads.progress, downloads.errors) { _, progress, errors ->
+internal fun needs(models: MeetingModels, downloads: ModelDownloads, language: () -> String) = combine(downloads.changes, models.changes, downloads.batch, downloads.errors) { _, _, batch, errors ->
     val missing = models.wanted(language()).filter { !it.installed }
-    val running = missing.filter { it.packId in progress }
-    MeetingNeeds(missing, if (running.isEmpty()) null else running.sumOf { it.mb * progress.getValue(it.packId).coerceAtLeast(0f).toDouble() }.toFloat() / missing.sumOf { it.mb }, missing.firstNotNullOfOrNull { errors[it.packId] })
+    MeetingNeeds(missing, batch?.takeIf { b -> missing.any { it.packId in b.ids } }?.at, missing.firstNotNullOfOrNull { errors[it.packId] })
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -68,7 +67,7 @@ class MeetingsViewModel @Inject constructor(
     val needs: StateFlow<MeetingNeeds> = combine(needs(models, downloads) { settings.meetingLanguage }, language) { n, _ -> n.copy(missing = models.wanted().filter { !it.installed }) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MeetingNeeds())
 
     fun speak(l: String) { settings.meetingLanguage = l; language.value = l }
-    fun download() = needs.value.missing.forEach { downloads.start(it.packId) }
+    fun download() = downloads.start(needs.value.missing.map { it.packId })
     fun cancelDownload() = needs.value.missing.forEach { downloads.cancel(it.packId) }
     fun record() = controller.requestStart(MeetingController.Plan(language = settings.meetingLanguage))
 }
@@ -95,7 +94,7 @@ class MeetingViewModel @Inject constructor(
     fun file(m: Meeting) = m.audioPath?.let { files.resolve(it) }
     fun runNow() = work.runNow(id)
     fun again(step: MeetingStep) = work.again(id, step)
-    fun download() = needs.value.missing.forEach { downloads.start(it.packId) }
+    fun download() = downloads.start(needs.value.missing.map { it.packId })
     private val typing = Mutex()
     /** Saved with every letter and in order, also when the page is left right after the last one. */
     private fun typed(save: suspend () -> Unit) = go { withContext(NonCancellable) { typing.withLock { save() } } }

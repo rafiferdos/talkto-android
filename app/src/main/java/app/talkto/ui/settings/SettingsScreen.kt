@@ -95,7 +95,7 @@ class SettingsViewModel @Inject constructor(
     val meetingNeeds = kotlinx.coroutines.flow.combine(app.talkto.ui.meeting.needs(meetingModels, downloads) { settings.meetingLanguage }, settings.meetingChanges) { n, _ -> n.copy(missing = meetingModels.wanted().filter { !it.installed }) }
     val meetingWaiting = kotlinx.coroutines.flow.combine(meetings.observeUnfinished(), work.waiting, work.now) { left, why, now -> NotetakerWaiting(left.size, left.firstNotNullOfOrNull { why[it.id] }, now != null) }
     fun runMeetings() { viewModelScope.launch { meetings.unfinished().forEach { work.runNow(it.id) } } }
-    fun downloadMeetingModels() = meetingModels.wanted().filter { !it.installed }.forEach { downloads.start(it.packId) }
+    fun downloadMeetingModels() = downloads.start(meetingModels.wanted().filter { !it.installed }.map { it.packId })
 }
 
 /** The ten categories of the top level. Every old group lives on exactly one page: Appearance (mode, theme, colour, animation), Voice (language, speed, microphone), Bubble (bubble, keep alive), Privacy (export, privacy). */

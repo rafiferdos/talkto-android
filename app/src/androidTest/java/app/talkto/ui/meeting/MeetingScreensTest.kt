@@ -184,7 +184,7 @@ class MeetingScreensTest {
         val m = MeetingFixture.sample().copy(status = MeetingStatus.Recording, summary = null, lines = emptyList(), app = "WhatsApp")
         show { when (step) {
             0 -> MeetingsContent(emptyList(), "", {}, null, emptyMap(), MeetingRecording.Idle, {}, {}, {}, {})
-            1 -> androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) { StartMeeting(language, { language = it }, MeetingNeeds(f.models.wanted("mix")), {}, {}, {}) }
+            1 -> androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) { StartMeeting(language, { language = it }, MeetingNeeds(f.models.wanted("mix")), {}, {}, {}, {}) }
             else -> RecordingPage(m, MeetingRecording.On(7, 754, silenced = step == 3), { 0.5f }, {}, { marks += it }, {}, {}, {}, {}, {})
         } }
         shot("empty"); step = 1; shot("start"); compose.onNodeWithTag("meeting-language-bn").performClick(); assertEquals("bn", language)

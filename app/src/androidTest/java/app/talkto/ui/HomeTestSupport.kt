@@ -50,7 +50,14 @@ class HomeFixture {
     }
 
     /** Also writes the settings a test has just put back: the test process ends before the usual delayed write, and the app would keep the test's values. */
-    fun close() { for (p in listOf("settings", "speech")) context.getSharedPreferences(p, Context.MODE_PRIVATE).edit().commit(); files.resolve("x").parentFile?.deleteRecursively() }
+    /** The phone's own choices, as they were before the test: whatever it set, chose or queued is put back, also when it failed half-way. */
+    private val kept = listOf("settings", "speech").associateWith { HashMap(context.getSharedPreferences(it, Context.MODE_PRIVATE).all) }
+    @Suppress("UNCHECKED_CAST")
+    fun close() {
+        for ((p, all) in kept) context.getSharedPreferences(p, Context.MODE_PRIVATE).edit().clear().apply {
+            for ((k, v) in all) when (v) { is String -> putString(k, v); is Int -> putInt(k, v); is Boolean -> putBoolean(k, v); is Long -> putLong(k, v); is Float -> putFloat(k, v); is Set<*> -> putStringSet(k, v as Set<String>) }
+        }.commit()
+        files.resolve("x").parentFile?.deleteRecursively() }
 }
 
 fun ComposeContentTestRule.waitForText(text: String, timeoutMs: Long = 5_000) =

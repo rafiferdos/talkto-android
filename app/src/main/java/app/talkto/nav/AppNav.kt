@@ -157,7 +157,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
         ) { entry ->
             app.talkto.ui.tasks.TasksRoute(onBack = { back() }, openTask = entry.arguments?.getLong("open") ?: 0L)
         }
-        composable(Routes.MEETINGS) { app.talkto.ui.meeting.MeetingsScreen(onBack = { back() }, onOpen = { nav.navigate(Routes.meeting(it)) { launchSingleTop = true } }, onSettings = { nav.navigate(Routes.settings("notetaker")) }) }
+        composable(Routes.MEETINGS) { app.talkto.ui.meeting.MeetingsScreen(onBack = { back() }, onOpen = { nav.navigate(Routes.meeting(it)) { launchSingleTop = true } }, onSettings = { nav.navigate(Routes.settings("notetaker")) }, onModels = { nav.navigate(Routes.MODELS) }) }
         composable(Routes.MEETING, arguments = listOf(navArgument("id") { type = NavType.LongType })) { app.talkto.ui.meeting.MeetingScreen(onBack = { back() }, onModels = { nav.navigate(Routes.MODELS) }) }
         composable(Routes.LABELS) { EditLabelsScreen(onBack = { back() }) }
         composable(Routes.HISTORY) { HistoryScreen(onBack = { back() }, onSettings = { nav.navigate(Routes.settings()) }) }

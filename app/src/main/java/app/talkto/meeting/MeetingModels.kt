@@ -8,6 +8,7 @@ import app.talkto.model.CleanupModel
 import app.talkto.model.MeetingGate
 import app.talkto.model.CleanupModels
 import app.talkto.model.ModelCatalog
+import app.talkto.model.ModelSet
 import app.talkto.speech.CleanupPacks
 import app.talkto.speech.LanguageEar
 import app.talkto.speech.ModelStore
@@ -20,8 +21,9 @@ import javax.inject.Singleton
 @Singleton
 class MeetingModels @Inject constructor(private val store: ModelStore, private val settings: SettingsRepository) {
     /** What the notetaker works best with, in the order it is needed; [mb] is the download. */
-    data class Wanted(val packId: String, val name: String, val mb: Int, val installed: Boolean)
+    data class Wanted(val packId: String, val name: String, val mb: Int, val installed: Boolean, /** What it does, a string resource. */ val job: Int)
 
+    val changes get() = store.changes
     fun speakersReady() = store.isInstalled(SpeakerPacks.ID)
     fun languageReady() = store.isInstalled(LanguageEar.MODEL)
 
@@ -40,29 +42,25 @@ class MeetingModels @Inject constructor(private val store: ModelStore, private v
     fun file(m: CleanupModel) = java.io.File(store.packDir(CleanupPacks.idOf(m))!!, m.file)
     private fun ready(id: String) = CleanupModels.find(id)?.takeIf(::installed)
 
+    /** The writing model of the Models page, when it is one that was measured on meetings and this phone can run it. */
+    private fun writer() = CleanupModels.find(settings.cleanupModel)?.takeIf { it.id in SUMMARY && fits(it) }
     /** The summary right after the meeting. */
-    fun quick(): CleanupModel? = ready(QUICK) ?: ready(BIG)
+    fun quick(): CleanupModel? = writer()?.takeIf(::installed) ?: ready(QUICK) ?: ready(BIG)
     /** The better one for when the phone is free; null when it is off, not downloaded, the same as [quick], or too big for this phone ever to run beside other apps. */
     fun better(): CleanupModel? = when (val b = settings.meetingBetter) { "off" -> null; "auto" -> ready(BIG); else -> ready(b) }?.takeIf { it.id != quick()?.id && fits(it) }
     fun fits(m: CleanupModel) = MeetingGate.fits(needMb(m), settings.meetingKeepFreeMb, CleanupHardware.totalMb)
 
     fun wanted(language: String = settings.meetingLanguage): List<Wanted> = buildList {
-        add(Wanted(SpeakerPacks.ID, "Nemotron 3 Diarization", 65, speakersReady()))
+        val set = ModelSet.recommended(CleanupHardware.totalMb, settings.language)
+        add(Wanted(SpeakerPacks.ID, "Nemotron 3 Diarization", 65, speakersReady(), R.string.meeting_job_speakers))
         for (l in if (language == "mix") listOf("en", "bn") else listOf(language)) {
-            val have = speech(l); val id = have ?: if (l == "bn") "indic-bn" else "parakeet-v2"
-            ModelCatalog.find(id)?.let { add(Wanted(id, it.name, it.downloadMb, have != null)) }
+            // the model of the Models page first, also while it is still to be downloaded; a set's own when nothing was ever chosen
+            val have = speech(l); val id = have ?: store.chosen(l == "bn")?.takeIf { ModelCatalog.find(it)?.hears(l) == true } ?: if (l == "bn") set.bangla else set.english
+            ModelCatalog.find(id)?.let { add(Wanted(id, it.name, it.downloadMb, have != null, if (l == "bn") R.string.meeting_job_bangla else R.string.meeting_job_english)) }
         }
-        if (language == "mix") ModelCatalog.find(LanguageEar.MODEL)?.let { add(Wanted(it.id, it.name, it.downloadMb, languageReady())) }
-        CleanupModels.find(QUICK)!!.let { add(Wanted(CleanupPacks.idOf(it), it.name, it.downloadMb, quick() != null)) }
-    }
-
-    /** One model per job, for the Models page. */
-    data class JobModel(val job: Int, val packId: String, val name: String, val mb: Int, val tooBig: Boolean = false)
-    fun jobs(): List<JobModel> = buildList {
-        add(JobModel(R.string.meeting_job_speakers, SpeakerPacks.ID, "Nemotron 3 Diarization", 65))
-        ModelCatalog.find(LanguageEar.MODEL)?.let { add(JobModel(R.string.meeting_job_language, it.id, it.name, it.downloadMb)) }
-        for ((l, job) in listOf("en" to R.string.meeting_job_english, "bn" to R.string.meeting_job_bangla)) ModelCatalog.find(speech(l) ?: if (l == "bn") "indic-bn" else "parakeet-v2")?.let { add(JobModel(job, it.id, it.name, it.downloadMb)) }
-        for ((id, job) in listOf(QUICK to R.string.meeting_job_quick, BIG to R.string.meeting_job_better)) CleanupModels.find(id)?.let { add(JobModel(job, CleanupPacks.idOf(it), it.name, it.downloadMb, id == BIG && !fits(it))) }
+        if (language == "mix") ModelCatalog.find(LanguageEar.MODEL)?.let { add(Wanted(it.id, it.name, it.downloadMb, languageReady(), R.string.meeting_job_language)) }
+        // a phone that could never run it is not asked to download it
+        (quick() ?: writer() ?: CleanupModels.find(QUICK)!!.takeIf(::fits))?.let { add(Wanted(CleanupPacks.idOf(it), it.name, it.downloadMb, quick() != null, R.string.meeting_job_quick)) }
     }
 
     companion object {

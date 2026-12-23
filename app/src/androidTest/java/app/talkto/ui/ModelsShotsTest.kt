@@ -48,7 +48,7 @@ class ModelsShotsTest {
 
     private fun show(language: String) {
         settings.language = language
-        val vm = ModelsViewModel(store, downloads, settings, ModelMeasuring(fx.context, store, FakeSpeechEngine()))
+        val vm = ModelsViewModel(store, downloads, settings, ModelMeasuring(fx.context, store, FakeSpeechEngine())).also { it.all.value = true }
         compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { CompositionLocalProvider(LocalReducedMotion provides true) { ModelsScreen(onBack = {}, vm = vm) } } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("models-inuse")).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(600)
@@ -63,6 +63,19 @@ class ModelsShotsTest {
     private val P3 = setOf("scores", "tiny", "search")
 
     private fun scrollTo(tag: String) { compose.onNodeWithTag("models-list").performScrollToNode(hasTestTag(tag)); Thread.sleep(300) }
+
+    @Test fun front_page() {   // 1.1
+        val total = app.talkto.model.CleanupHardware.totalMb; app.talkto.model.CleanupHardware.totalMb = 15_500
+        val before = fx.context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE).getString("model_bn", null)
+        try {
+            settings.language = "auto"; install("kitten-asr-small-enhanced"); store.selected = "kitten-asr-small-enhanced"
+            val vm = ModelsViewModel(store, downloads, settings, ModelMeasuring(fx.context, store, FakeSpeechEngine()))
+            compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { CompositionLocalProvider(LocalReducedMotion provides true) { ModelsScreen(onBack = {}, vm = vm) } } }
+            compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("set-everyday")).fetchSemanticsNodes().isNotEmpty() }
+            shot("front"); compose.onNodeWithTag("models-front").performScrollToNode(hasTestTag("models-all")); shot("front-jobs")
+            compose.onNodeWithTag("job-english").performClick(); compose.waitUntil(3_000) { compose.onAllNodes(hasTestTag("job-sheet")).fetchSemanticsNodes().isNotEmpty() }; Thread.sleep(600); shot("front-sheet")
+        } finally { app.talkto.model.CleanupHardware.totalMb = total; fx.context.getSharedPreferences("speech", android.content.Context.MODE_PRIVATE).edit().apply { if (before == null) remove("model_bn") else putString("model_bn", before) }.commit() }
+    }
 
     @Test fun english_page() {
         install("kitten-asr-small-enhanced"); install("kitten-asr-tiny"); store.selected = "kitten-asr-small-enhanced"
