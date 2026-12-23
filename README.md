@@ -2,7 +2,18 @@
 
 Voice-first notes with fully local speech-to-text that also hears how you said it. No account, no cloud, no sync. See `REPORT.md` for what works and what is untested, `docs/plans/` for the plan.
 
-**Install:** download the APK from the latest GitHub release and open it on an ARM64 Android 10+ phone (allow "install unknown apps" for your browser). Open **Models**, download Kitten Small (about 583 MB), then use the mic button. Speech needs a phone with ARMv8.2 dot-product and FP16 (most phones from 2019 on).
+**Install:** download the APK from the latest GitHub release and open it on an ARM64 Android 10+ phone (allow "install unknown apps" for your browser). Take a set of models when talkto asks (Light is 0.5 GB, Everyday about 3.3 GB), then use the mic button. Speech needs a phone with ARMv8.2 dot-product and FP16 (most phones from 2019 on).
+
+## 1.1: a notepad, model sets, no waiting
+- **The Notetaker looks like a notepad:** ruled lines the words stand on, a red margin with the times, handwritten headings, highlighter marks for what matters. White paper in light mode, dark paper in dark mode.
+- **Models are chosen as a set.** Take one (Everyday, Light, Feelings, Many languages, Biggest) and English, Bangla, writing and the Notetaker are all taken care of. Or change one of the three yourself. Nothing is downloaded before you have seen its name, its job and its size.
+- **Downloads go on when you leave talkto**, one after another with one bar, and warn you on mobile data.
+- **The orb answers at once.** The model loads from the moment you touch it, and your voice is written as ink until its words take its place.
+- **Kitten works with Auto-detect** again.
+
+| The list | A meeting | What was said | Models |
+|---|---|---|---|
+| ![Notepad list](docs/screenshots/1.1/list.png) | ![Notepad page](docs/screenshots/1.1/page.png) | ![Transcript](docs/screenshots/1.1/transcript.png) | ![Model sets](docs/screenshots/1.1/models.png) |
 
 ## 1.0: Notetaker
 Record a meeting and get notes that are written on the phone, with no account and no server:

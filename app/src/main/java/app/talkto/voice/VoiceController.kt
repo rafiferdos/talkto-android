@@ -222,7 +222,8 @@ class VoiceController @Inject constructor(
     suspend fun saveAsNote(dictationId: Long): Long? {
         val d = dictations.get(dictationId) ?: return null
         val enrich = d.enrichText ?: d.rawText
-        val noteAudio = d.audioPath?.let { src -> files.voiceNoteAudioPath(d.text.take(30)).also { files.file(it).writeBytes(files.resolve(src).readBytes()) } }
+        // a dictation from a backup has words and no sound: the note is made without it
+        val noteAudio = d.audioPath?.let { src -> files.resolve(src).takeIf { it.isFile } }?.let { src -> files.voiceNoteAudioPath(d.text.take(30)).also { src.copyTo(files.file(it), overwrite = true) } }
         return notes.upsert(Note.blank().copy(body = d.text, enrichText = d.enrichText, tone = AnnotatedTranscript.parse(enrich).dominantTone, audioPath = noteAudio, sourceDictationId = d.id)).id
     }
 
@@ -399,10 +400,9 @@ class VoiceController @Inject constructor(
     suspend fun retryWith(audioPath: String, modelId: String, noteId: Long? = null, failedDictationId: Long = 0): VoiceState {
         _state.value = VoiceState.Transcribing
         model = modelId
-        val pcm = Wav.pcmOf(files.resolve(audioPath).readBytes())
         // a recording made for the Tasks page is heard again for the Tasks page, not turned into a note
         val from = if (failedDictationId != 0L && dictations.get(failedDictationId)?.origin == Origin.Tasks.key) Origin.Tasks else Origin.App
-        val result = try { process(pcm, audioPath, noteId, from).also { if (it is VoiceState.Done && failedDictationId != 0L) dictations.delete(failedDictationId) } }
+        val result = try { process(Wav.pcmOf(files.resolve(audioPath).readBytes()), audioPath, noteId, from).also { if (it is VoiceState.Done && failedDictationId != 0L) dictations.delete(failedDictationId) } }
         catch (e: Exception) { VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audioPath, noteId, failedDictationId) }
         forgetModel()
         _state.value = result

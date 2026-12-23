@@ -106,6 +106,10 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     private val saved = SavedStateRegistryController.create(this)
     private val vmStore = ViewModelStore()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private companion object {
+        /** Outlives this service: another keyboard is chosen while the last words are still being heard, and they belong in History all the same. */
+        val hearing = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
     private var recorder: Recorder? = null
     @Volatile private var level = 0f
 
@@ -213,21 +217,21 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
 
     private fun stopAndType() {
         val r = recorder ?: return
-        val mine = started
+        val mine = started; val model = pinned.ifEmpty { store.active(settings.language) }   // the model chosen when recording started
         val hidden = inPassword || noHistory
         val target = currentInputEditorInfo?.packageName   // where the words are going, for the Smart cleanup style
         recorder = null
         phase = Phase.Transcribing
-        scope.launch {
+        hearing.launch {
             val pcm = r.stop()
             val dictation = KeyboardDictation(engine, dictations, files) { spoken, to, vocab ->
                 if (hidden || !cleanup.enabled) null
                 else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(to), voiceNote = false, vocabulary = vocab).takeIf { it.error == null }?.text
             }
-            val done = dictation.run(pcm, pinned.ifEmpty { store.active(settings.language) }, settings.language, hidden, target)   // the model chosen when recording started
+            val done = dictation.run(pcm, model, settings.language, hidden, target)
             val typedResult = when (done) {
                 is KeyboardDictation.Result.Failed -> {
-                    fail(done.kind.message())
+                    fail(mine, done.kind.message())
                     return@launch
                 }
                 is KeyboardDictation.Result.Typed -> done
@@ -236,7 +240,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             lastRuns = if (!typedResult.tidied) app.talkto.model.ToneRuns.of(typedResult.enrich) else emptyList()
             typed = if (!typedResult.tidied && settings.imeColour) toneSpanned(typedResult.enrich, text) else null
             kotlinx.coroutines.withContext(Dispatchers.Main) {
-                if (mine != session || inPassword) { phase = Phase.Idle; return@withContext }   // the field changed while transcribing: never type into another app
+                if (mine != session || inPassword) return@withContext   // the field changed while transcribing: never type into another app, and it may already be listening again
                 currentInputConnection?.commitText(typed?.let { android.text.SpannableStringBuilder(it).append(" ") } ?: "$text ", 1)
                 phase = Phase.Done; message = InsertPreview.of(text)
                 preview = lastRuns.ifEmpty { listOf(app.talkto.model.ToneRun(text, null)) }
@@ -244,15 +248,13 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         }
     }
 
-    private suspend fun fail(res: Int) = kotlinx.coroutines.withContext(Dispatchers.Main) { phase = Phase.Error; message = getString(res) }
+    private suspend fun fail(mine: Int, res: Int) = kotlinx.coroutines.withContext(Dispatchers.Main) { if (mine == session) { phase = Phase.Error; message = getString(res) } }
 
-    private fun backspace() { currentInputConnection?.let { ic -> if (ic.getSelectedText(0).isNullOrEmpty()) ic.deleteSurroundingText(1, 0) else ic.commitText("", 1) } }
+    private fun backspace() { currentInputConnection?.let { ic -> if (ic.getSelectedText(0).isNullOrEmpty()) ic.deleteSurroundingTextInCodePoints(1, 0) else ic.commitText("", 1) } }
 
     private fun enter() {
         val ic = currentInputConnection ?: return
-        val action = currentInputEditorInfo?.imeOptions?.and(android.view.inputmethod.EditorInfo.IME_MASK_ACTION) ?: 0
-        if (action != 0 && action != android.view.inputmethod.EditorInfo.IME_ACTION_NONE && action != android.view.inputmethod.EditorInfo.IME_ACTION_UNSPECIFIED) ic.performEditorAction(action)
-        else ic.commitText("\n", 1)
+        enterAction(currentInputEditorInfo?.imeOptions ?: 0)?.let(ic::performEditorAction) ?: ic.commitText("\n", 1)
     }
 
     private fun switchKeyboard() {

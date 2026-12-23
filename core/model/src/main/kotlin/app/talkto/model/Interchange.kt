@@ -149,13 +149,19 @@ object Interchange {
         val tasks = mutableListOf<Task>()
         val comments = mutableListOf<Comment>()
         var extra = f.tasks.size.toLong()
+        /** A damaged file can make two tasks each other's parent: neither would be shown, and deleting one would never end. */
+        fun loops(i: Int): Boolean {
+            var at = f.tasks[i].parent
+            repeat(f.tasks.size) { if (at == i) return true; at = at?.let(f.tasks::getOrNull)?.parent ?: return false }
+            return false
+        }
         f.tasks.forEachIndexed { i, d ->
             val id = -(i + 1L)
             val project = projectId(d.project)
             val priority = if (d.priorityScale >= 2) d.priority.coerceIn(0, 3) else when (d.priority) { 2 -> 3; 1 -> 2; else -> 0 }
             tasks += Task(
                 id, d.title, d.detail, d.dueAt, d.dueHasTime, d.remindAt, d.repeat, priority, d.doneAt, d.createdAt, d.updatedAt, d.sourceDictationId, d.sort,
-                projectId = project, sectionId = d.section?.let { sectionId(project, it) }, parentId = d.parent?.takeIf { it in f.tasks.indices && it != i }?.let { -(it + 1L) },
+                projectId = project, sectionId = d.section?.let { sectionId(project, it) }, parentId = d.parent?.takeIf { it in f.tasks.indices && !loops(i) }?.let { -(it + 1L) },
                 labels = d.labels, deadlineAt = d.deadlineAt, durationMin = d.durationMin, repeatFromDone = d.repeatFromDone, reminders = d.reminders.map { Reminder(it.at, it.offsetMin) },
             )
             // a path from a file is untrusted, like a note's

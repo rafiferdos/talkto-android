@@ -151,6 +151,13 @@ class InterchangeTest {
     }
 
     @Test
+    fun `tasks that are each other's parent are both kept as tasks of their own`() {
+        val b = Interchange.decode("""{"format":"talkto-export-v1","exportedUtc":"2026-12-23T00:00:00Z","app":"x","tasks":[{"title":"A","parent":1},{"title":"B","parent":0},{"title":"C","parent":0}]}""").board
+        val id = { t: String -> b.tasks.single { it.title == t }.id }
+        assertEquals(listOf(null, null, id("A")), listOf("A", "B", "C").map { t -> b.tasks.single { it.title == t }.parentId })
+    }
+
+    @Test
     fun `an empty export is valid`() {
         val back = Interchange.decode(Interchange.encode(Interchange.Snapshot(emptyList(), emptyList(), emptyList()), at, "x"))
         assertTrue(back.notes.isEmpty() && back.dictations.isEmpty() && back.words.isEmpty())

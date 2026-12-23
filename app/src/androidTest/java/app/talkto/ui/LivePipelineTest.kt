@@ -151,7 +151,7 @@ class LivePipelineTest {
         assertEquals(frozen, (c.state.value as VoiceState.Recording).seconds)
         c.resume(); delay(300)
         assertTrue(!(c.state.value as VoiceState.Recording).paused)
-        c.discard()
+        c.drop()
         Unit
     }
 
@@ -315,7 +315,7 @@ class LivePipelineTest {
             c.beginRecording()
             store.selected = "kitten-asr-tiny"   // changed in Models while talking; Tiny senses no tone
             assertTrue(vm.sensesTone)
-            c.discard()
+            c.drop()
         } finally { store.selected = before }
     }
 
@@ -447,7 +447,7 @@ class LivePipelineTest {
         val c = controller(FakeSpeechEngine(script = longScript, pauseMs = 40))
         c.beginRecording()
         assertTrue(!c.beginEdit()); assertTrue(!c.editHead("no"))
-        c.discard()
+        c.drop()
         Unit
     }
 

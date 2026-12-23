@@ -109,7 +109,7 @@ class EditorTest {
             compose.onNodeWithTag("editor-recording").assertExists()
             compose.runOnUiThread { v.setTitle("changed") }
             assertEquals("Diary", v.state.value.title)
-        } finally { fx.controller.discard() }
+        } finally { fx.controller.drop() }
         compose.waitUntil(5_000) { !v.state.value.recording }
     }
 

@@ -147,7 +147,7 @@ class HomeViewModel @Inject constructor(
         effectChannel.send(HomeEffect.Snack(SnackKind.TrashEmptied))
     }
 
-    /** One selected note: a copy titled "... (copy)", pictures copied, no recording (a recording belongs to the original). */
+    /** One selected note: a copy titled "... (copy)", formatting, tones and pictures copied, no recording (a recording belongs to the original). */
     fun duplicateSelected() = launch {
         val n = selectedNotes().singleOrNull() ?: return@launch
         val copiedImages = n.images.mapNotNull { path ->
@@ -159,7 +159,7 @@ class HomeViewModel @Inject constructor(
         }
         notes.upsert(
             Note.blank(n.kind).copy(
-                title = n.title + " (copy)", body = n.body, color = n.color, items = n.items.map { it.copy(id = 0) },
+                title = n.title + " (copy)", body = n.body, bodyHtml = n.bodyHtml, enrichText = n.enrichText, tone = n.tone, model = n.model, language = n.language, color = n.color, items = n.items.map { it.copy(id = 0) },
                 labels = n.labels, images = copiedImages,
             ),
         )

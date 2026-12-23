@@ -158,7 +158,7 @@ class HomeSelectionTest {
     }
 
     @Test fun duplicate_makes_a_copy_titled_with_copy_and_no_recording() {
-        val n = fx.note("Original", "text") { copy(audioPath = "audio/x.wav", color = "Blue") }
+        val n = fx.note("Original", "text") { copy(audioPath = "audio/x.wav", color = "Blue", bodyHtml = "<p><b>text</b></p>", enrichText = "[happy] text", tone = "happy") }
         fx.show(compose)
         compose.waitForText("Original")
         select("Original")
@@ -166,6 +166,7 @@ class HomeSelectionTest {
         compose.onNodeWithText("Make a copy").performClick()
         compose.waitForText("Original (copy)")
         val copy = runBlocking { fx.repo.query(NoteFilter()) }.first { it.title == "Original (copy)" }
+        assertEquals(listOf("<p><b>text</b></p>", "[happy] text", "happy"), listOf(copy.bodyHtml, copy.enrichText, copy.tone))
         assertEquals(null, copy.audioPath); assertEquals("Blue", copy.color); assertEquals("text", copy.body)
         assertTrue(copy.id != n.id)
     }

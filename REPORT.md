@@ -19,6 +19,38 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 1.1.0 changed (notepad, model sets, no waiting, fixes)
+- **Notetaker as a notepad**, **models as sets**, **downloads that go on**, **voice ink on the orb and the live page**, a drawer of 288 dp (at most 75 % of the screen).
+
+### Bugs found and fixed
+| Where | What was wrong |
+|---|---|
+| Kitten | with the language on Auto-detect the engine refused every recording |
+| Automatic choice | did not know Parakeet v2, the best measured for English, and could pick the Notetaker's small helper for dictation |
+| A failing model | was silent until Stop; now the chip says so while you speak |
+| Graphics-chip check | ran after every download, also during a dictation; now only from Benchmark |
+| Microphone | dictation, keyboard, Refine and meetings did not all check for each other; a fast double start could open two recorders |
+| Failed microphone | left the note it was meant for behind, so the next recording could have been added to that note |
+| Keyboard | Enter sent the message in chat fields that ask for a new line; Backspace cut an emoji in half; closing or switching the keyboard while speaking lost the words; a late result reset a recording that had already begun in another field; the wrong message without a model |
+| Downloads | stopped when talkto was left; several at once each checked the free space alone; deleting a model did not wait for its download |
+| Notetaker | downloaded its own fixed models without saying what each is for |
+| History | "Save as note" and "Try again" crashed when the recording was no longer on the phone (after a backup was read) |
+| Backup | notes and dictations could name files outside their folders; two tasks that were each other's parent were lost, and deleting their project crashed |
+| Home | a copy of a note lost its formatting and its tone colours |
+| Orb | changed sides when the phone was turned; a meeting noticed during a dictation was never offered |
+
+### Measured on the Redmi K50i, 2026-12-23
+| | Result |
+|---|---|
+| First look at the words after the model was prepared | Kitten Small 2,153 to 726 ms, Parakeet v2 3,167 to 144 ms, IndicConformer 783 to 95 ms |
+| Orb touched with no model loaded | ink after 150 to 175 ms; first words after 2,280 ms (2,791 ms without loading from the touch) |
+| Orb card opening with no model loaded, frames within 8 ms | 85 to 93 %; while listening 89 to 93 % |
+| Meeting list of 40, scrolling, same made-up content | 87 to 88 % within 8 ms (1.0.0: 80 to 82 %) |
+| Meeting page of 930 lines, scrolling, same made-up content | 90 to 91 % (1.0.0: 89 to 93 %) |
+| A set of 330 MB, talkto left during the download | went on as a user-initiated job and was in use when talkto was opened |
+
+Not verified: the Vivo X200; the download service for Android 10 to 13 (both test devices run Android 16, there Android's own download job is used); Gemma 4 E4B.
+
 ## What 1.0.0 added (Notetaker)
 - **Notetaker:** records a meeting for up to four hours straight to disk and writes it down on the phone: speakers, words, then a summary that comes first on the page, with decisions, actions, open questions and key points. Every statement plays the moment it came from; important lines are coloured; actions go to Tasks after a look.
 - **It notices meetings:** calls (when a call app takes the phone into call mode) and calendar meetings. The floating orb shows "Meeting detected", a tap opens one blurred card, and nothing is recorded without a tap. "Never for this app" is remembered. When the call ends it offers to stop.

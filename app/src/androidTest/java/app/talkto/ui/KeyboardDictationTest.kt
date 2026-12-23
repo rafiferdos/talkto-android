@@ -1,8 +1,10 @@
 package app.talkto.ui
 
+import android.view.inputmethod.EditorInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.data.DictationRepository
 import app.talkto.ime.KeyboardDictation
+import app.talkto.ime.enterAction
 import app.talkto.model.EngineException
 import app.talkto.model.TranscriptionResult
 import app.talkto.model.UnsupportedLanguageException
@@ -68,5 +70,20 @@ class KeyboardDictationTest {
         assertEquals(KeyboardDictation.Result.Failed(Failure.TooShort), KeyboardDictation(Spy(), dict, fx.files).run(tone(0.1), "m", "en", false, null))
         assertEquals(KeyboardDictation.Result.Failed(Failure.Silent), KeyboardDictation(Spy(), dict, fx.files).run(ByteArray(32000), "m", "en", false, null))
         assertNull(dict.search(null).firstOrNull())
+    }
+
+    @Test fun enter_is_a_new_line_where_the_field_says_so() {
+        assertEquals("a search field", EditorInfo.IME_ACTION_SEARCH, enterAction(EditorInfo.IME_ACTION_SEARCH))
+        assertNull("a chat: Send has its own button", enterAction(EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION))
+        assertNull(enterAction(EditorInfo.IME_ACTION_NONE)); assertNull(enterAction(EditorInfo.IME_ACTION_UNSPECIFIED))
+    }
+
+    /** What a backup brings back: the words, and the name of a recording that is not on this phone. */
+    @Test fun a_dictation_whose_recording_is_gone_still_becomes_a_note() = runBlocking {
+        val id = dict.insert(app.talkto.model.DictationRecord(0, java.time.Instant.now(), 1000, "hello there", "hello there", emptyList(), "m", "audio/gone.wav", 0, "ok", null, null, "bubble"))
+        val note = fx.repo.get(fx.controller.saveAsNote(id)!!)!!
+        assertEquals("hello there", note.body); assertNull(note.audioPath)
+        assertTrue(fx.controller.retryWith("audio/gone.wav", "m") is app.talkto.voice.VoiceState.Failed)
+        assertTrue("not stuck on Transcribing", fx.controller.state.value is app.talkto.voice.VoiceState.Failed)
     }
 }

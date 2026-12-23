@@ -1,5 +1,6 @@
 package app.talkto.ime
 
+import android.view.inputmethod.EditorInfo
 import app.talkto.data.DictationRepository
 import app.talkto.model.AudioLevel
 import app.talkto.model.DictationRecord
@@ -54,4 +55,9 @@ class KeyboardDictation(
         if (!hidden) dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), res.text, out, res.tags, model, audio, System.currentTimeMillis() - t0, "ok", null, res.enrichText, "keyboard"))
         return Result.Typed(out, enrich, cleaned != null)
     }
+}
+
+/** What the enter key does in a field with these [imeOptions], or null for a new line. A chat's field has a Send action and the flag that says enter is not it. */
+internal fun enterAction(imeOptions: Int): Int? = (imeOptions and EditorInfo.IME_MASK_ACTION).takeIf {
+    imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION == 0 && it != EditorInfo.IME_ACTION_NONE && it != EditorInfo.IME_ACTION_UNSPECIFIED
 }

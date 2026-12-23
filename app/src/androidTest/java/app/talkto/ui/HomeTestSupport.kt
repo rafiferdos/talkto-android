@@ -60,6 +60,12 @@ class HomeFixture {
         files.resolve("x").parentFile?.deleteRecursively() }
 }
 
+/** Throws a recording away and waits until the microphone is free again: it is given back in the background, and the next test would be refused. */
+fun app.talkto.voice.VoiceController.drop() {
+    discard(); val end = System.currentTimeMillis() + 5_000
+    while (state.value is app.talkto.voice.VoiceState.Recording && System.currentTimeMillis() < end) Thread.sleep(10)
+}
+
 fun ComposeContentTestRule.waitForText(text: String, timeoutMs: Long = 5_000) =
     waitUntil(timeoutMs) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 

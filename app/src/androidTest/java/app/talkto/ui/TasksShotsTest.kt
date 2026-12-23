@@ -122,7 +122,7 @@ class TasksShotsTest {
         shot("moment-2-flight")
         compose.mainClock.advanceTimeBy(1_500)
         shot("moment-3-listening")
-        c.discard()
+        c.drop()
     }
 
     private fun shot(name: String) {
