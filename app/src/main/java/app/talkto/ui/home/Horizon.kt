@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -88,21 +89,21 @@ internal fun Horizon(onVoice: (() -> Unit)?, onNew: () -> Unit, onTasks: () -> U
     val light = remember(palette) { listOf(palette.a, palette.b, palette.c).map { Color(it.r, it.g, it.b) } }
     val top = AIR + ORB - SUNK
     val tall = top + 34.dp + label + 6.dp + maxOf(inset, 10.dp)
-    BoxWithConstraints(modifier.fillMaxWidth().height(tall)) {
+    // One picture, kept on the graphics chip: while the list scrolls behind it or it sets, nothing in it is drawn again.
+    BoxWithConstraints(modifier.graphicsLayer { translationY = away() * size.height; compositingStrategy = CompositingStrategy.Offscreen }.fillMaxWidth().height(tall)) {
         val half = maxWidth.value / 2
         val radius = (half * half + DROP * DROP) / (2 * DROP)
         /** How much lower the edge is [x] dp from the middle. */
         fun drop(x: Float) = radius - sqrt((radius * radius - x * x).coerceAtLeast(0f))
         val sky = scheme.background
-        val sinks = Modifier.graphicsLayer { translationY = away() * tall.toPx() }
 
-        Canvas(Modifier.fillMaxWidth().height(top + DROP.dp).graphicsLayer { alpha = 1f - away() }) {
+        Canvas(Modifier.fillMaxWidth().height(top + DROP.dp)) {
             // what scrolls behind the things on the edge goes quiet before it gets there
             drawRect(Brush.verticalGradient(0f to sky.copy(alpha = 0f), 0.34f to sky.copy(alpha = 0.86f), 0.5f to sky, 1f to sky))
         }
-        if (onVoice != null) Box(Modifier.align(Alignment.TopCenter).offset(y = AIR).size(ORB).graphicsLayer { translationY = away() * tall.toPx() * 1.25f }) { TalktoOrb({ 0f }, Modifier.fillMaxSize(), animate = false) }
+        if (onVoice != null) Box(Modifier.align(Alignment.TopCenter).offset(y = AIR).size(ORB)) { TalktoOrb({ 0f }, Modifier.fillMaxSize(), animate = false) }
         Box(
-            Modifier.fillMaxWidth().height(maxHeight - top).align(Alignment.BottomCenter).then(sinks).pointerInput(Unit) { detectTapGestures { } }.drawWithCache {
+            Modifier.fillMaxWidth().height(maxHeight - top).align(Alignment.BottomCenter).pointerInput(Unit) { detectTapGestures { } }.drawWithCache {
                 val r = radius * this.density; val mid = size.width / 2
                 val circle = Rect(Offset(mid, r), r); val sweep = Math.toDegrees(asin((half / radius).toDouble())).toFloat() + 1f
                 val edge = Path().apply { arcTo(circle, 270f - sweep, sweep * 2, true) }
@@ -120,29 +121,31 @@ internal fun Horizon(onVoice: (() -> Unit)?, onNew: () -> Unit, onTasks: () -> U
             },
         )
         if (onVoice != null) Box(
-            Modifier.align(Alignment.TopCenter).offset(y = AIR).size(ORB).then(sinks).clip(CircleShape).testTag("new-voice")
+            Modifier.align(Alignment.TopCenter).offset(y = AIR).size(ORB).clip(CircleShape).testTag("new-voice")
                 .clickable(onClickLabel = stringResource(R.string.new_voice), role = Role.Button, onClick = onVoice).semantics { contentDescription = "Voice note" },
         )
-        val room = half - 45f   // the plus stays a thumb's width off the side
+        // From 320 dp up: the plus stays off the side, the slip clear of the orb, and what is between the two decides how wide a button can be.
+        val plus = half - minOf(45f, half * 0.22f); val slip = maxOf(72f, plus * 0.53f); val pad = maxOf(80f, plus * 0.66f)
+        val wide = minOf(64f, plus - slip - 4f).dp
         val things = @Composable { x: Float, name: String, spoken: String, tag: String, onClick: () -> Unit, draw: DrawScope.() -> Unit ->
-            Thing(x.dp, top + drop(x).dp, x / radius, label, name, spoken, tag, sinks, onClick, draw)
+            Thing(x.dp, top + drop(x).dp, x / radius, wide, label, name, spoken, tag, onClick, draw)
         }
         val line = scheme.outline
         val sheet = if (dark) scheme.surfaceContainerHighest else scheme.surfaceContainerLowest
         val number = rememberTextMeasurer(); val numbers = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = scheme.onSurface)
-        things(-(room * 0.66f).coerceAtLeast(92f), stringResource(R.string.meetings_title), stringResource(R.string.meetings_title), "open-meetings", onMeetings) { pad(paper, sheet, line) }
-        things((room * 0.53f).coerceIn(80f, room - 72f), stringResource(R.string.tasks_title), if (today == 0) stringResource(R.string.tasks_open) else pluralStringResource(R.plurals.tasks_open_today, today, today), "open-tasks", onTasks) { slip(sheet, line, scheme.onSurface, today, number, numbers) }
-        things(room, stringResource(R.string.new_note_text), stringResource(R.string.new_note), "new-text", onNew) { blank(sheet, line, scheme.onSurface) }
+        things(-pad, stringResource(R.string.meetings_title), stringResource(R.string.meetings_title), "open-meetings", onMeetings) { pad(paper, sheet, line) }
+        things(slip, stringResource(R.string.tasks_title), if (today == 0) stringResource(R.string.tasks_open) else pluralStringResource(R.plurals.tasks_open_today, today, today), "open-tasks", onTasks) { slip(sheet, line, scheme.onSurface, today, number, numbers) }
+        things(plus, stringResource(R.string.new_note_text), stringResource(R.string.new_note), "new-text", onNew) { blank(sheet, line, scheme.onSurface) }
     }
 }
 
 /** Something standing on the edge at [x] from the middle, leaning as the edge does, with its name under it. The whole column is the button. */
 @Composable
-private fun BoxScope.Thing(x: Dp, foot: Dp, slope: Float, label: Dp, name: String, spoken: String, tag: String, sinks: Modifier, onClick: () -> Unit, draw: DrawScope.() -> Unit) {
+private fun BoxScope.Thing(x: Dp, foot: Dp, slope: Float, wide: Dp, label: Dp, name: String, spoken: String, tag: String, onClick: () -> Unit, draw: DrawScope.() -> Unit) {
     val source = remember { MutableInteractionSource() }; val pressed by source.collectIsPressedAsState()
     val lift by animateFloatAsState(if (pressed) 1f else 0f, spring(0.6f, 700f), label = "lift"); val reduced = LocalReducedMotion.current
     Box(
-        Modifier.align(Alignment.TopCenter).offset(x, foot - THING - 4.dp).width(64.dp).height(THING + 12.dp + label).then(sinks).testTag(tag)
+        Modifier.align(Alignment.TopCenter).offset(x, foot - THING - 4.dp).width(wide).height(THING + 12.dp + label).testTag(tag)
             .clickable(source, null, role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
         Canvas(Modifier.align(Alignment.TopCenter).size(THING, THING + 4.dp).graphicsLayer {

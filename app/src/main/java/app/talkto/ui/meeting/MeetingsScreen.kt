@@ -196,7 +196,7 @@ private fun Empty(paper: Paper) {
 @Composable
 private fun MeetingRowItem(paper: Paper, m: Meeting, status: String?, progress: Float?, live: MeetingRecording.On?, zone: ZoneId, query: String, onOpen: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val small = paper.printed(MaterialTheme.typography.bodySmall)
+    val small = paper.printed(MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, letterSpacing = 0.sp))   // "1:00:30" must fit the margin with large text
     Row(modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("meeting-${m.id}")) {
         Column(Modifier.width(PaperMargin).padding(end = 7.dp), horizontalAlignment = Alignment.End) {
             Text(Clock.format(Instant.ofEpochMilli(m.createdAt).atZone(zone)), Modifier.ruled(paper, more = 1), style = small, color = if (live != null) scheme.primary else scheme.onSurfaceVariant, maxLines = 1, softWrap = false)

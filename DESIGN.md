@@ -92,15 +92,13 @@ components:
     textColor: "{colors.paper-9}"
     rounded: "0.55em"
     padding: "0.28em 0.45em"
-  search-pill:
-    backgroundColor: "{colors.ink-4}"
+  search-line:
     textColor: "{colors.ink-8}"
-    rounded: "{rounded.full}"
     height: "56dp"
-  dock:
-    backgroundColor: "{colors.ink-1}"
-    rounded: "{rounded.full}"
-    padding: "8dp"
+  note-strip:
+    height: "56dp"
+  horizon:
+    backgroundColor: "{colors.ink-3}"
 ---
 
 # Design System: talkto
@@ -118,8 +116,9 @@ Saturated colour is scarce on purpose. Outside the tone colours and the single a
 **Key Characteristics:**
 - Dark-first, light as a full paired scheme (cool paper), AMOLED and dynamic colour as options.
 - Hairlines (outlineVariant) instead of cards or shadows.
-- Heavy wide display face for day heads and screen titles, neutral variable text face for everything else, mono for data.
-- Frosted glass only on the top bar, the floating dock and, while a Tasks recording runs, the whole page behind it ("recording focus").
+- One job for each font: the display face for heads, the text face for everything one reads or taps, mono for clocks, handwriting for the names on the notepad.
+- Home is one recording: the strip of all notes at the top, and the orb coming up behind the horizon at the bottom.
+- Frosted glass only on the top bar and, while a Tasks recording runs, the whole page behind it ("recording focus").
 - Tone colours are the only saturated hues besides the accent.
 
 ## Colors
@@ -154,9 +153,18 @@ Decision (green), Action (blue), Open question (violet), Key point (amber) and M
 
 **Display Font:** Bricolage Grotesque (variable weight 400 to 800, width 100, optical size 36)
 **Body Font:** Roboto Flex (variable, opsz 14, weights 300 to 700; falls back to the system font for scripts it does not cover)
-**Label/Mono Font:** JetBrains Mono (400 to 600, tabular digits)
+**Clock Font:** JetBrains Mono (400 to 600)
 
-**Character:** A wide, heavy display face over a plain variable text face; the mono marks everything that is a measurement, so numbers line up like a track sheet.
+**Handwriting:** Caveat, with Atma for Bangla (`paper.written`)
+
+**Character:** A wide, heavy display face over a plain variable text face. Since 1.1.1 each font has one job, so a font says what you are looking at.
+
+| Font | Only for |
+|---|---|
+| Bricolage Grotesque | page titles, day names (also in the Notetaker), group titles, the big line on an empty page |
+| Roboto Flex | everything else one reads or taps: notes, buttons, chips, labels, sizes, counts, dates, times of day and lengths in lists, speaker names, search |
+| JetBrains Mono | a clock that runs and a place in a recording: the timer, the player, the times in a transcript |
+| Caveat, Atma | a meeting's name, and the headings on a meeting's page and the recording page |
 
 ### Hierarchy
 The Material 3 scale is kept at its default sizes with the families swapped in; sizes are never hand-picked per screen.
@@ -164,33 +172,34 @@ The Material 3 scale is kept at its default sizes with the families swapped in; 
 - **Title** (titleLarge 22sp ExtraBold in Bricolage for group titles; titleMedium 16sp and titleSmall 14sp in Roboto Flex): `Group` titles on settings-like screens; row titles.
 - **Body** (Roboto Flex 16, 14, 12sp): excerpts and descriptions.
 - **Label** (Roboto Flex 14, 12, 11sp): buttons, chips.
-- **Data** (JetBrains Mono 11 to 15sp): take counts (`%02d`, 13sp), times (12sp), `#label` tags (12 to 15sp), uppercase tone tag on a row (11sp, 0.6sp tracking).
+- **Small facts** (bodySmall, labelSmall in Roboto Flex): counts, times of day, sizes, `#label` tags, the tone of a row. Small headings are labelLarge in normal letters, never tracked capitals.
+- **Clock** (`clockStyle`, JetBrains Mono, 11 to 36sp).
 - **Sentence** (Roboto Flex, caller-sized `textSize`, line height 1.18x; SemiBold in a tone block, Medium when plain, italic at 55% alpha while still being spoken): the live page, bubble and editor.
 
 ### Named Rules
-**The Mono For Measures Rule.** Times, durations, counts and label tags use JetBrains Mono. Prose never does.
+**The Clock Rule (1.1.1).** Mono is only for `clockStyle`; the font itself is internal to `core:designsystem`, so a screen cannot pick it. Roboto Flex has equally wide digits, so columns of numbers line up without it. A time and a length in one row share one font.
 **The Display Is For Heads Rule.** Bricolage Grotesque appears only on day heads, screen and group titles, never in body or controls.
 
 ## Layout
 
-A single scrolling column on the phone, edge-to-edge with window insets: content scrolls under a glass top bar (padded by the measured bar height) and above a floating dock (padded by the dock height plus 40dp). The home feed is a ruled list grouped by day, with a running head in the top bar naming the span in view. Horizontal inset for rows and day heads is 20dp; take rows are 14dp top and bottom; the spine is 5dp wide with a 16dp gutter to the text; text column gap is 5dp. Day heads sit 22dp below the previous group and 6dp above their rows. Settings-like screens use `Group` blocks: 28dp above, hairline, 18dp to the title, 12dp below. Common steps seen in the build: 4, 6, 8, 10, 12, 14, 16, 20, 28dp. The top bar is 4dp horizontal and 6dp vertical padding around 48dp icon buttons; touch targets are 48dp or larger (dock icons 52dp, orb 64dp).
+A single scrolling column on the phone, edge-to-edge with window insets: content scrolls under a glass top bar (padded by the measured bar height) and behind the horizon (padded by its height plus 24dp). The home feed is a ruled list grouped by day, with a running head in the top bar naming the span in view. Horizontal inset for rows and day heads is 20dp; take rows are 14dp top and bottom; the spine is 5dp wide with a 16dp gutter to the text; text column gap is 5dp. Day heads sit 22dp below the previous group and 6dp above their rows. Settings-like screens use `Group` blocks: 28dp above, hairline, 18dp to the title, 12dp below. Common steps seen in the build: 4, 6, 8, 10, 12, 14, 16, 20, 28dp. The top bar is 4dp horizontal and 6dp vertical padding around 48dp icon buttons; touch targets are 48dp or larger (the things on the horizon 64dp wide, the orb 80dp).
 
 ## Elevation & Depth
 
-Flat and tonal. No shadows. Depth comes from the ink container steps and hairlines (outlineVariant, at 60% alpha for row dividers inset 40dp). The only blur in the system is the Haze glass on exactly two surfaces.
+Flat and tonal. No shadows. Depth comes from the ink container steps and hairlines (outlineVariant, at 60% alpha for row dividers inset 40dp). The only blur in the system is the Haze glass.
 
 ### Named Rules
-**The Glass Rule (0.8: two places, plus one moment).** Frosted glass appears only on the top bar (blur 22dp, surface tint 72%) and the floating dock (blur 22dp, tint 55%, 1dp hairline border), both with noise 0.035. Below Android 12 Haze falls back to a plain scrim. The Tasks page reuses the same dock (one orb) and the format bar is a flat `surfaceContainerHigh` pill with a 1dp `outlineVariant` hairline, not glass.
+**The Glass Rule.** Frosted glass appears only on the top bar and in one moment, the Tasks recording. Below Android 12 Haze falls back to a plain scrim. The format bar is a flat `surfaceContainerHigh` pill with a 1dp `outlineVariant` hairline, not glass.
 **The Rule Not The Card Rule.** Group rows with a hairline, never a card or elevation.
 
 ## Shapes
 
-Tighter than Material defaults so ruled rows read as a log: extraSmall 4dp, small 8dp, medium 12dp, large 16dp, extraLarge 24dp. Pills and circles (search, dock, orb) are fully round. The tone spine segments are fully round capsules (radius = half width, 3dp gap, minimum 9dp tall). A tone block is a rounded rectangle at 0.55 of its text size. Row thumbnails are 10dp-rounded 64dp squares.
+Tighter than Material defaults so ruled rows read as a log: extraSmall 4dp, small 8dp, medium 12dp, large 16dp, extraLarge 24dp. Circles (orb) are fully round. The tone spine segments are fully round capsules (radius = half width, 3dp gap, minimum 9dp tall). A tone block is a rounded rectangle at 0.55 of its text size. Row thumbnails are 10dp-rounded 64dp squares.
 
 ## Components
 
 ### Take row (NoteCard)
-A ruled log row with no container. Start: 5dp tone spine (selected state swaps it for a primary bar, 2dp corners). Then a mono time and tone tag line, title or first line, a two-line excerpt, and `#label` tags in mono. Optional 64dp thumbnail at the end. Hairline below, inset 40dp.
+A ruled log row with no container. Start: 5dp tone spine (selected state swaps it for a primary bar, 2dp corners). Then a small line with the time and the tone, title or first line, a two-line excerpt, and `#label` tags. Optional 64dp thumbnail at the end. Hairline below, inset 40dp.
 
 ### Tone block (ToneSentence)
 Two forms. **Solid** (below) on the live page, bubble, IME, history and `ToneParagraph`. **Underlay** in the editor lens only: the tone colour at `tone-underlay-alpha` (0.40, computed so every tone keeps 4.5:1 with `onSurface` text in all themes and modes: the maximum alpha is 0.46 dark and 0.73 light), `0.55em` radius, the user's own text colours kept, and the emoji marker at the span start at about 0.8 of the text size. Tone is drawn over the text layout and never written into `body_html`.
@@ -198,10 +207,18 @@ Two forms. **Solid** (below) on the live page, bubble, IME, history and `TonePar
 Solid tone background, text in the contrast-picked ink or white, SemiBold, with the tone's emoji offset up and out of the top-start corner (about 0.95 of the text size, content-described with the tone name). Entry is a spring pop from 92% scale with fade; reduced motion turns it into a fade. A calm sentence is plain Medium text.
 
 ### Top bar
-Glass bar. Home: menu button, 56dp pill search (surfaceContainerHigh at 85%), list-view toggle, filter chips below (Material FilterChip; tone chips carry a 10dp tone dot). Secondary screens (`TalktoScreen`): back arrow, display-face title (headlineSmall ExtraBold, one line), actions, and a hairline underneath.
+Glass bar. Secondary screens (`TalktoScreen`): back arrow, display-face title (headlineSmall ExtraBold, one line), actions.
 
-### Dock
-A floating pill at the bottom centre: Notetaker and Tasks icon buttons (52dp, 22dp Lucide icons) flanking the 76dp orb, which is the single primary action (record). A new text note is a separate round plus at the far right (1.0). The pill is solid (surface at 92 %, no blur): text must never show through it.
+### Search and strip on Home (1.1.1, `HomeSearchBar`, `NoteStrip.kt`, `NoteTape`)
+- **No box.** You write at 20sp straight on the ground, between the menu and the filters.
+- **The strip** (56dp) is all notes as one recording: a round-ended stroke for each, in the order of the list, on a hairline that runs on to the right as empty tape does. Height is the logarithm of the note's length; the colour is the row's own (tone, or note colour), else neutral. Pinned notes and days stand apart. 7dp from stroke to stroke while there is room, then closer; under 3dp neighbours share one.
+- **What you see is lit**, with an accent line under it. Dragging flies through the list, the day's name moves along in the display face where the search was, one haptic tick a day. When all notes fit on the screen everything is lit and nothing can be dragged.
+- **Searching** sinks what does not match to dots; dragging then stops only at matches.
+- **Filters** (chips, and the compact view) lie over the list, so it does not move. They stay while something is searched or filtered, and then the list begins below them.
+
+### Horizon (1.1.1, `Horizon.kt`)
+The bottom of Home: the edge of a planet, 40dp lower at the sides than in the middle whatever the width, with the orb (80dp) coming up behind it. The orb's three colours run along the edge and fade to a hairline. Dark: a lit night side with a soft double edge. Light: a white hill, the edge alone. The ground is solid and what scrolls behind the things fades out first.
+On the edge stand drawn things, never stock icons, leaning with the curve, each with its name (labelMedium): the Notetaker's pad with rings, rules and the red margin; the task slip, a pen-drawn box holding the number for today (late ones included) or a tick when there is none; and, apart at the far right, a blank sheet with a folded corner and a plus. A touched thing lifts 5dp. Scrolling down lets the horizon set, scrolling up brings it back. No blur and no running animation.
 
 ### Orbs and waves
 Five looks of our own (AGSL, `OrbShaders.kt`): Pearl (the default), Eclipse, Halo, Droplet, Ember; and seven from Mirage. All take the same three-colour palette, drift toward the current tone and swell with the voice. The waves behind the live page are drawn at a third of the screen's resolution, 60 times a second, with their dark shade in the same picture. Loops stop under reduced motion; a parked orb is a still picture.
@@ -216,7 +233,7 @@ Lucide, 14 to 22dp, tinted onSurfaceVariant by default.
 Under 300ms for UI motion (rise 220ms, fade 150ms, exit 140ms, ease-out cubic-bezier(0.2, 0, 0, 1)); springs for what has weight (damping 0.8, stiffness 500); nothing grows from zero scale (pop starts at 92%); Material Expressive motion scheme, standard when animations are removed.
 
 ### Format bar, task row, model row, settings row (0.7)
-Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above the keyboard with grouped Lucide buttons (active = accent icon on a 16% accent container). A task row is a ruled row: 24dp neutral check circle, title, a meta line (mono due chip, `Bell`, `Repeat`, sub-task count, `p1` to `p3`, labels, deadline); done is neutral, never accent. A model row is a ruled row with three neutral meters (accuracy, speed, size, mono values; an unmeasured value shows "not measured", never a guess). A settings category is a ruled row with a 22dp Lucide icon, title, summary and chevron.
+Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above the keyboard with grouped Lucide buttons (active = accent icon on a 16% accent container). A task row is a ruled row: 24dp neutral check circle, title, a meta line (due chip, `Bell`, `Repeat`, sub-task count, `p1` to `p3`, labels, deadline); done is neutral, never accent. A model row is a ruled row with three neutral meters (accuracy, speed, size, values in the text face; an unmeasured value shows "not measured", never a guess). A settings category is a ruled row with a 22dp Lucide icon, title, summary and chevron.
 
 ### Notetaker (1.0)
 - **Coloured line:** the words of an important line sit on a tint of their kind (`MeetingColours.marker`: 26 % over the ground in dark, 30 % in light) with the kind's name and a 10dp dot above it, so colour is never the only sign. Text stays `onSurface`.
@@ -228,7 +245,8 @@ Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above 
 ### Notepad (1.1, `Paper.kt`)
 The Notetaker is a ruled pad. White sheet on a light desk, ink sheet on a darker desk; sheet, desk, rules and rings come from the theme's ramp, and the margin line is the one fixed red (`#E5484D` at 42 to 45 %). Wire rings and holes at the top (`Binding`), 58dp margin with times in mono 11sp, words from 68dp.
 - **One line height.** `Paper.line` is 29sp and grows with the font size. Everything on the sheet is a whole number of lines high: text through `Modifier.ruled(paper)` (its baseline stands on the rule), anything else through `wholeLines` or `lines(paper, n)`. The rules are drawn once behind the list (`Modifier.notepad`), so one element of another height puts every line below it off the rules.
-- **Two hands.** `paper.written(size)` is handwriting (Caveat, Atma for Bangla) for titles, days, headings and speakers. `paper.printed(style)` is the normal face for everything one reads: summaries, the transcript, notes.
+- **Two hands.** `paper.written(size)` is handwriting (Caveat, Atma for Bangla) for a meeting's name and the headings on its page, nothing else. `paper.printed(style)` puts any other style on the rules.
+- **Search (1.1.1, `PaperSearch`):** two lines of the sheet with a pen-drawn magnifier in the margin; the rule under the words darkens while you write. What was found gets a neutral line of the pen (`penUnder`), never the highlighter, whose colours say what kind of line it is. A meeting found by something its row does not show, shows that sentence.
 - **Pen marks.** Headings are underlined in the colour of their kind (`swash`), important lines are under a highlighter (`highlight`), actions have a hand-drawn box (`PenBox`).
 
 ### Voice ink (1.1, `scribble` in `ToneSentences.kt`)
@@ -272,7 +290,7 @@ Launcher mark: dot `#F3F5F9` with two `trace-signal` (#5CFFC8) strokes (second a
 - **Do** take every neutral from the theme's ramp through Material color roles (`surface`, `outlineVariant`, `onSurfaceVariant`); never hard-code a grey.
 - **Do** separate rows with a hairline in `outlineVariant`.
 - **Do** show any sentence with a known tone as a tone block with its emoji, and any voice row with a tone spine.
-- **Do** set times, durations, counts and label tags in JetBrains Mono.
+- **Do** use `clockStyle` for a running clock or a place in a recording, and the text face for every other number.
 - **Do** keep touch targets at 48dp or larger and test both light and dark.
 - **Do** honour reduced motion: springs become fades, shader loops stop.
 
@@ -280,6 +298,6 @@ Launcher mark: dot `#F3F5F9` with two `trace-signal` (#5CFFC8) strokes (second a
 - **Don't** put the accent on anything that is not live or active state.
 - **Don't** use tone colours as decoration or status colours.
 - **Don't** use cards, shadows or pastel fills for voice notes; the app refuses the Keep-style staggered pastel grid for the home feed.
-- **Don't** apply glass anywhere except the top bar, the dock and the Tasks page's recording focus (blur 28dp under a 55% ink scrim while the orb is large and listening; the format bar is flat).
+- **Don't** apply glass anywhere except the top bar and the Tasks page's recording focus (blur 28dp under a 55% ink scrim while the orb is large and listening; the format bar is flat).
 - **Don't** colour a task, a diff or a model meter: overdue, insertions and measures are neutral.
 - **Don't** use the display face for body or controls, or hand-pick type sizes outside the Material scale.

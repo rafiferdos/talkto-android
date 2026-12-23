@@ -21,7 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -90,12 +92,20 @@ internal fun NoteStrip(tape: List<TapeNote>, rows: Map<Long, Int>, narrowed: Boo
             if (touch.note != null && touch.note?.day != n.day) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             touch.note = n; target = rows[n.id] ?: return
         }
-        val first by remember(noteAt, list) { derivedStateOf { list.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { noteAt[it.index] } ?: 0 } }
+        // The notes in sight. Derived, so the strip is drawn again only when another note comes in or goes out, not with every frame of a scroll.
+        val seen by remember(noteAt, list) {
+            derivedStateOf {
+                val info = list.layoutInfo
+                val on = info.visibleItemsInfo.filter { it.offset + it.size > 0 && it.offset < info.viewportEndOffset - info.afterContentPadding }.mapNotNull { noteAt[it.index] }
+                if (on.isEmpty()) IntRange.EMPTY else on.min()..on.max()
+            }
+        }
 
         Canvas(
-            Modifier.fillMaxSize().testTag("note-strip").systemGestureExclusion()
+            Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).testTag("note-strip").systemGestureExclusion()
                 .semantics {
                     contentDescription = name
+                    val first = if (seen.isEmpty()) 0 else seen.first
                     tape.getOrNull(first)?.let { stateDescription = dayOf(it) }
                     if (tape.size > 1) {
                         progressBarRangeInfo = ProgressBarRangeInfo(first.toFloat(), 0f..(tape.size - 1).toFloat())
@@ -117,16 +127,8 @@ internal fun NoteStrip(tape: List<TapeNote>, rows: Map<Long, Int>, narrowed: Boo
         ) {
             val mid = size.height / 2; val u = density
             drawLine(scheme.outlineVariant, Offset(0f, mid), Offset(size.width, mid), 1.dp.toPx())
-            var lo = Float.MAX_VALUE; var hi = -1f
-            if (!frozen) {
-                val info = list.layoutInfo
-                for (it in info.visibleItemsInfo) {
-                    val i = noteAt[it.index] ?: continue
-                    if (it.offset + it.size <= 0 || it.offset >= info.viewportEndOffset - info.afterContentPadding) continue
-                    val x = layout.x[i] * u; if (x < lo) lo = x; if (x > hi) hi = x
-                }
-            }
-            val lit = frozen || hi < 0
+            val lit = frozen || seen.isEmpty() || seen.last >= layout.x.size
+            val lo = if (lit) 0f else layout.x[seen.first] * u; val hi = if (lit) 0f else layout.x[seen.last] * u
             val thick = look.thick.dp.toPx(); val room = size.height / 2 - 5.dp.toPx() - thick / 2
             val was = from[0]; val t = move.value
             for (s in look.x.indices) {

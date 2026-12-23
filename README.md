@@ -4,6 +4,16 @@ Voice-first notes with fully local speech-to-text that also hears how you said i
 
 **Install:** download the APK from the latest GitHub release and open it on an ARM64 Android 10+ phone (allow "install unknown apps" for your browser). Take a set of models when talkto asks (Light is 0.5 GB, Everyday about 3.3 GB), then use the mic button. Speech needs a phone with ARMv8.2 dot-product and FP16 (most phones from 2019 on).
 
+## 1.1.1: a new home screen
+- **Your notes are a strip you can drag.** Every note is one stroke: longer notes stand taller, and a note with a feeling or a colour shows it. Drag along it to fly through your notes while the day's name moves with you. Search, and everything that doesn't match sinks to a dot.
+- **The orb rises behind a horizon.** The Notetaker, your tasks (with the number for today) and a new note stand on it as small drawn things. Scroll down and it sets, scroll up and it comes back.
+- **The Notetaker's search is a line on the paper.** The pen underlines what it found, and a meeting found by something that was said shows that sentence.
+- **One job for each font:** handwriting only for meeting names and the headings on a meeting's page, the typewriter font only for clocks and places in a recording.
+
+| Home | Light | Searching | The Notetaker's search |
+|---|---|---|---|
+| ![Home](docs/screenshots/1.1.1/home.png) | ![Home in light mode](docs/screenshots/1.1.1/home-light.png) | ![Searching the strip](docs/screenshots/1.1.1/search.png) | ![Search on the paper](docs/screenshots/1.1.1/notetaker.png) |
+
 ## 1.1: a notepad, model sets, no waiting
 - **The Notetaker looks like a notepad:** ruled lines the words stand on, a red margin with the times, handwritten headings, highlighter marks for what matters. White paper in light mode, dark paper in dark mode.
 - **Models are chosen as a set.** Take one (Everyday, Light, Feelings, Many languages, Biggest) and English, Bangla, writing and the Notetaker are all taken care of. Or change one of the three yourself. Nothing is downloaded before you have seen its name, its job and its size.

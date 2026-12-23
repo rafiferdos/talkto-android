@@ -71,6 +71,7 @@ class DesignGalleryActivity : ComponentActivity() {
             dynamicColor = intent.getBooleanExtra("dynamic", true),
             amoled = intent.getBooleanExtra("amoled", false),
             accent = Accent.of(intent.getStringExtra("accent")),
+            theme = app.talkto.design.AppTheme.entries.firstOrNull { it.id == intent.getStringExtra("theme") } ?: app.talkto.design.AppTheme.Session,
         )
         val section = intent.getStringExtra("section") ?: "all"
         setContent {

@@ -82,7 +82,7 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - Emulator test: `ReminderAlarmTest` grants `POST_NOTIFICATIONS` and `appops set ... SCHEDULE_EXACT_ALARM allow` through the shell, sets an alarm 60 s ahead, checks `dumpsys alarm`, waits for it in `dumpsys notification` (takes about a minute).
 
 ## Tasks page (0.7 P8), rules worth keeping
-- The dock is `open-meetings`, the orb, `open-tasks` (Lucide `ListTodo`, `Routes.tasks(open)`), with the round plus `new-text` apart at the right (1.0); "New checklist" moved into the drawer and keeps the tag `new-list` (tests open the drawer first). `HomeRoute`/`HomeScreen` take `onTasks` last.
+- (Drawn as the horizon since 1.1.1.) The dock is `open-meetings`, the orb, `open-tasks` (Lucide `ListTodo`, `Routes.tasks(open)`), with the round plus `new-text` apart at the right (1.0); "New checklist" moved into the drawer and keeps the tag `new-list` (tests open the drawer first). `HomeRoute`/`HomeScreen` take `onTasks` last.
 - Tasks tags: `tasks-screen`, `tasks-summary`, `tasks-section-overdue|today|upcoming|someday|done`, `task-<id>`, `task-check-<id>`, `task-due-<id>`, `task-bell-<id>`, `task-repeat-<id>`, `task-new-field`, `tasks-mic`/`tasks-stop`, `tasks-live-panel`, `tasks-review`, `tasks-undo`, `task-edit-*`, `reminder-permission-sheet`. Rows merge their children, so a test looks for facts inside a row (bell, due chip) with `useUnmergedTree = true`.
 - A recording for the Tasks page is `Origin.Tasks` (key `tasks`): `persist` saves the dictation only (no note, no AI cleanup) and `Done.origin` says so. `VoiceController.originFlow` lets `AppNav` keep it off the live page and `VoiceHost` hide its card and "saved" message. A failed one is heard again as `Tasks` (`retryWith` reads the failed row's origin).
 - `TaskCapture` (singleton) turns the words into tasks, whichever screen is open: it collects `controller.state`, keyed on `dictationId` so nothing is added twice, reads the text from the dictation row, then `TaskExtractor` (typed lines use the plain reader). Every task write goes through `TaskCapture` (`save`, `setDone`, `delete`, `undo`) so `ReminderScheduler` always follows; never call `TaskRepository` and forget the alarm. A repeating task checked off moves to its next time instead of finishing.
@@ -167,6 +167,16 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, bubble, waves, tone
 - Files of a meeting are `meetings/<uid>.*` and nothing else (`Meeting.ownsAudio` refuses any other path in a backup); delete them only through `MeetingController.delete`/`wipe`, which also catch a meeting deleted while it is read. Debug pages that are exported need `android.permission.DUMP`.
 - A finished file gets its real name through `File.sealAs` (bytes on the disk first); never a bare `renameTo` for a model or a recording.
 - `libtalkto_diarize.so` comes from `pwsh scripts\build-diarize.ps1` (git-ignored like the other jniLibs).
+
+## 1.1.1 rules worth keeping (Home, paper search, fonts)
+- **Fonts:** DESIGN.md has the table. The mono font is internal to `core:designsystem`; a screen uses `clockStyle(size)` and only for a running clock or a place in a recording. Handwriting (`paper.written`) only for a meeting's name and the headings on its page.
+- **Strip:** `NoteTape` (core:model, pure) lays it out, `NoteStrip` draws it. Notes and list positions both come from one `Feed` in `HomeScreen`, because day names are list items too. What the strip reads from the list state is a derived range of notes, never the scroll offset itself: reading that redrew it with every frame.
+- **Horizon** replaces the dock. Tags stay `open-meetings`, `new-voice`, `open-tasks`, `new-text`. It is one offscreen layer moved by `away()`; do not give its parts their own scroll-driven layers. Its spacing is worked out for 320 dp and up (`the_horizon_has_room_for_everything_on_any_screen`): a fixed distance crashed at 360 dp.
+- **Task number:** `TaskGroups.page` is what the Tasks page and the slip both count.
+- **Filters** are behind `search-filters` (tags `filter-row`, `chip-lists|images|voice|tone|colour|compact`): a test opens them first. They lie over the list while nothing is narrowed, and the list begins below them when something is.
+- Other tags: `note-strip`, `strip-day`, `search-count`, `meetings-search`, `meeting-found-<id>`, `meeting-search`, `meeting-search-count`.
+- **Meeting search:** `MeetingRepository.list` searches the stored JSON with SQL and then lets `MeetingSearch` decide on the real words. Never show the SQL result as it is.
+- Look at Home with made-up notes: `DesignGalleryActivity --es section home --ei notes 40 --es theme moss --es mode dark`.
 
 ## 1.1 rules worth keeping (notepad, model sets, no wait)
 - **Languages for Kitten:** "auto" is sent as an empty string (`NativeSpeechEngine.languageFor`); the word "auto" makes the engine refuse.

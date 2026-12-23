@@ -19,6 +19,30 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 1.1.1 changed (Home, paper search, fonts)
+- **Home:** the search is a line over a strip of all notes (`NoteStrip`), the bottom is a horizon with the orb behind it and drawn things on it (`Horizon`). The task slip counts what the Tasks page shows for today.
+- **Notetaker:** the search is a line on the paper, in the list and inside a meeting; what it finds is underlined, and a meeting found by its text shows the sentence.
+- **Fonts:** one job each; the typewriter font can only be reached through `clockStyle`.
+
+### Bugs found and fixed
+| Where | What was wrong |
+|---|---|
+| Notetaker search | also searched the field names of the stored summary: "text" or "overview" found every meeting |
+| Editing on the live page | the field had no font set and used the phone's own |
+| Notetaker list | with large text "1:00:30" was cut off in the margin (made and fixed in this version) |
+
+### Measured on the Redmi K50i, 2026-12-23
+Home with the same 120 made-up notes, three runs each, both builds not debuggable:
+
+| | 1.1.0 | 1.1.1 |
+|---|---|---|
+| Scrolling, frames within 8 ms | 76 to 84 % | 82 to 91 % |
+| Scrolling, late frames (Android's count) | 2.3 to 2.4 % | 1.4 to 2.1 % |
+| Dragging along the strip, frames within 8 ms | not there | 79 to 82 % |
+| Dragging along the strip, late frames | not there | 6.0 to 6.4 % |
+
+Not verified: the Vivo X200; large text, landscape, a 360 dp screen and animations off were looked at on the emulator only.
+
 ## What 1.1.0 changed (notepad, model sets, no waiting, fixes)
 - **Notetaker as a notepad**, **models as sets**, **downloads that go on**, **voice ink on the orb and the live page**, a drawer of 288 dp (at most 75 % of the screen).
 

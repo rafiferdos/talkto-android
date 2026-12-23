@@ -1,5 +1,11 @@
 package app.talkto.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
@@ -16,10 +22,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.data.TaskRepository
+import app.talkto.design.TalktoTheme
+import app.talkto.design.ThemeSettings
 import app.talkto.model.Project
 import app.talkto.model.Task
+import app.talkto.ui.home.Horizon
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -75,6 +85,19 @@ class HomeTapeTest {
         fx.show(compose); compose.onNodeWithTag("note-strip").performTouchInput { down(center); moveBy(Offset(80f, 0f)); up() }
         fx.note("only one"); compose.waitForText("only one")
         compose.onNodeWithTag("note-strip").performTouchInput { down(center); moveBy(Offset(80f, 0f)); up() }; compose.onNodeWithText("only one").assertIsDisplayed()
+    }
+
+    @Test fun the_horizon_has_room_for_everything_on_any_screen() {   // 360 dp crashed while it was made
+        var width by mutableIntStateOf(320); val pressed = ArrayList<String>()
+        compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { Box(Modifier.requiredWidth(width.dp)) { Horizon({ pressed += "orb" }, { pressed += "note" }, { pressed += "tasks" }, { pressed += "meetings" }, 12, { 0f }) } } }
+        for (w in listOf(320, 360, 402, 600, 900)) {
+            width = w; compose.waitForIdle()
+            val all = listOf("open-meetings", "new-voice", "open-tasks", "new-text").map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot() }
+            for ((a, b) in all.zipWithNext()) assertTrue("$w dp: they stand apart", a.right <= b.left + 0.5.dp)
+            for (b in all) assertTrue("$w dp: big enough for a thumb", b.right - b.left >= 47.5.dp && b.bottom - b.top >= 47.5.dp)
+        }
+        width = 320; for (t in listOf("open-meetings", "new-voice", "open-tasks", "new-text")) compose.onNodeWithTag(t).performClick()
+        assertEquals(listOf("meetings", "orb", "tasks", "note"), pressed)
     }
 
     @Test fun the_task_slip_counts_what_the_tasks_page_shows_for_today() {
