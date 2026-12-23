@@ -32,12 +32,12 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Notetaker list | with large text "1:00:30" was cut off in the margin (made and fixed in this version) |
 
 ### Measured on the Redmi K50i, 2026-12-23
-Home with the same 120 made-up notes, three runs each, both builds not debuggable:
+Home with the same 120 made-up notes, both builds not debuggable, nine runs of 1.1.0 and three of the final 1.1.1. The ranges overlap: not worse, probably a little better.
 
 | | 1.1.0 | 1.1.1 |
 |---|---|---|
-| Scrolling, frames within 8 ms | 76 to 84 % | 82 to 91 % |
-| Scrolling, late frames (Android's count) | 2.3 to 2.4 % | 1.4 to 2.1 % |
+| Scrolling, frames within 8 ms | 76 to 86 % | 82 to 91 % |
+| Scrolling, late frames (Android's count) | 2.1 to 2.7 % | 1.4 to 2.1 % |
 | Dragging along the strip, frames within 8 ms | not there | 79 to 82 % |
 | Dragging along the strip, late frames | not there | 6.0 to 6.4 % |
 
