@@ -6,11 +6,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.model.NoteKind
 import org.junit.After
@@ -63,9 +61,8 @@ class HomeNotesTest {
         fx.note("One"); fx.note("Two")
         fx.show(compose)
         compose.waitForText("One")
-        compose.onNodeWithTag("search-filters").performClick()
-        compose.onNodeWithTag("filter-row").performScrollToNode(hasTestTag("chip-compact")); compose.onNodeWithTag("chip-compact").assertIsNotSelected().performClick().assertIsSelected()
-        compose.onNodeWithTag("chip-compact").performClick().assertIsNotSelected()
+        compose.onNodeWithTag("home-view").assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("home-view").performClick().assertIsOff()
     }
 
     @Test fun the_new_note_button_offers_a_note_or_a_list() {

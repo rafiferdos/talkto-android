@@ -27,10 +27,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.IntrinsicSize.Min
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,13 +46,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.talkto.R
+import app.talkto.design.LocalIsDark
 import app.talkto.design.NoteColorTokens
 import app.talkto.design.ToneSpine
+import app.talkto.model.MeetingSearch
 import app.talkto.model.Mood
 import app.talkto.model.Note
 import app.talkto.model.NoteKind
@@ -71,11 +75,11 @@ private const val MAX_ITEMS = 4
 private val Clock = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
- * One take in the log: the tone spine down its left edge, the time and what kind of note it is, the title, the words or the open items,
- * labels as quiet text and the first picture at the end. No card, no fill: rows are separated by a hairline. A selected row is tinted and its spine
- * turns into a check. A note with its own colour wears it as the spine when it has no tone to show.
+ * One note in the list: the tone spine at its left edge, the time and what kind of note it is, the title, the words or the open items,
+ * labels as quiet text and the first picture at the end. The notes of a day are one group ([at] of [of] says which corners are round), as in Material's segmented lists.
+ * A note with its own colour wears it as the spine when it has no tone to show. What a search ([query]) found is marked, and the text begins near it.
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NoteCard(
     note: Note,
@@ -84,48 +88,64 @@ fun NoteCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    at: Int = 0,
+    of: Int = 1,
+    query: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
     val mood = remember(note.enrichText) { Mood.of(note.enrichText).takeIf { Mood.hasTone(it) } }
-    Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().background(if (selected) scheme.primary.copy(alpha = 0.10f) else Color.Transparent)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected }
-                .padding(start = 8.dp, end = 20.dp, top = 14.dp, bottom = 14.dp).height(IntrinsicSize.Min),
-        ) {
-            // The tape sits in the margin, so every note's words start on one line whether it has a tone or not. No tone and no colour: no tape.
-            Box(Modifier.width(16.dp).fillMaxHeight()) {
-                val bar = Modifier.fillMaxHeight().width(5.dp)
-                if (selected) Box(bar.background(scheme.primary, RoundedCornerShape(2.dp)))
-                else if (mood != null) ToneSpine(mood, scheme.outlineVariant, bar.testTag("mood-strip"))
-                else if (note.color != "Default") Box(bar.background(NoteColorTokens.of(note.color, false).fill, RoundedCornerShape(3.dp)))
+    val words = remember(query) { query.trim().split(' ').filter { it.isNotEmpty() } }; val mark = scheme.primary.copy(alpha = 0.30f)
+    val shapes = ListItemDefaults.segmentedShapes(at, of)
+    Row(
+        modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = ListItemDefaults.SegmentedGap).clip(if (selected) shapes.selectedShape else shapes.shape)
+            .background(if (selected) scheme.secondaryContainer else groupColor())
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected }
+            .padding(start = 8.dp, end = 16.dp, top = 14.dp, bottom = 14.dp).height(IntrinsicSize.Min),
+    ) {
+        // The tape sits in the margin, so every note's words start on one line whether it has a tone or not. No tone and no colour: no tape.
+        Box(Modifier.width(16.dp).fillMaxHeight()) {
+            val bar = Modifier.fillMaxHeight().width(5.dp)
+            if (selected) Box(bar.background(scheme.primary, RoundedCornerShape(2.dp)))
+            else if (mood != null) ToneSpine(mood, scheme.outlineVariant, bar.testTag("mood-strip"))
+            else if (note.color != "Default") Box(bar.background(NoteColorTokens.of(note.color, false).fill, RoundedCornerShape(3.dp)))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Meta(note, selected)
+            if (note.title.isNotBlank()) Text(marked(note.title, words, mark), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!compact || note.title.isBlank()) {
+                if (note.kind == NoteKind.List) Checklist(note, if (compact) 2 else MAX_ITEMS, words, mark)
+                else if (note.body.isNotBlank()) Text(
+                    marked(remember(note.body, words) { near(note.body, words) }, words, mark), style = MaterialTheme.typography.bodyMedium, color = if (note.title.isBlank()) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
+                )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Meta(note, selected)
-                if (note.title.isNotBlank()) Text(note.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (!compact || note.title.isBlank()) {
-                    if (note.kind == NoteKind.List) Checklist(note, if (compact) 2 else MAX_ITEMS)
-                    else if (note.body.isNotBlank()) Text(
-                        note.body, style = MaterialTheme.typography.bodyMedium, color = if (note.title.isBlank()) scheme.onSurface else scheme.onSurfaceVariant,
-                        maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (!compact && note.labels.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    note.labels.take(3).forEach { l -> Text("#$l", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1) }
-                }
-            }
-            if (!compact) note.images.firstOrNull()?.let { path ->
-                val files = LocalFileStore.current
-                val file = remember(path) { runCatching { files.resolve(path) }.getOrNull() }
-                if (file != null) {
-                    Spacer(Modifier.width(14.dp))
-                    AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)))
-                }
+            if (!compact && note.labels.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                note.labels.take(3).forEach { l -> Text("#$l", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1) }
             }
         }
-        HorizontalDivider(Modifier.padding(start = 24.dp), color = scheme.outlineVariant.copy(alpha = 0.6f))
+        if (!compact) note.images.firstOrNull()?.let { path ->
+            val files = LocalFileStore.current
+            val file = remember(path) { runCatching { files.resolve(path) }.getOrNull() }
+            if (file != null) {
+                Spacer(Modifier.width(14.dp))
+                AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)))
+            }
+        }
     }
 }
+
+/** The ground of a grouped row: a step above the page in the dark, white on the tinted page in the light. */
+@Composable
+internal fun groupColor(): Color = MaterialTheme.colorScheme.run { if (LocalIsDark.current) surfaceContainer else surfaceContainerLowest }
+
+/** [text] with every place of the [words] a search asked for on [mark]. */
+@Composable
+private fun marked(text: String, words: List<String>, mark: Color): AnnotatedString = remember(text, words, mark) {
+    buildAnnotatedString { append(text); for (w in words) for (p in MeetingSearch.places(text, w)) addStyle(SpanStyle(background = mark), p.first, p.last + 1) }
+}
+
+/** The part of a long text where the first of the [words] stands, if the two lines of a row would not reach it. */
+private fun near(text: String, words: List<String>): String = words.firstOrNull { text.contains(it, true) }?.takeIf { text.indexOf(it, 0, true) > 60 }?.let { MeetingSearch.cut(text, it) } ?: text
 
 /** The line above a take: when it was written (in mono, so the times line up), what it is, and how it sounded. */
 @Composable
@@ -166,15 +186,15 @@ private const val CLIP_BARS = 20
 private val ClipCache = android.util.LruCache<String, WavPeaks.Clip>(300)
 
 @Composable
-private fun Checklist(note: Note, max: Int) {
+private fun Checklist(note: Note, max: Int, words: List<String>, mark: Color) {
     val scheme = MaterialTheme.colorScheme
-    val open = note.items.filter { !it.checked && it.text.isNotBlank() }
+    val open = note.items.filter { !it.checked && it.text.isNotBlank() }.sortedByDescending { i -> words.any { i.text.contains(it, true) } }
     val done = note.items.count { it.checked && it.text.isNotBlank() }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         open.take(max).forEach { item ->
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Lucide.Square, null, Modifier.padding(top = 2.dp).size(16.dp), tint = scheme.onSurfaceVariant)
-                Text(item.text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(marked(item.text, words, mark), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         if (open.size > max) Text(stringResource(R.string.card_more_items, open.size - max), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)

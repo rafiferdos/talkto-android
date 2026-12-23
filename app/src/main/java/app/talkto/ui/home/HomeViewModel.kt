@@ -7,8 +7,6 @@ import app.talkto.data.TaskRepository
 import app.talkto.model.FileStore
 import app.talkto.model.Note
 import app.talkto.model.NoteKind
-import app.talkto.model.NoteTape
-import app.talkto.model.TapeNote
 import app.talkto.model.TaskGroups
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,11 +21,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -59,15 +55,10 @@ class HomeViewModel @Inject constructor(
     private val queryFilter: Flow<HomeFilter> =
         combine(section, label, searchText.debounce { if (it.isEmpty()) 0L else 200L }, chips) { s, l, q, c -> HomeFilter(s, l, q.trim(), c) }
 
-    private class Results(val notes: List<Note>, val tape: List<TapeNote>)
+    /** The notes, and what they were looked up with: the list on screen is narrowed only from the moment the narrowed notes are there. */
+    private class Results(val notes: List<Note>, val by: HomeFilter)
 
-    /** What is shown, and the strip of all notes behind it. Only a narrowed list needs a second look at the notes for that. */
-    private val results: Flow<Results> = queryFilter.flatMapLatest { f ->
-        val shown = notes.observe(f.toNoteFilter())
-        fun tape(all: List<Note>) = NoteTape.notesOf(all, f.section == Section.Notes, ZoneId.systemDefault())
-        if (!f.narrowed) shown.map { Results(it, tape(it)) }
-        else combine(shown, notes.observe(HomeFilter(f.section, f.label).toNoteFilter()).map(::tape), ::Results)
-    }.flowOn(Dispatchers.Default)
+    private val results: Flow<Results> = queryFilter.flatMapLatest { f -> notes.observe(f.toNoteFilter()).map { Results(it, f) } }
 
     /** The tasks for today and the late ones: what the Tasks page shows in its first two parts. Looked at again every half minute, so it follows the clock. */
     val tasksToday: StateFlow<Int> = combine(tasks.observeOpen(), tasks.observeArchivedProjects(), flow { while (true) { emit(System.currentTimeMillis()); delay(30_000) } }) { open, archived, now ->
@@ -85,7 +76,7 @@ class HomeViewModel @Inject constructor(
             section = c.section, label = c.label, search = c.search, chips = c.chips,
             pinned = if (c.section == Section.Notes) list.filter { it.pinned } else emptyList(),
             others = if (c.section == Section.Notes) list.filterNot { it.pinned } else list,
-            labels = labels, selected = selected.filter { it in visible }.toSet(), listView = c.listView, tape = found.tape, loaded = true,
+            labels = labels, selected = selected.filter { it in visible }.toSet(), listView = c.listView, narrowed = found.by.narrowed, loaded = true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(listView = false))
 
@@ -101,6 +92,8 @@ class HomeViewModel @Inject constructor(
     fun openLabel(name: String) { section.value = Section.Notes; label.value = name; selection.value = emptySet() }
 
     fun setSearch(text: String) { searchText.value = text }
+    /** Leaves the search: no words, no filter. */
+    fun endSearch() { searchText.value = ""; chips.value = Chips() }
     fun toggleLists() = chips.update { it.copy(lists = !it.lists) }
     fun toggleImages() = chips.update { it.copy(images = !it.images) }
     fun toggleVoice() = chips.update { it.copy(voice = !it.voice) }

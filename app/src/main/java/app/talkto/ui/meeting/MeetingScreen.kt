@@ -66,7 +66,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -76,7 +75,8 @@ import app.talkto.design.Binding
 import app.talkto.design.LocalReducedMotion
 import app.talkto.design.FoundText
 import app.talkto.design.Paper
-import app.talkto.design.PaperSearch
+import androidx.activity.compose.BackHandler
+import app.talkto.design.SearchField
 import app.talkto.design.penUnder
 import app.talkto.model.MeetingSearch
 import androidx.compose.ui.res.pluralStringResource
@@ -304,7 +304,6 @@ fun MeetingContent(
             val onPaper = FilterChipDefaults.filterChipColors(containerColor = paper.sheet)
             Column {
                 Box(Modifier.testTag("transcript-head")) { SectionHead(paper, stringResource(R.string.meeting_transcript), null, null) }
-                if (searching) PaperSearch(paper, query, { query = it }, stringResource(R.string.meeting_search), stringResource(R.string.search_clear), "meeting-search", note = pluralStringResource(R.plurals.meeting_lines_found, shown.size, shown.size), focused = true)
                 Row(Modifier.wholeLines(paper).horizontalScroll(rememberScrollState()).padding(start = PaperText, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(only == null, { only = null }, { Text(stringResource(R.string.meeting_all)) }, Modifier.testTag("filter-all"), colors = onPaper)
                     for (k in LineKind.entries) if (kinds.values.any { it == k }) FilterChip(only == k.name, { only = if (only == k.name) null else k.name }, { Text(stringResource(MeetingColours.names(k))) }, Modifier.testTag("filter-${k.name.lowercase()}"), colors = onPaper, leadingIcon = { Dot(MeetingColours.of(k)) })
@@ -320,12 +319,17 @@ fun MeetingContent(
         }
     }
 
-    TalktoScreen("", stringResource(R.string.navigate_back), onBack, Modifier.testTag("meeting-screen"),
+    fun endSearch() { searching = false; query = "" }
+    BackHandler(searching) { endSearch() }
+    TalktoScreen("", stringResource(if (searching) R.string.search_close else R.string.navigate_back), if (searching) ::endSearch else onBack, Modifier.testTag("meeting-screen"),
+        bar = if (!searching) null else ({
+            SearchField(query, { query = it }, stringResource(R.string.meeting_search), stringResource(R.string.search_clear), "meeting-search", Modifier.weight(1f).padding(end = 8.dp), if (query.isBlank()) null else shown.size to pluralStringResource(R.plurals.meeting_lines_found, shown.size, shown.size), focused = query.isEmpty())
+        }),
         actions = {
             if (onAsk != null) IconButton(onAsk, Modifier.testTag("meeting-ask")) { Icon(Lucide.MessageCircleQuestionMark, stringResource(R.string.meeting_ask), Modifier.size(22.dp)) }
             if (lines.isNotEmpty()) IconButton({
-                searching = !searching; query = ""
-                if (searching) scope.launch { delay(30); blocks.indexOfFirst { it.key == "transcript" }.takeIf { it >= 0 }?.let { list.scrollToItem(it, -topPx) } }
+                searching = true
+                scope.launch { delay(30); blocks.indexOfFirst { it.key == "transcript" }.takeIf { it >= 0 }?.let { list.scrollToItem(it, -topPx) } }
             }, Modifier.testTag("meeting-search-open")) { Icon(Lucide.Search, stringResource(R.string.meeting_search), Modifier.size(22.dp)) }
             Box {
                 IconButton({ menuOpen = true }, Modifier.testTag("meeting-menu")) { Icon(Lucide.EllipsisVertical, stringResource(R.string.meeting_more), Modifier.size(22.dp)) }

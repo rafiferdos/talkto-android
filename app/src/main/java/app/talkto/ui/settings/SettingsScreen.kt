@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -64,6 +61,7 @@ import app.talkto.R
 import app.talkto.bubble.BubbleService
 import app.talkto.design.Accent
 import app.talkto.design.Group
+import app.talkto.design.SearchField
 import app.talkto.design.TalktoScreen
 import app.talkto.design.ThemeMode
 import app.talkto.design.ruleColor
@@ -77,7 +75,6 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Palette
-import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Shield
 import com.composables.icons.lucide.Smile
 import com.composables.icons.lucide.Sparkles
@@ -183,18 +180,8 @@ private fun SettingsList(vm: SettingsViewModel, query: String, onQuery: (String)
 }
 
 @Composable
-private fun SearchPill(query: String, onQuery: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).height(56.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(Lucide.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text(stringResource(R.string.settings_search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-            BasicTextField(query, onQuery, Modifier.fillMaxWidth().testTag("settings-search"), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
-        }
-    }
-}
+private fun SearchPill(query: String, onQuery: (String) -> Unit) =
+    SearchField(query, onQuery, stringResource(R.string.settings_search_hint), stringResource(R.string.search_clear), "settings-search", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
 
 @Composable
 private fun CategoryRow(cat: Cat, summary: String, tag: String, onClick: () -> Unit) {

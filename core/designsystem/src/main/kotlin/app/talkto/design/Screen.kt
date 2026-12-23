@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -38,7 +39,7 @@ class ScreenSlot(val source: Modifier, val topPad: Dp)
 
 /**
  * The frame of every secondary screen: ink ground, a glass bar at the top with the back arrow, the title in the display face and any actions,
- * and content that scrolls under the bar. [floating] sits over the content (a button, a dock).
+ * and content that scrolls under the bar. [floating] sits over the content (a button, a dock). [bar], when given, takes the place of the title and the actions (a search).
  */
 @Composable
 fun TalktoScreen(
@@ -48,6 +49,7 @@ fun TalktoScreen(
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable BoxScope.() -> Unit = {},
+    bar: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable (ScreenSlot) -> Unit,
 ) {
     val glass = rememberGlass()
@@ -57,10 +59,12 @@ fun TalktoScreen(
         Box(Modifier.fillMaxSize()) {
             content(ScreenSlot(Modifier.glassSource(glass), with(density) { barPx.toDp() }))
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { barPx = it.height }) {
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) IconButton(onBack) { Icon(Lucide.ArrowLeft, backLabel) } else Spacer(Modifier.width(16.dp))
-                    Text(title, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    actions()
+                    if (bar != null) bar() else {
+                        Text(title, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                        actions()
+                    }
                 }
             }
             GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, barPx) })

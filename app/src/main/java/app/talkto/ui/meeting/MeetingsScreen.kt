@@ -1,6 +1,5 @@
 package app.talkto.ui.meeting
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -50,7 +48,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -59,7 +56,9 @@ import app.talkto.R
 import app.talkto.design.Binding
 import app.talkto.design.FoundText
 import app.talkto.design.Paper
-import app.talkto.design.PaperSearch
+import app.talkto.design.SearchField
+import androidx.compose.ui.res.pluralStringResource
+import androidx.activity.compose.BackHandler
 import app.talkto.model.MeetingSearch
 import app.talkto.design.PaperMargin
 import app.talkto.design.PaperText
@@ -70,7 +69,6 @@ import app.talkto.design.printed
 import app.talkto.design.rememberPaper
 import app.talkto.design.ruleColor
 import app.talkto.design.ruled
-import app.talkto.design.wholeLines
 import app.talkto.design.written
 import app.talkto.meeting.MeetingProcessor
 import app.talkto.meeting.MeetingRecording
@@ -87,6 +85,7 @@ import app.talkto.ui.home.dayLabel
 import app.talkto.ui.models.rememberDownloadGuard
 import app.talkto.ui.voice.rememberVoiceStarter
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Settings2
 import java.time.Instant
 import java.time.LocalDate
@@ -157,9 +156,22 @@ fun MeetingsContent(
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
     val on = recording as? MeetingRecording.On
+    // The search is an icon in the bar; open, it takes the bar, and closing it always shows every meeting again.
+    var open by rememberSaveable { mutableStateOf(false) }; var text by rememberSaveable { mutableStateOf(query) }
+    val searching = open || text.isNotEmpty()
+    fun endSearch() { open = false; text = ""; onQuery("") }
+    BackHandler(searching) { endSearch() }
+    LaunchedEffect(Unit) { if (text != query) onQuery(text) }   // Android closed the app in the middle of a search
     TalktoScreen(
-        stringResource(R.string.meetings_title), stringResource(R.string.navigate_back), onBack, Modifier.testTag("meetings-screen"),
-        actions = { IconButton(onSettings, Modifier.testTag("meetings-settings")) { Icon(Lucide.Settings2, stringResource(R.string.meetings_settings), Modifier.size(22.dp)) } },
+        stringResource(R.string.meetings_title), stringResource(if (searching) R.string.search_close else R.string.navigate_back), if (searching) ::endSearch else onBack, Modifier.testTag("meetings-screen"),
+        bar = if (!searching) null else ({
+            val found = meetings?.size?.takeIf { query.isNotBlank() }
+            SearchField(text, { text = it; onQuery(it) }, stringResource(R.string.meetings_search), stringResource(R.string.search_clear), "meetings-search", Modifier.weight(1f).padding(end = 8.dp), found?.let { it to pluralStringResource(R.plurals.meetings_found, it, it) }, focused = text.isEmpty())
+        }),
+        actions = {
+            if (meetings?.isNotEmpty() == true) IconButton({ open = true }, Modifier.testTag("meetings-search-open")) { Icon(Lucide.Search, stringResource(R.string.meetings_search), Modifier.size(22.dp)) }
+            IconButton(onSettings, Modifier.testTag("meetings-settings")) { Icon(Lucide.Settings2, stringResource(R.string.meetings_settings), Modifier.size(22.dp)) }
+        },
         floating = {
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)) {
                 if (on == null) Button(onRecord, Modifier.heightIn(min = 56.dp).testTag("meetings-record"), contentPadding = PaddingValues(horizontal = 26.dp)) { Text(stringResource(R.string.meeting_record), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
@@ -172,10 +184,7 @@ fun MeetingsContent(
         if (meetings != null && meetings.isEmpty() && query.isEmpty()) LazyColumn(slot.source.fillMaxSize().notepad(list, paper).testTag("meetings-empty"), list, PaddingValues(top = slot.topPad, bottom = 112.dp)) { item { Binding(paper) }; item { Empty(paper) } }
         else LazyColumn(slot.source.fillMaxSize().notepad(list, paper).testTag("meetings-list"), list, PaddingValues(top = slot.topPad, bottom = 112.dp)) {
             item(key = "binding") { Binding(paper) }
-            item(key = "search") {
-                PaperSearch(paper, query, onQuery, stringResource(R.string.meetings_search), stringResource(R.string.search_clear), "meetings-search")
-                if (meetings != null && meetings.isEmpty()) Text(stringResource(R.string.empty_search), Modifier.padding(start = PaperText, end = 20.dp).ruled(paper), style = paper.printed(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (meetings != null && meetings.isEmpty()) item(key = "none") { Text(stringResource(R.string.empty_search_meetings), Modifier.padding(start = PaperText, end = 20.dp).ruled(paper, more = 1), style = paper.printed(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             for ((day, rows) in days) {
                 item(key = "day-$day") { Text(dayLabel(context, day, today), Modifier.animateItem().padding(start = PaperText, end = 20.dp).ruled(paper, more = 1), style = paper.printed(MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold))) }
                 items(rows, key = { it.id }) { m -> MeetingRowItem(paper, m, statusText(m, now, waiting), if (now?.id == m.id && m.status != MeetingStatus.Ready) now.progress else null, on?.takeIf { it.id == m.id }, zone, query, { onOpen(m.id) }, Modifier.animateItem()) }

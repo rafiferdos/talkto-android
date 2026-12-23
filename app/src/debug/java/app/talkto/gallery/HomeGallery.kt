@@ -47,8 +47,9 @@ private fun home(context: Context, count: Int): Pair<HomeViewModel, FileStore> {
             val (title, body) = say[i % say.size]; val tone = tones[i % tones.size]
             val at = Instant.ofEpochMilli(now - i * 5_400_000L - i / 6 * 43_200_000L)
             clock.at = at
-            notes.upsert(Note.blank(NoteKind.Text).copy(title = title, body = body, pinned = i == 4 || i == 9, tone = tone, enrichText = tone?.let { "[$it] $body" }, color = if (i % 13 == 6) "Blue" else "Default", labels = if (i % 5 == 0) listOf("home") else emptyList(), createdAt = at, updatedAt = at))
+            notes.upsert(Note.blank(NoteKind.Text).copy(title = title, body = body, pinned = i == 4 || i == 9, tone = tone, enrichText = tone?.let { "[$it] $body" }, audioPath = if (tone != null) "audio/$i.wav" else null, color = if (i % 13 == 6) "Blue" else "Default", labels = if (i % 5 == 0) listOf("home") else emptyList(), createdAt = at, updatedAt = at))
         }
+        if (count > 0) { clock.at = Instant.ofEpochMilli(now - 60_000); notes.upsert(Note.blank(NoteKind.List).copy(title = "Before Friday", items = listOf("Send the invoice", "Fix the bike light", "Book the dentist").mapIndexed { i, t -> app.talkto.model.NoteItem(0, t, i == 0) }, createdAt = clock.at, updatedAt = clock.at)) }
         if (count > 0) repeat(3) { tasks.upsert(Task(0, "Task $it", dueAt = now + 60_000, dueHasTime = false)) }
     }
     return HomeViewModel(notes, files, tasks) to files

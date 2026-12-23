@@ -4,7 +4,6 @@ import app.talkto.model.Note
 import app.talkto.model.NoteFilter
 import app.talkto.model.NoteKind
 import app.talkto.model.NoteView
-import app.talkto.model.TapeNote
 
 enum class Section { Notes, Archive, Trash }
 
@@ -33,14 +32,12 @@ data class HomeUiState(
     val labels: List<String> = emptyList(),
     val selected: Set<Long> = emptySet(),
     val listView: Boolean = false,
-    /** Every note of this section or label, also those a search or a chip hides: the strip above the list. */
-    val tape: List<TapeNote> = emptyList(),
+    /** True when the notes here are narrowed by a search or a chip, so "nothing" means "no match", not "no notes". */
+    val narrowed: Boolean = false,
     val loaded: Boolean = false,
 ) {
     val selecting get() = selected.isNotEmpty()
     val isEmpty get() = loaded && pinned.isEmpty() && others.isEmpty()
-    /** True when what the user sees is narrowed by a search or a chip, so "nothing" means "no match", not "no notes". */
-    val narrowed get() = search.isNotBlank() || chips.any
 }
 
 enum class SnackKind { Archived, Unarchived, Trashed, Restored, Deleted, Copied, Duplicated, TrashEmptied }

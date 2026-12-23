@@ -31,13 +31,12 @@ class HomeToneTest {
     @Test fun picking_a_tone_keeps_only_voice_notes_that_sounded_that_way() {
         seed(); fx.show(compose)
         compose.waitForText("Furious")
-        compose.onNodeWithTag("search-filters").performClick(); compose.onNodeWithTag("chip-tone").performClick()
-        compose.onNodeWithTag("tone-Angry").performClick()
+        compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("find-tone-Angry").performClick()
         compose.waitUntilGone("Cheerful")
         compose.onNodeWithText("Furious").assertIsDisplayed()
         compose.onNodeWithTag("chip-tone").performClick()
         compose.onNodeWithTag("tone-Angry").performClick()   // picking it again clears the filter
-        compose.waitForText("Cheerful")
+        compose.onNodeWithTag("search-close").performClick(); compose.waitForText("Cheerful")
     }
 
     @Test fun a_toned_voice_note_shows_its_mood_strip_and_a_plain_note_does_not() {

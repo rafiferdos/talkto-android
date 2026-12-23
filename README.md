@@ -4,15 +4,16 @@ Voice-first notes with fully local speech-to-text that also hears how you said i
 
 **Install:** download the APK from the latest GitHub release and open it on an ARM64 Android 10+ phone (allow "install unknown apps" for your browser). Take a set of models when talkto asks (Light is 0.5 GB, Everyday about 3.3 GB), then use the mic button. Speech needs a phone with ARMv8.2 dot-product and FP16 (most phones from 2019 on).
 
-## 1.1.1: a new home screen
-- **Your notes are a strip you can drag.** Every note is one stroke: longer notes stand taller, and a note with a feeling or a colour shows it. Drag along it to fly through your notes while the day's name moves with you. Search, and everything that doesn't match sinks to a dot.
-- **The orb rises behind a horizon.** The Notetaker, your tasks (with the number for today) and a new note stand on it as small drawn things. Scroll down and it sets, scroll up and it comes back.
-- **The Notetaker's search is a line on the paper.** The pen underlines what it found, and a meeting found by something that was said shows that sentence.
+## 1.1.2: a calmer home screen
+- **Search that helps you look.** Tap the search bar to see your voice notes, lists, pictures, moods and colours, each with how many there are. Type, and the found words are marked in every note.
+- **One toolbar, with names.** Notetaker, Tasks (with the number for today) and a new note float at the bottom, and the orb stands beside them. While you read on, the toolbar folds away and only the orb stays.
+- **Notes in groups, one for each day.**
+- **The Notetaker's search is an icon** in its top bar. A meeting found by something that was said shows that sentence.
 - **One job for each font:** handwriting only for meeting names and the headings on a meeting's page, the typewriter font only for clocks and places in a recording.
 
-| Home | Light | Searching | The Notetaker's search |
+| Home | Light | Search | Found |
 |---|---|---|---|
-| ![Home](docs/screenshots/1.1.1/home.png) | ![Home in light mode](docs/screenshots/1.1.1/home-light.png) | ![Searching the strip](docs/screenshots/1.1.1/search.png) | ![Search on the paper](docs/screenshots/1.1.1/notetaker.png) |
+| ![Home](docs/screenshots/1.1.2/home.png) | ![Home in light mode](docs/screenshots/1.1.2/home-light.png) | ![The search before a word is typed](docs/screenshots/1.1.2/search.png) | ![Found notes with the words marked](docs/screenshots/1.1.2/found.png) |
 
 ## 1.1: a notepad, model sets, no waiting
 - **The Notetaker looks like a notepad:** ruled lines the words stand on, a red margin with the times, handwritten headings, highlighter marks for what matters. White paper in light mode, dark paper in dark mode.

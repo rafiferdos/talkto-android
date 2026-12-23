@@ -111,8 +111,9 @@ class MeetingScreensTest {
         compose.onNodeWithTag("filter-all").performScrollTo().performClick()
         compose.onNodeWithTag("meeting-search-open").performClick(); wait("meeting-search"); compose.onNodeWithTag("meeting-search").performTextInput("sign-in")
         gone("line-${l[0].id}"); at("line-${l[9].id}"); at("line-${l[10].id}")
-        compose.onNodeWithTag("meeting-search-count").assertTextContains("lines", substring = true); shot("page-search")
+        compose.onNodeWithTag("meeting-search-count", useUnmergedTree = true).assertIsDisplayed(); shot("page-search")
         compose.onNodeWithContentDescription("Clear search").performClick(); at("line-${l[0].id}")
+        compose.onNodeWithContentDescription("Close search").performClick(); gone("meeting-search"); wait("meeting-search-open")
     }
 
     @Test fun a_speaker_is_renamed_everywhere_and_two_can_be_one() {
@@ -182,7 +183,7 @@ class MeetingScreensTest {
         shot("list"); dark = false; shot("list-light")
         val c = all.first { it.uid == "c" }.id
         compose.onNodeWithTag("meeting-status-$c", useUnmergedTree = true).assertTextContains("Waits for free memory"); compose.onNodeWithTag("meeting-$c").performClick(); assertEquals(c, opened)
-        compose.onNodeWithTag("meetings-search").performTextInput("budget"); gone("meeting-${all.first { it.uid == "a" }.id}")
+        compose.onNodeWithTag("meetings-search-open").performClick(); compose.onNodeWithTag("meetings-search").performTextInput("budget"); gone("meeting-${all.first { it.uid == "a" }.id}")
     }
 
     /** The real search: a meeting found by what was said shows the sentence, one found by its name does not. */
@@ -193,10 +194,22 @@ class MeetingScreensTest {
         }
         var query by mutableStateOf("")
         show { val found by androidx.compose.runtime.remember(query) { f.repo.observeList(query) }.collectAsState(null); MeetingsContent(found, query, { query = it }, null, emptyMap(), MeetingRecording.Idle, {}, {}, {}, {}) }
-        wait("meeting-$said"); compose.onNodeWithTag("meetings-search").performTextInput("roof"); compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("meeting-found-$said", useUnmergedTree = true).fetchSemanticsNode() }.isSuccess }
+        wait("meeting-$said"); compose.onNodeWithTag("meetings-search-open").performClick(); compose.onNodeWithTag("meetings-search").performTextInput("roof"); compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("meeting-found-$said", useUnmergedTree = true).fetchSemanticsNode() }.isSuccess }
         compose.onNodeWithTag("meeting-found-$said", useUnmergedTree = true).assertTextContains("roof before spring", substring = true); shot("list-search"); dark = false; shot("list-search-light")
         compose.onNodeWithTag("meetings-search").performTextInput(" repair"); gone("meeting-$said")
         compose.onNodeWithContentDescription("Clear search").performClick(); wait("meeting-$said")
+    }
+
+    /** At rest the search is an icon in the bar and nothing else. Back closes it first and shows every meeting again; only then it leaves the page. */
+    @Test fun the_search_is_an_icon_and_back_leaves_no_words_behind() {
+        val lunch = runBlocking { f.repo.create(Meeting(uid = "l", title = "Lunch", createdAt = 2)).also { f.repo.create(Meeting(uid = "r", title = "Roof", createdAt = 1)) } }
+        var query by mutableStateOf(""); var left = 0; var back: androidx.activity.OnBackPressedDispatcher? = null
+        show { back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher; val found by androidx.compose.runtime.remember(query) { f.repo.observeList(query) }.collectAsState(null); MeetingsContent(found, query, { query = it }, null, emptyMap(), MeetingRecording.Idle, {}, {}, { left++ }, {}) }
+        wait("meeting-$lunch"); gone("meetings-search")
+        compose.onNodeWithTag("meetings-search-open").performClick(); compose.onNodeWithTag("meetings-search").performTextInput("roof"); gone("meeting-$lunch")
+        compose.runOnIdle { back!!.onBackPressed() }; wait("meeting-$lunch"); gone("meetings-search"); assertEquals("", query); assertEquals(0, left)
+        compose.onNodeWithTag("meetings-search-open").performClick(); compose.onNodeWithTag("meetings-search").performTextInput("zzz"); compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasText("No matching meetings")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Close search").performClick(); wait("meeting-$lunch"); compose.onNodeWithContentDescription("Navigate back").performClick(); assertEquals(1, left)
     }
 
     @Test fun empty_list_start_sheet_and_recording() {
@@ -237,8 +250,6 @@ class MeetingScreensTest {
         show { app.talkto.ui.home.HomeScreen(f.fx.vm, {}, { _, _ -> opened = "note" }, {}, onVoice = { opened = "voice" }, onTasks = { opened = "tasks" }, onMeetings = { opened = "meetings" }) }
         f.fx.note("Groceries", "Rice, lentils, eggs"); f.fx.note("Trip", "Book the train before Friday"); wait("open-meetings"); shot("home"); dark = false; shot("home-light")
         for ((tag, what) in listOf("open-meetings" to "meetings", "new-text" to "note", "open-tasks" to "tasks", "new-voice" to "voice")) { compose.onNodeWithTag(tag).performClick(); assertEquals(what, opened) }
-        val (dock, plus) = listOf("open-tasks", "new-text").map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
-        assertTrue("the plus stands apart", plus.left > dock.right + 8)
     }
 
     @Test fun a_silent_recording_says_so() {

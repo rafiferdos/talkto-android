@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,7 +39,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -60,15 +58,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.design.LocalReducedMotion
+import app.talkto.design.SearchField
 import app.talkto.design.TalktoScreen
 import app.talkto.design.ruleColor
 import app.talkto.model.Meter
@@ -159,11 +156,7 @@ private fun LanguageSwitch(selected: ModelLanguage, vm: ModelsViewModel) {
 private fun SearchBox(vm: ModelsViewModel) {
     // the field owns its text: fed back from the flow it lags a frame, and the cursor stays where it was
     var query by rememberSaveable { mutableStateOf(vm.query.value) }
-    OutlinedTextField(
-        query, { query = it; vm.query.value = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("models-search"),
-        placeholder = { Text(stringResource(R.string.models_search)) }, singleLine = true,
-        trailingIcon = { if (query.isNotEmpty()) IconButton({ query = ""; vm.query.value = "" }) { Icon(Lucide.X, stringResource(R.string.models_search_clear)) } },
-    )
+    SearchField(query, { query = it; vm.query.value = it }, stringResource(R.string.models_search), stringResource(R.string.models_search_clear), "models-search", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
 }
 
 private val smallLabel @Composable get() = MaterialTheme.typography.labelSmall

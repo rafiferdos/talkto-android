@@ -16,6 +16,7 @@ import androidx.compose.material3.HorizontalDivider
 import app.talkto.design.DayHeader
 import app.talkto.design.ToneRunList
 import app.talkto.design.ToneSpine
+import app.talkto.design.SearchField
 import app.talkto.design.TalktoScreen
 import app.talkto.model.Mood
 import app.talkto.model.ToneRuns
@@ -40,14 +41,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,10 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.talkto.R
 import app.talkto.data.DictationRepository
-import app.talkto.data.NoteRepository
-import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.DictationRecord
-import app.talkto.model.Note
 import app.talkto.model.WordEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,7 +73,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -107,7 +103,7 @@ private class Day(val date: LocalDate, val rows: List<DictationRecord>)
 @Composable
 fun HistoryScreen(onBack: () -> Unit, onSettings: (() -> Unit)? = null, vm: HistoryViewModel = hiltViewModel()) {
     val items by vm.items.collectAsStateWithLifecycle()
-    val q by vm.query.collectAsStateWithLifecycle()
+    var text by rememberSaveable { mutableStateOf(vm.query.value) }
     val saved by vm.saved.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
@@ -129,7 +125,7 @@ fun HistoryScreen(onBack: () -> Unit, onSettings: (() -> Unit)? = null, vm: Hist
     TalktoScreen(stringResource(R.string.history_title), stringResource(R.string.navigate_back), onBack) { slot ->
         LazyColumn(slot.source.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = slot.topPad + 8.dp, bottom = 32.dp)) {
             item {
-                OutlinedTextField(q, { vm.query.value = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("history-search"), singleLine = true, shape = androidx.compose.foundation.shape.CircleShape, placeholder = { Text(stringResource(R.string.history_search)) })
+                SearchField(text, { text = it; vm.query.value = it }, stringResource(R.string.history_search), stringResource(R.string.search_clear), "history-search", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                 if (saved) Text(stringResource(R.string.history_saved), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.primary)
                 if (items.isEmpty()) Text(stringResource(R.string.history_empty), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

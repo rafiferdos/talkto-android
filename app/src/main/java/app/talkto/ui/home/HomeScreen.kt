@@ -3,24 +3,27 @@ package app.talkto.ui.home
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.IconToggleButton
+import app.talkto.design.SearchField
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Rows2
+import com.composables.icons.lucide.Rows4
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import app.talkto.design.LocalReducedMotion
 import app.talkto.design.Motion
-import com.composables.icons.lucide.SlidersHorizontal
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,9 +49,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -66,19 +67,16 @@ import com.composables.icons.lucide.Cpu
 import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.History
 import com.composables.icons.lucide.ListChecks
-import com.composables.icons.lucide.ListTodo
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Mic
-import com.composables.icons.lucide.NotebookPen
-import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.NotebookText
 import com.composables.icons.lucide.Palette
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Pin
 import com.composables.icons.lucide.PinOff
 import com.composables.icons.lucide.Replace
-import com.composables.icons.lucide.Rows3
+import com.composables.icons.lucide.Rows4
 import com.composables.icons.lucide.Rows2
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Settings
@@ -90,15 +88,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -111,12 +106,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -124,8 +116,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -216,7 +206,7 @@ fun HomeScreen(
 
     ModalNavigationDrawer(
         drawerState = drawer,
-        gesturesEnabled = !state.selecting,
+        gesturesEnabled = !state.selecting && !state.narrowed,
         drawerContent = {
             ModalDrawerSheet(Modifier.width(drawerWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)).testTag("drawer")) {
                 DrawerContent(state, onSelect = { scope.launch { drawer.close() } }, vm = vm, onEditLabels = { scope.launch { drawer.close() }; onEditLabels() }, onModels = onModels?.let { m -> { scope.launch { drawer.close() }; m() } }, onSettings = onSettings?.let { m -> { scope.launch { drawer.close() }; m() } }, onHistory = onHistory?.let { m -> { scope.launch { drawer.close() }; m() } }, onWords = onWords?.let { m -> { scope.launch { drawer.close() }; m() } }, onNewList = { scope.launch { drawer.close() }; onNewNote(NoteKind.List, state.label) })
@@ -226,64 +216,60 @@ fun HomeScreen(
         val glass = rememberGlass()
         val density = LocalDensity.current
         var headerPx by remember { mutableIntStateOf(0) }
-        var edgePx by remember { mutableIntStateOf(0) }
-        var filtersPx by remember { mutableIntStateOf(0) }
-        val statusPx = WindowInsets.statusBars.getTop(density)
-        var filters by rememberSaveable { mutableStateOf(false) }
+        // The search: its words live here, not in the flow (fed back from there they come late and the cursor jumps).
+        var open by rememberSaveable { mutableStateOf(false) }
+        var text by rememberSaveable { mutableStateOf(state.search) }
+        val searching = open || state.narrowed || text.isNotEmpty()
         val focus = LocalFocusManager.current
-        BackHandler(enabled = filters && !state.selecting) { filters = false; focus.clearFocus() }
+        fun endSearch() { open = false; text = ""; vm.endSearch(); focus.clearFocus() }
+        BackHandler(enabled = searching && !state.selecting) { endSearch() }
+        LaunchedEffect(Unit) { if (text != state.search) vm.setSearch(text) }   // Android closed the app in the middle of a search: the words are kept here, not there
+        LaunchedEffect(state.chips) { if (state.chips.any) { open = true; focus.clearFocus() } }   // a filter was picked: the notes, not the keyboard
+        val statusPx = WindowInsets.statusBars.getTop(density)
         val list = rememberLazyListState()
-        val touch = remember { StripTouch() }
+        // The toolbar folds away when you scroll down to read and comes back the moment you scroll up; never with TalkBack, which scrolls by itself.
+        var folded by rememberSaveable { mutableStateOf(false) }
         // Another search, filter or section starts at its top; coming back from a note does not.
         val asked = "${state.section} ${state.label} ${state.search.trim()} ${state.chips}"
         var shown by rememberSaveable { mutableStateOf(asked) }
-        LaunchedEffect(asked) { if (asked != shown) { shown = asked; list.scrollToItem(0) } }
+        LaunchedEffect(asked) { if (asked != shown) { shown = asked; folded = false; list.scrollToItem(0) } }
         // Day labels ("Today", "Yesterday") must follow midnight while the screen stays open.
         val today by androidx.compose.runtime.produceState(LocalDate.now()) { while (true) { delay(60_000); value = LocalDate.now() } }
         val pinned = stringResource(R.string.section_pinned)
-        val feed = remember(state.pinned, state.others, pinned, today) { Feed(feedOf(state, today, { d -> dayLabel(context, d, today) }, pinned)) }
-        val dayOf = remember(today, pinned) { { n: app.talkto.model.TapeNote -> n.day?.let { dayLabel(context, it, today) } ?: pinned } }
+        val feed = remember(state.pinned, state.others, pinned, today) { feedOf(state, today, { d -> dayLabel(context, d, today) }, pinned) }
         var dockPx by remember { mutableIntStateOf(0) }
-        val showDock = state.section == Section.Notes && !state.selecting
-        // The dock steps out of the way when you scroll down to read and comes back the moment you scroll up.
-        var dockHidden by remember { mutableStateOf(false) }
-        val dockAway by androidx.compose.animation.core.animateFloatAsState(if (dockHidden) 1f else 0f, androidx.compose.animation.core.spring(0.85f, 400f), label = "dock-away")
+        val showDock = state.section == Section.Notes && !state.selecting && !searching
+        val touchTalk = remember { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
         val dockScroll = remember {
             object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
                 override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                    if (available.y < -6f) dockHidden = true else if (available.y > 6f) dockHidden = false
-                    if (filters && kotlin.math.abs(available.y) > 6f) { filters = false; focus.clearFocus() }
+                    if (available.y < -6f) { if (list.canScrollForward) folded = !touchTalk.isTouchExplorationEnabled } else if (available.y > 6f) folded = false
+                    if (kotlin.math.abs(available.y) > 6f) focus.clearFocus()   // reading what was found: the keyboard goes
                     return androidx.compose.ui.geometry.Offset.Zero
                 }
             }
         }
         Surface(Modifier.fillMaxSize().nestedScroll(dockScroll), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { Box(Modifier.fillMaxSize()) {
-            val topPad = with(density) { (headerPx + if (state.narrowed && !state.selecting) filtersPx else 0).toDp() }
+            val topPad = with(density) { headerPx.toDp() }
             when {
                 !state.loaded -> Unit
+                searching && !state.narrowed -> SearchStart(remember(state.pinned, state.others) { state.pinned + state.others }, vm, topPad)
                 state.isEmpty -> EmptyState(state, topPad)
-                else -> TakeFeed(feed.items, list, state, vm, onOpenNote, Modifier.glassSource(glass), topPad, bottomPad = with(density) { dockPx.toDp() } + 24.dp)
+                else -> TakeFeed(feed, list, state, vm, onOpenNote, Modifier.glassSource(glass), topPad, bottomPad = with(density) { dockPx.toDp() } + 24.dp)
             }
-            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { edgePx = it.height }) {
-                Column(Modifier.fillMaxWidth().statusBarsPadding().onSizeChanged { headerPx = it.height + statusPx }) {
-                    Box(Modifier.fillMaxWidth().height(56.dp)) {   // the two bars are equally high, so selecting does not move the list
-                        if (state.selecting) SelectionBar(state, vm, onDeleteForever = { confirmDelete = true })
-                        else HomeSearchBar(state, vm, { scope.launch { drawer.open() } }, filters, { filters = it }, touch.note?.let(dayOf), touch)
-                    }
-                    NoteStrip(state.tape, feed.rows, state.narrowed, list, touch, dayOf, Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(56.dp))
-                    SectionTitle(state)
-                    if (state.section == Section.Trash && !state.isEmpty) TrashBanner(onEmpty = { confirmEmptyTrash = true })
-                    Spacer(Modifier.height(8.dp))
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).statusBarsPadding().onSizeChanged { headerPx = it.height + statusPx }) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), Alignment.Center) {   // the two bars are equally high, so selecting does not move the list
+                    if (state.selecting) SelectionBar(state, vm, onDeleteForever = { confirmDelete = true })
+                    else HomeSearchBar(state, text, { text = it; vm.setSearch(it) }, searching, { open = true }, ::endSearch, { scope.launch { drawer.open() } }, vm::toggleListView)
                 }
-                // The filters lie over the list, so nothing jumps when they come and go. While something is searched or filtered they stay, and the list begins below them.
-                AnimatedVisibility((filters || state.narrowed) && !state.selecting, enter = fadeIn(Motion.fade()) + expandVertically(Motion.adaptive(LocalReducedMotion.current)), exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit())) {
-                    Box(Modifier.onSizeChanged { filtersPx = it.height }) { FilterRow(state, vm) }
-                }
+                if (!searching) SectionTitle(state)
+                if (state.section == Section.Trash && !state.isEmpty && !searching) TrashBanner(onEmpty = { confirmEmptyTrash = true })
+                AnimatedVisibility(state.narrowed, enter = fadeIn(Motion.fade()) + expandVertically(Motion.adaptive(LocalReducedMotion.current)), exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit())) { FilterRow(state, vm) }
             }
-            app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, edgePx) })
+            app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, headerPx) })
             if (showDock) {
-                val today by vm.tasksToday.collectAsStateWithLifecycle()
-                Horizon(onVoice, { onNewNote(NoteKind.Text, state.label) }, { onTasks?.invoke() }, { onMeetings?.invoke() }, today, { dockAway }, Modifier.align(Alignment.BottomCenter).onSizeChanged { dockPx = it.height })
+                val tasks by vm.tasksToday.collectAsStateWithLifecycle()
+                HomeBar(onVoice, { onNewNote(NoteKind.Text, state.label) }, { onTasks?.invoke() }, { onMeetings?.invoke() }, tasks, folded, Modifier.align(Alignment.BottomCenter).onSizeChanged { dockPx = it.height })
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).then(if (showDock) Modifier.padding(bottom = with(density) { dockPx.toDp() }) else Modifier.navigationBarsPadding().padding(bottom = 12.dp)))
         } }
@@ -332,49 +318,31 @@ private suspend fun showSnack(context: Context, host: SnackbarHostState, e: Home
 // ---- top bars ---------------------------------------------------------------------------------------------------
 
 /**
- * The search is a line you write on, straight on the ground, over the strip of your notes ([NoteStrip]). While a finger is on the strip the line shows the day under it.
+ * Material's search app bar: the menu, the search pill, and how dense the list is. Touching the pill turns the bar into the search: the two buttons step aside, the pill takes
+ * their room and its magnifier becomes the way back.
  */
 @Composable
-private fun HomeSearchBar(state: HomeUiState, vm: HomeViewModel, onMenu: () -> Unit, filters: Boolean, onFilters: (Boolean) -> Unit, over: String?, touch: StripTouch) {
-    val scheme = MaterialTheme.colorScheme
-    var text by rememberSaveable { mutableStateOf(state.search) }   // the field owns its words: fed back from the search they come late and the cursor jumps
-    fun write(t: String) { text = t; vm.setSearch(t) }
-    val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp, color = scheme.onSurface)
-    Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onMenu) { Icon(Lucide.Menu, stringResource(R.string.open_drawer)) }
-        Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
-            if (over != null) DayUnderFinger(over, touch)
-            Row(Modifier.graphicsLayer { alpha = if (touch.note != null) 0f else 1f }, verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
-                    text, ::write, Modifier.weight(1f).heightIn(min = 48.dp).testTag("search").onFocusChanged { if (it.isFocused) onFilters(true) }, singleLine = true, textStyle = style, cursorBrush = SolidColor(scheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                    decorationBox = { field ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                            if (text.isEmpty()) Text(if (state.label != null) stringResource(R.string.search_hint_in, state.label) else stringResource(when (state.section) { Section.Notes -> R.string.search_hint; Section.Archive -> R.string.search_hint_archive; Section.Trash -> R.string.search_hint_trash }), style = style, color = scheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            field()
-                        }
-                    },
-                )
-                if (state.narrowed) Text(stringResource(R.string.search_found, state.pinned.size + state.others.size, state.tape.size), Modifier.padding(start = 8.dp).testTag("search-count"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
-            }
-        }
-        if (text.isNotEmpty()) IconButton({ write("") }) { Icon(Lucide.X, stringResource(R.string.search_clear)) }
-        IconButton({ onFilters(!filters) }, Modifier.testTag("search-filters")) {
-            Box {
-                Icon(Lucide.SlidersHorizontal, stringResource(R.string.search_filters), tint = if (filters) scheme.onSurface else scheme.onSurfaceVariant)
-                if (state.chips.any) Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-3).dp).size(8.dp).background(scheme.primary, CircleShape))
-            }
+private fun HomeSearchBar(state: HomeUiState, text: String, onText: (String) -> Unit, searching: Boolean, onOpen: () -> Unit, onClose: () -> Unit, onMenu: () -> Unit, onDense: () -> Unit) {
+    val motion = MaterialTheme.motionScheme; val reduced = LocalReducedMotion.current
+    val side by animateDpAsState(if (searching) 12.dp else 4.dp, if (reduced) snap() else motion.fastSpatialSpec(), label = "search-side")
+    val found = state.pinned.size + state.others.size
+    @Composable fun RowScope.beside(content: @Composable () -> Unit) = AnimatedVisibility(
+        !searching, enter = fadeIn(motion.fastEffectsSpec()) + if (reduced) fadeIn() else expandHorizontally(motion.fastSpatialSpec()),
+        exit = fadeOut(motion.fastEffectsSpec()) + if (reduced) fadeOut() else shrinkHorizontally(motion.fastSpatialSpec()),
+    ) { content() }
+    Row(Modifier.fillMaxWidth().padding(horizontal = side.coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
+        beside { IconButton(onMenu) { Icon(Lucide.Menu, stringResource(R.string.open_drawer)) } }
+        SearchField(
+            text, onText,
+            if (state.label != null) stringResource(R.string.search_hint_in, state.label) else stringResource(when (state.section) { Section.Notes -> R.string.search_hint; Section.Archive -> R.string.search_hint_archive; Section.Trash -> R.string.search_hint_trash }),
+            stringResource(R.string.search_clear), "search", Modifier.weight(1f).padding(horizontal = 4.dp),
+            found = if (state.narrowed) found to pluralStringResource(R.plurals.search_found, found, found) else null, onFocus = onOpen,
+            leading = if (searching) ({ IconButton(onClose, Modifier.testTag("search-close")) { Icon(Lucide.ArrowLeft, stringResource(R.string.search_close)) } }) else null,
+        )
+        beside {
+            IconToggleButton(state.listView, { onDense() }, Modifier.testTag("home-view")) { Icon(if (state.listView) Lucide.Rows2 else Lucide.Rows4, stringResource(R.string.view_as_list)) }
         }
     }
-}
-
-/** The day the finger is over, large, moving along with it. */
-@Composable
-private fun DayUnderFinger(day: String, touch: StripTouch) {
-    Text(
-        day, Modifier.fillMaxWidth().layout { m, c -> val p = m.measure(c.copy(minWidth = 0)); layout(c.maxWidth, p.height) { p.placeRelative(((c.maxWidth * touch.at - p.width / 2).toInt()).coerceIn(0, maxOf(0, c.maxWidth - p.width)), 0) } }.testTag("strip-day"),
-        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1,
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -385,7 +353,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
     var more by remember { mutableStateOf(false) }
     val allPinned = (state.pinned + state.others).filter { it.id in state.selected }.let { sel -> sel.isNotEmpty() && sel.all { it.pinned } }
     TopAppBar(
-        title = { Text(pluralStringResource(R.plurals.selected_count, n, n)) },
+        title = { Text(pluralStringResource(R.plurals.selected_count, n, n), style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false) },
         navigationIcon = { IconButton(vm::clearSelection) { Icon(Lucide.X, stringResource(R.string.action_clear_selection)) } },
         actions = {
             if (state.section == Section.Trash) {
@@ -416,7 +384,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
                 }
             }
         },
-        expandedHeight = 56.dp,
+        expandedHeight = 64.dp,
         colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),   // the glass bar shows through
     )
 }
@@ -491,10 +459,10 @@ private fun SectionTitle(state: HomeUiState) {
 @Composable
 private fun FilterRow(state: HomeUiState, vm: HomeViewModel) {
     var colours by remember { mutableStateOf(false) }
-    LazyRow(Modifier.testTag("filter-row"), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { FilterChip(state.chips.lists, vm::toggleLists, { Text(stringResource(R.string.filter_lists)) }, Modifier.testTag("chip-lists")) }
-        item { FilterChip(state.chips.images, vm::toggleImages, { Text(stringResource(R.string.filter_images)) }, Modifier.testTag("chip-images")) }
-        item { FilterChip(state.chips.voice, vm::toggleVoice, { Text(stringResource(R.string.filter_voice)) }, Modifier.testTag("chip-voice")) }
+    LazyRow(Modifier.testTag("filter-row"), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { KindChip(state.chips.lists, vm::toggleLists, R.string.filter_lists, "chip-lists") }
+        item { KindChip(state.chips.images, vm::toggleImages, R.string.filter_images, "chip-images") }
+        item { KindChip(state.chips.voice, vm::toggleVoice, R.string.filter_voice, "chip-voice") }
         item { ToneChip(state.chips.tone, vm::setToneFilter) }
         item {
             Box {
@@ -508,9 +476,13 @@ private fun FilterRow(state: HomeUiState, vm: HomeViewModel) {
                 }
             }
         }
-        item { FilterChip(state.listView, vm::toggleListView, { Text(stringResource(R.string.view_as_list)) }, Modifier.testTag("chip-compact")) }
     }
 }
+
+/** A filter that is on or off; on, it wears a check. */
+@Composable
+private fun KindChip(on: Boolean, onClick: () -> Unit, name: Int, tag: String) =
+    FilterChip(on, onClick, { Text(stringResource(name)) }, Modifier.testTag(tag), leadingIcon = if (on) ({ Icon(Lucide.Check, null, Modifier.size(16.dp)) }) else null)
 
 /** The tone chip: pick an emotion or delivery and only voice notes that sounded that way remain. */
 @Composable
@@ -571,12 +543,8 @@ internal fun ColourPicker(selected: String?, onPick: (String) -> Unit) {
 
 private sealed interface FeedItem {
     data class Head(val key: String, val text: String, val count: Int) : FeedItem
-    data class Row(val note: app.talkto.model.Note) : FeedItem
-}
-
-/** The list, and where in it each note stands: the strip scrolls to that place. */
-private class Feed(val items: List<FeedItem>) {
-    val rows: Map<Long, Int> = HashMap<Long, Int>().also { m -> items.forEachIndexed { i, it -> if (it is FeedItem.Row) m[it.note.id] = i } }
+    /** [at] is its place among the notes under the same head. */
+    data class Row(val note: app.talkto.model.Note, val at: Int, val head: Int) : FeedItem
 }
 
 /** Pinned takes first, then the rest grouped by the day they were last written; neighbours only, so a manual order is never reshuffled. */
@@ -584,15 +552,14 @@ private fun feedOf(state: HomeUiState, today: LocalDate, label: (LocalDate) -> S
     val out = ArrayList<FeedItem>()
     if (state.pinned.isNotEmpty()) {
         out += FeedItem.Head("h-pinned", pinnedLabel, state.pinned.size)
-        state.pinned.forEach { out += FeedItem.Row(it) }
+        state.pinned.forEachIndexed { i, n -> out += FeedItem.Row(n, i, 0) }
     }
     var day: LocalDate? = null
     var at = -1
     for (n in state.others) {
         val d = n.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate()
         if (d != day) { day = d; out += FeedItem.Head("h-$d-${out.size}", label(d), 0); at = out.lastIndex }
-        out += FeedItem.Row(n)
-        (out[at] as FeedItem.Head).let { out[at] = it.copy(count = it.count + 1) }
+        (out[at] as FeedItem.Head).let { out += FeedItem.Row(n, it.count, at); out[at] = it.copy(count = it.count + 1) }
     }
     return out
 }
@@ -612,6 +579,7 @@ private fun TakeFeed(items: List<FeedItem>, list: androidx.compose.foundation.la
                         onClick = { if (state.selecting) vm.toggleSelect(item.note.id) else onOpenNote(item.note.id) },
                         onLongClick = { vm.toggleSelect(item.note.id) },
                         modifier = Modifier.animateItem().testTag("note-${item.note.id}"),
+                        at = item.at, of = (items[item.head] as FeedItem.Head).count, query = state.search,
                     )
                 }
             }

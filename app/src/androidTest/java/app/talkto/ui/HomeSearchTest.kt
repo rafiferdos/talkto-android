@@ -49,28 +49,28 @@ class HomeSearchTest {
         compose.onNodeWithTag("search").performTextInput("zzzz")
         compose.waitForText("No matching notes")
         compose.onNodeWithText("Try other words, or turn off a filter.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNodeWithContentDescription("Clear search").performClick(); compose.onNodeWithTag("search-close").performClick()
         compose.waitForText("Trip")
     }
 
     @Test fun the_lists_chip_keeps_only_checklists() {
         seed(); fx.show(compose)
         compose.waitForText("Trip")
-        compose.onNodeWithTag("search-filters").performClick(); compose.onNodeWithTag("chip-lists").performClick()
+        compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("find-lists").performClick()
         compose.waitUntilGone("Trip")
         compose.onNodeWithText("Shopping").assertIsDisplayed()
-        compose.onNodeWithTag("chip-lists").performClick()   // off again
+        compose.onNodeWithTag("chip-lists").performClick(); compose.onNodeWithTag("search-close").performClick()   // off again, and out of the search
         compose.waitForText("Trip")
     }
 
     @Test fun the_voice_and_images_chips_filter_by_what_a_note_holds() {
         seed(); fx.show(compose)
         compose.waitForText("Trip")
-        compose.onNodeWithTag("search-filters").performClick(); compose.onNodeWithTag("chip-voice").performClick()
+        compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("find-voice").performClick()
         compose.waitUntilGone("Trip")
         compose.onNodeWithText("Spoken").assertIsDisplayed()
-        compose.onNodeWithTag("chip-voice").performClick()
         compose.onNodeWithTag("chip-images").performClick()
+        compose.onNodeWithTag("chip-voice").performClick()
         compose.waitUntilGone("Spoken")
         compose.onNodeWithText("With picture").assertIsDisplayed()
     }
@@ -78,8 +78,7 @@ class HomeSearchTest {
     @Test fun the_colour_chip_filters_by_a_chosen_colour() {
         seed(); fx.show(compose)
         compose.waitForText("Trip")
-        compose.onNodeWithTag("search-filters").performClick(); compose.onNodeWithTag("chip-colour").performClick()
-        compose.onNodeWithTag("colour-Red").performClick()
+        compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("find-colour-Red").performClick()
         compose.waitUntilGone("Trip")
         compose.onNodeWithText("Coloured").assertIsDisplayed()
     }

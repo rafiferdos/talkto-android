@@ -1,6 +1,6 @@
 ---
 name: talkto
-description: A late-night recording-session log for voice notes. Ink ground, hairline rules, and the mood of every take drawn in its tone colour.
+description: A late-night recording-session log for voice notes. Ink ground, notes grouped by day, and the mood of every take drawn in its tone colour.
 colors:
   ink-0: "#090A0E"
   ink-1: "#0C0D12"
@@ -92,13 +92,15 @@ components:
     textColor: "{colors.paper-9}"
     rounded: "0.55em"
     padding: "0.28em 0.45em"
-  search-line:
+  search-pill:
+    backgroundColor: "{colors.ink-4}"
     textColor: "{colors.ink-8}"
     height: "56dp"
-  note-strip:
-    height: "56dp"
-  horizon:
-    backgroundColor: "{colors.ink-3}"
+    rounded: "{rounded.full}"
+  home-toolbar:
+    backgroundColor: "{colors.ink-4}"
+    height: "68dp"
+    rounded: "{rounded.full}"
 ---
 
 # Design System: talkto
@@ -107,7 +109,7 @@ components:
 
 **Creative North Star: "The Session Log"**
 
-A voice note is a take in a late-night recording session. The app reads as an ordered, ruled log of takes with the mood of each take drawn on its edge, not as pastel cards in a staggered grid. It is dark-first: a cool ink ground, hairline rules between rows, no card elevation. Material 3 supplies structure, navigation and components; the world lends only type, palette, density and one signature.
+A voice note is a take in a late-night recording session. The app reads as an ordered log of takes, one group per day, with the mood of each take drawn on its edge, not as pastel cards in a staggered grid. It is dark-first: a cool ink ground, tonal groups instead of elevation. Material 3 supplies structure, navigation and components; the world lends only type, palette, density and one signature.
 
 The signature is the tone: a 5dp tape (the tone spine) on the start edge of every voice row, one stretch per tone in spoken order, and the same solid tone block with an emoji hanging off its top-start corner wherever a sentence is shown (live page, bubble overlay, editor). The mood language is learned once and reused everywhere.
 
@@ -115,9 +117,9 @@ Saturated colour is scarce on purpose. Outside the tone colours and the single a
 
 **Key Characteristics:**
 - Dark-first, light as a full paired scheme (cool paper), AMOLED and dynamic colour as options.
-- Hairlines (outlineVariant) instead of cards or shadows.
+- Tonal groups (Material's segmented lists) for notes, hairlines on settings-like screens; no elevation inside a page.
 - One job for each font: the display face for heads, the text face for everything one reads or taps, mono for clocks, handwriting for the names on the notepad.
-- Home is one recording: the strip of all notes at the top, and the orb coming up behind the horizon at the bottom.
+- Home is built from Material 3 Expressive parts: the search app bar, segmented groups of notes, the floating toolbar with the orb beside it. Nothing on it is drawn that does not do something.
 - Frosted glass only on the top bar and, while a Tasks recording runs, the whole page behind it ("recording focus").
 - Tone colours are the only saturated hues besides the accent.
 
@@ -182,24 +184,24 @@ The Material 3 scale is kept at its default sizes with the families swapped in; 
 
 ## Layout
 
-A single scrolling column on the phone, edge-to-edge with window insets: content scrolls under a glass top bar (padded by the measured bar height) and behind the horizon (padded by its height plus 24dp). The home feed is a ruled list grouped by day, with a running head in the top bar naming the span in view. Horizontal inset for rows and day heads is 20dp; take rows are 14dp top and bottom; the spine is 5dp wide with a 16dp gutter to the text; text column gap is 5dp. Day heads sit 22dp below the previous group and 6dp above their rows. Settings-like screens use `Group` blocks: 28dp above, hairline, 18dp to the title, 12dp below. Common steps seen in the build: 4, 6, 8, 10, 12, 14, 16, 20, 28dp. The top bar is 4dp horizontal and 6dp vertical padding around 48dp icon buttons; touch targets are 48dp or larger (the things on the horizon 64dp wide, the orb 80dp).
+A single scrolling column on the phone, edge-to-edge with window insets: content scrolls under a glass top bar (padded by the measured bar height) and behind the floating toolbar (padded by its height plus 24dp). The home feed is grouped by day. Groups are inset 12dp, day heads 20dp; take rows are 14dp top and bottom; the spine is 5dp wide with a 16dp gutter to the text; text column gap is 5dp. Day heads sit 22dp below the previous group and 6dp above their rows. Settings-like screens use `Group` blocks: 28dp above, hairline, 18dp to the title, 12dp below. Common steps seen in the build: 4, 6, 8, 10, 12, 14, 16, 20, 28dp. Top bars are 64dp high around 48dp icon buttons; touch targets are 48dp or larger (the orb 72dp).
 
 ## Elevation & Depth
 
-Flat and tonal. No shadows. Depth comes from the ink container steps and hairlines (outlineVariant, at 60% alpha for row dividers inset 40dp). The only blur in the system is the Haze glass.
+Flat and tonal. The only shadow is the floating toolbar's own. Depth comes from the ink container steps and hairlines (outlineVariant). The only blur in the system is the Haze glass.
 
 ### Named Rules
 **The Glass Rule.** Frosted glass appears only on the top bar and in one moment, the Tasks recording. Below Android 12 Haze falls back to a plain scrim. The format bar is a flat `surfaceContainerHigh` pill with a 1dp `outlineVariant` hairline, not glass.
-**The Rule Not The Card Rule.** Group rows with a hairline, never a card or elevation.
+**The Group Rule.** Notes of one day are one group with 2dp gaps and large outer corners (`ListItemDefaults.segmentedShapes`), on `groupColor()`: surfaceContainer in the dark, white in the light. Never a card per note, never a card in a card. Settings-like screens keep `Group` and hairlines.
 
 ## Shapes
 
-Tighter than Material defaults so ruled rows read as a log: extraSmall 4dp, small 8dp, medium 12dp, large 16dp, extraLarge 24dp. Circles (orb) are fully round. The tone spine segments are fully round capsules (radius = half width, 3dp gap, minimum 9dp tall). A tone block is a rounded rectangle at 0.55 of its text size. Row thumbnails are 10dp-rounded 64dp squares.
+Tighter than Material defaults: extraSmall 4dp, small 8dp, medium 12dp, large 16dp, extraLarge 24dp. Circles (orb) are fully round. The tone spine segments are fully round capsules (radius = half width, 3dp gap, minimum 9dp tall). A tone block is a rounded rectangle at 0.55 of its text size. Row thumbnails are 10dp-rounded 64dp squares.
 
 ## Components
 
 ### Take row (NoteCard)
-A ruled log row with no container. Start: 5dp tone spine (selected state swaps it for a primary bar, 2dp corners). Then a small line with the time and the tone, title or first line, a two-line excerpt, and `#label` tags. Optional 64dp thumbnail at the end. Hairline below, inset 40dp.
+A row of its day's group. Start: 5dp tone spine (selected state: secondaryContainer, all corners large, and a primary bar in its place). Then a small line with the time and the tone, title or first line, a two-line excerpt, and `#label` tags. Optional 64dp thumbnail at the end. In a search the found words lie on 30 % primary, and a long text begins near the first of them.
 
 ### Tone block (ToneSentence)
 Two forms. **Solid** (below) on the live page, bubble, IME, history and `ToneParagraph`. **Underlay** in the editor lens only: the tone colour at `tone-underlay-alpha` (0.40, computed so every tone keeps 4.5:1 with `onSurface` text in all themes and modes: the maximum alpha is 0.46 dark and 0.73 light), `0.55em` radius, the user's own text colours kept, and the emoji marker at the span start at about 0.8 of the text size. Tone is drawn over the text layout and never written into `body_html`.
@@ -209,16 +211,15 @@ Solid tone background, text in the contrast-picked ink or white, SemiBold, with 
 ### Top bar
 Glass bar. Secondary screens (`TalktoScreen`): back arrow, display-face title (headlineSmall ExtraBold, one line), actions.
 
-### Search and strip on Home (1.1.1, `HomeSearchBar`, `NoteStrip.kt`, `NoteTape`)
-- **No box.** You write at 20sp straight on the ground, between the menu and the filters.
-- **The strip** (56dp) is all notes as one recording: a round-ended stroke for each, in the order of the list, on a hairline that runs on to the right as empty tape does. Height is the logarithm of the note's length; the colour is the row's own (tone, or note colour), else neutral. Pinned notes and days stand apart. 7dp from stroke to stroke while there is room, then closer; under 3dp neighbours share one.
-- **What you see is lit**, with an accent line under it. Dragging flies through the list, the day's name moves along in the display face where the search was, one haptic tick a day. When all notes fit on the screen everything is lit and nothing can be dragged.
-- **Searching** sinks what does not match to dots; dragging then stops only at matches.
-- **Filters** (chips, and the compact view) lie over the list, so it does not move. They stay while something is searched or filtered, and then the list begins below them.
+### Search (1.1.2, `SearchField`, `HomeSearchBar`, `SearchStart`)
+- **One field for the whole app:** Material's search input in its filled pill (surfaceContainerHigh, 56dp and higher with large text): Home, Notetaker, a meeting, Settings, Models, dictations. The number found stands before the cross.
+- **Home at rest:** menu, pill, and a toggle for the compact list. No filters in sight.
+- **Touched,** the two buttons step aside, the pill takes their room and its magnifier becomes the way back. Below it stand the ways to narrow the notes down, each with how many there are: voice notes, lists, pictures, how they sounded, colours. Only what some note has is offered.
+- **While something is typed or picked** the notes are the results, with the filter chips over them. Leaving the search (arrow or Back) clears the words and every filter.
+- **Notetaker and meeting:** only an icon in the top bar; open, the field takes the place of title and actions (`TalktoScreen(bar = ...)`).
 
-### Horizon (1.1.1, `Horizon.kt`)
-The bottom of Home: the edge of a planet, 40dp lower at the sides than in the middle whatever the width, with the orb (80dp) coming up behind it. The orb's three colours run along the edge and fade to a hairline. Dark: a lit night side with a soft double edge. Light: a white hill, the edge alone. The ground is solid and what scrolls behind the things fades out first.
-On the edge stand drawn things, never stock icons, leaning with the curve, each with its name (labelMedium): the Notetaker's pad with rings, rules and the red margin; the task slip, a pen-drawn box holding the number for today (late ones included) or a tick when there is none; and, apart at the far right, a blank sheet with a folded corner and a plus. A touched thing lifts 5dp. Scrolling down lets the horizon set, scrolling up brings it back. No blur and no running animation.
+### Floating toolbar (1.1.2, `HomeBar.kt`)
+The bottom of Home: Material's `HorizontalFloatingToolbar` with Notetaker, Tasks (a neutral badge with today's number, late ones included) and Note, each an icon with its name under it, and the orb (72dp) beside it as the one big button. Reading on folds the toolbar into the orb, which never moves; scrolling up opens it again. With TalkBack it stays open. Its small words stop growing at 1.3 times the text size.
 
 ### Orbs and waves
 Five looks of our own (AGSL, `OrbShaders.kt`): Pearl (the default), Eclipse, Halo, Droplet, Ember; and seven from Mirage. All take the same three-colour palette, drift toward the current tone and swell with the voice. The waves behind the live page are drawn at a third of the screen's resolution, 60 times a second, with their dark shade in the same picture. Loops stop under reduced motion; a parked orb is a still picture.
@@ -246,7 +247,7 @@ Specified in `docs/design/0.7.md`. The format bar is a floating flat pill above 
 The Notetaker is a ruled pad. White sheet on a light desk, ink sheet on a darker desk; sheet, desk, rules and rings come from the theme's ramp, and the margin line is the one fixed red (`#E5484D` at 42 to 45 %). Wire rings and holes at the top (`Binding`), 58dp margin with times in mono 11sp, words from 68dp.
 - **One line height.** `Paper.line` is 29sp and grows with the font size. Everything on the sheet is a whole number of lines high: text through `Modifier.ruled(paper)` (its baseline stands on the rule), anything else through `wholeLines` or `lines(paper, n)`. The rules are drawn once behind the list (`Modifier.notepad`), so one element of another height puts every line below it off the rules.
 - **Two hands.** `paper.written(size)` is handwriting (Caveat, Atma for Bangla) for a meeting's name and the headings on its page, nothing else. `paper.printed(style)` puts any other style on the rules.
-- **Search (1.1.1, `PaperSearch`):** two lines of the sheet with a pen-drawn magnifier in the margin; the rule under the words darkens while you write. What was found gets a neutral line of the pen (`penUnder`), never the highlighter, whose colours say what kind of line it is. A meeting found by something its row does not show, shows that sentence.
+- **Search:** an icon in the top bar, nothing on the paper. What was found gets a neutral line of the pen (`penUnder`), never the highlighter, whose colours say what kind of line it is. A meeting found by something its row does not show, shows that sentence.
 - **Pen marks.** Headings are underlined in the colour of their kind (`swash`), important lines are under a highlighter (`highlight`), actions have a hand-drawn box (`PenBox`).
 
 ### Voice ink (1.1, `scribble` in `ToneSentences.kt`)
@@ -297,7 +298,8 @@ Launcher mark: dot `#F3F5F9` with two `trace-signal` (#5CFFC8) strokes (second a
 ### Don't:
 - **Don't** put the accent on anything that is not live or active state.
 - **Don't** use tone colours as decoration or status colours.
-- **Don't** use cards, shadows or pastel fills for voice notes; the app refuses the Keep-style staggered pastel grid for the home feed.
+- **Don't** draw something on Home that has no use a stranger would guess (the 1.1.1 strip and horizon were rejected for that); use a Material component first.
+- **Don't** use a card per note, shadows or pastel fills for notes; the app refuses the Keep-style staggered pastel grid for the home feed.
 - **Don't** apply glass anywhere except the top bar and the Tasks page's recording focus (blur 28dp under a 55% ink scrim while the orb is large and listening; the format bar is flat).
 - **Don't** colour a task, a diff or a model meter: overdue, insertions and measures are neutral.
 - **Don't** use the display face for body or controls, or hand-pick type sizes outside the Material scale.
