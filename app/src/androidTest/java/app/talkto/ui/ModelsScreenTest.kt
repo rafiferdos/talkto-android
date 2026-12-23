@@ -314,6 +314,13 @@ class ModelsScreenTest {
         compose.onNodeWithTag("models-cancel-all").performClick(); compose.waitUntil(3_000) { !exists("models-downloading") && downloads.idle }
     }
 
+    @Test fun a_chosen_set_is_in_use_only_when_it_is_here() {
+        app.talkto.model.CleanupHardware.totalMb = 3_500; installSpeakers(); install("whisper-tiny"); install("fastconformer-bn"); store.choose("canary-180m", false); store.choose("fastconformer-bn", true)
+        show(all = false); fun note() = compose.onNodeWithTag("set-note-light", useUnmergedTree = true)
+        note().assertTextEquals("Chosen, works once it is downloaded")
+        install("canary-180m"); store.touch(); compose.waitUntil(3_000) { runCatching { note().assertTextEquals("In use") }.isSuccess }
+    }
+
     @Test fun only_sets_this_phone_can_run_are_offered() {
         app.talkto.model.CleanupHardware.totalMb = 16_000; show(all = false)
         assertTrue(exists("set-biggest")); compose.onNodeWithTag("set-note-everyday", useUnmergedTree = true).assertTextEquals("Recommended for this phone")

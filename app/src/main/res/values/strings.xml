@@ -917,6 +917,7 @@
     <string name="models_job_helper">Notetaker</string>
     <string name="set_intro">Take a set and everything is chosen for you. It all runs on this phone.</string>
     <string name="set_recommended">Recommended for this phone</string>
+    <string name="set_waiting">Chosen, works once it is downloaded</string>
     <string name="set_here">On this phone</string>
     <string name="set_use">Use this set</string>
     <string name="set_use_download">Use this set, download %1$s</string>

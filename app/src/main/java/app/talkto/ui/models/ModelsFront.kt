@@ -112,7 +112,7 @@ fun SetRow(r: ModelSetRow, open: Boolean, error: String?, busy: Boolean, onOpen:
             RadioButton(open, null, Modifier.padding(8.dp))
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(stringResource(nameOf(r.set)), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.ExtraBold)
-                val note = if (r.inUse) R.string.models_in_use else if (r.recommended) R.string.set_recommended else null
+                val note = if (r.inUse && r.missing.isNotEmpty()) R.string.set_waiting else if (r.inUse) R.string.models_in_use else if (r.recommended) R.string.set_recommended else null
                 if (note != null) Text(stringResource(note), Modifier.testTag("set-note-${r.set.id}"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
             }
             Text(if (r.missing.isEmpty()) stringResource(R.string.set_here) else size(r.mbLeft), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
