@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
 import app.talkto.design.LocalIsDark
-import app.talkto.design.TalktoMono
 import app.talkto.model.LineKind
 import app.talkto.model.MeetingLine
 import kotlinx.coroutines.delay
@@ -70,7 +69,7 @@ object MeetingColours {
 fun SpeakerMark(name: String, speaker: Int, modifier: Modifier = Modifier, size: Dp = 26.dp) {
     val short = if (name == "Speaker ${speaker + 1}") "${speaker + 1}" else name.trim().take(1).uppercase()
     Box(modifier.size(size).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-        Text(short, fontFamily = TalktoMono, fontSize = (size.value * 0.5f).sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        Text(short, fontSize = (size.value * 0.5f).sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.design.AppTheme
 import app.talkto.design.LocalIsDark
-import app.talkto.design.TalktoMono
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 
@@ -69,7 +68,7 @@ private fun ThemeTile(theme: AppTheme, selected: Boolean, enabled: Boolean, onCl
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf(Color(0xFF59EB9E), Color(0xFF6699FF), Color(0xFFFF4545)).forEach { Box(Modifier.width(14.dp).height(3.dp).clip(CircleShape).background(it)) }
                 }
-                Text("12:35", fontFamily = TalktoMono, fontSize = 11.sp, color = r.n8)
+                Text("12:35", style = MaterialTheme.typography.labelSmall, color = r.n8)
                 Box(Modifier.fillMaxWidth(0.8f).height(5.dp).clip(CircleShape).background(r.n9))
                 Box(Modifier.fillMaxWidth(0.55f).height(5.dp).clip(CircleShape).background(r.n8))
             }

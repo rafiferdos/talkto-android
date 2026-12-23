@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
 import app.talkto.design.LocalReducedMotion
-import app.talkto.design.TalktoMono
 import app.talkto.design.ruleColor
 import app.talkto.model.ModelCatalog
 import app.talkto.model.ModelSet
@@ -95,7 +94,7 @@ fun DownloadLine(b: ModelDownloads.Batch, onCancel: () -> Unit, modifier: Modifi
     Column(modifier.fillMaxWidth().testTag("models-downloading"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.download_of, b.name, b.index, b.count), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text("${(b.at * 100).toInt()} %", fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${(b.at * 100).toInt()} %", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             IconButton(onCancel, Modifier.testTag("models-cancel-all")) { Icon(Lucide.X, stringResource(R.string.models_cancel), Modifier.size(20.dp)) }
         }
         LinearProgressIndicator({ at }, Modifier.fillMaxWidth(), drawStopIndicator = {})
@@ -111,11 +110,11 @@ fun SetRow(r: ModelSetRow, open: Boolean, error: String?, busy: Boolean, onOpen:
         Row(Modifier.fillMaxWidth().selectable(open, role = Role.RadioButton, onClick = onOpen).heightIn(min = 64.dp).padding(start = 12.dp, end = 20.dp, top = 6.dp, bottom = 6.dp).testTag("set-open-${r.set.id}"), verticalAlignment = Alignment.CenterVertically) {
             RadioButton(open, null, Modifier.padding(8.dp))
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                Text(stringResource(nameOf(r.set)), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(nameOf(r.set)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 val note = if (r.inUse && r.missing.isNotEmpty()) R.string.set_waiting else if (r.inUse) R.string.models_in_use else if (r.recommended) R.string.set_recommended else null
                 if (note != null) Text(stringResource(note), Modifier.testTag("set-note-${r.set.id}"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
             }
-            Text(if (r.missing.isEmpty()) stringResource(R.string.set_here) else size(r.mbLeft), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+            Text(if (r.missing.isEmpty()) stringResource(R.string.set_here) else size(r.mbLeft), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
         val still = LocalReducedMotion.current
         AnimatedVisibility(open, enter = if (still) EnterTransition.None else expandVertically() + fadeIn(), exit = if (still) ExitTransition.None else shrinkVertically() + fadeOut()) {
@@ -126,7 +125,7 @@ fun SetRow(r: ModelSetRow, open: Boolean, error: String?, busy: Boolean, onOpen:
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(stringResource(j.label), Modifier.width(76.dp).alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                             Text(ps.joinToString(", ") { it.name }, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.bodySmall)
-                            if (r.missing.isNotEmpty()) Text(if (ps.all { it.installed }) stringResource(R.string.set_here) else size(ps.filter { !it.installed }.sumOf { it.mb }), Modifier.alignByBaseline(), fontFamily = TalktoMono, fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                            if (r.missing.isNotEmpty()) Text(if (ps.all { it.installed }) stringResource(R.string.set_here) else size(ps.filter { !it.installed }.sumOf { it.mb }), Modifier.alignByBaseline(), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -188,7 +187,7 @@ fun JobSheet(j: ModelJobRow, onUse: (ModelPart) -> Unit, onDismiss: () -> Unit) 
                         Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         reason(p.id)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
                     }
-                    Text(if (p.installed) stringResource(R.string.set_here) else stringResource(R.string.meeting_download, size(p.mb)), fontFamily = TalktoMono, fontSize = 11.sp, color = if (p.installed) scheme.onSurfaceVariant else scheme.primary)
+                    Text(if (p.installed) stringResource(R.string.set_here) else stringResource(R.string.meeting_download, size(p.mb)), style = MaterialTheme.typography.labelSmall, color = if (p.installed) scheme.onSurfaceVariant else scheme.primary)
                 }
             }
         }

@@ -51,11 +51,11 @@ internal fun spineHeights(words: List<Int>, height: Float, gap: Float, floor: Fl
     return words.map { least + (usable - least * words.size) * it / total }
 }
 
-/** A day in the log: the day in the display face, the number of takes in the log's mono. */
+/** A day in the log: the day in the display face, and how many takes it has. */
 @Composable
 fun DayHeader(text: String, count: Int, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
         Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
-        Text("%02d".format(count), fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("$count", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

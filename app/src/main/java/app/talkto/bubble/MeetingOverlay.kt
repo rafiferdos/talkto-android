@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
-import app.talkto.design.TalktoMono
+import app.talkto.design.clockStyle
 import app.talkto.meeting.FoundMeeting
 import app.talkto.meeting.MeetingController
 import app.talkto.meeting.MeetingNotice
@@ -203,7 +203,7 @@ internal fun MeetingPill(text: String, on: MeetingRecording.On?, detail: String?
             if (icon) Icon(Lucide.NotebookPen, null, Modifier.size(18.dp))
             if (on != null) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(if (on.paused || on.silenced) Dim else MaterialTheme.colorScheme.primary))
-                Text(MeetingNotes.clock(on.seconds * 1000L), fontFamily = TalktoMono, fontSize = 14.sp, maxLines = 1)
+                Text(MeetingNotes.clock(on.seconds * 1000L), style = clockStyle(14.sp), maxLines = 1)
             }
             if (text.isNotEmpty() || detail != null) Column(Modifier.weight(1f, fill = false)) {
                 if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -267,7 +267,7 @@ internal fun ControlCard(s: MeetingRecording.On, onMark: () -> Unit, onNote: (St
     Column(Modifier.fillMaxWidth().padding(20.dp).testTag("meeting-controls"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(MeetingNotes.clock(s.seconds * 1000L), color = Color.White, fontFamily = TalktoMono, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+                Text(MeetingNotes.clock(s.seconds * 1000L), color = Color.White, style = clockStyle(32.sp, FontWeight.Medium))
                 Text(stringResource(if (s.silenced && !s.paused) R.string.meeting_silenced else if (s.paused) R.string.live_paused else R.string.meeting_recording), color = Dim, style = MaterialTheme.typography.bodyMedium)
             }
             Text(stringResource(R.string.meeting_open), Modifier.clip(CircleShape).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp).testTag("control-open"), color = Color.White, style = MaterialTheme.typography.labelLarge)

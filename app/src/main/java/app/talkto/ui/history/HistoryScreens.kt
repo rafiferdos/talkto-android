@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import java.time.LocalDate
-import app.talkto.design.TalktoMono
 import app.talkto.design.ruleColor
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Copy
@@ -157,7 +156,7 @@ private fun DictationRow(r: DictationRecord, expanded: Boolean, onToggle: () -> 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     TimeFormat.format(r.createdAt.atZone(ZoneId.systemDefault())) + " · " + r.origin + " · ${r.durationMs / 1000}s · " + app.talkto.model.EngineModels.displayName(r.model) + (if (r.latencyMs >= 100) " in %.1fs".format(r.latencyMs / 1000f) else ""),
-                    fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (toned) ToneRunList(runs, 17.sp, plain) else Text(r.text.ifBlank { r.error ?: "" }, style = MaterialTheme.typography.bodyLarge)
                 if (expanded) {
@@ -208,7 +207,7 @@ fun WordListScreen(onBack: () -> Unit, vm: WordListViewModel = hiltViewModel()) 
             items(words, key = { it.id }) { w ->
                 Column(Modifier.fillMaxWidth().animateItem()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).testTag("word-${w.find}"), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text(w.find, style = MaterialTheme.typography.bodyLarge); Text("→ " + w.replace.ifEmpty { stringResource(R.string.words_removed) }, fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
+                        Column(Modifier.weight(1f)) { Text(w.find, style = MaterialTheme.typography.bodyLarge); Text("→ " + w.replace.ifEmpty { stringResource(R.string.words_removed) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                         IconButton({ vm.clearError(); editing = w }) { Icon(Lucide.Pencil, stringResource(R.string.labels_rename) + " " + w.find) }
                         IconButton({ vm.delete(w.id) }) { Icon(Lucide.Trash2, stringResource(R.string.editor_delete) + " " + w.find) }
                     }

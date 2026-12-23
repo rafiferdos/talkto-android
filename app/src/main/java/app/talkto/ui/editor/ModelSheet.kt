@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.talkto.R
-import app.talkto.design.TalktoMono
 import app.talkto.model.ModelCatalog
 import app.talkto.model.ToneStyle
 import app.talkto.refine.Heard
@@ -86,7 +85,7 @@ internal fun ModelChip(modelId: String?, onClick: () -> Unit, modifier: Modifier
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (info?.tones == true) MiniSpine()
-            Text(label, fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             Icon(Lucide.ChevronDown, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -144,7 +143,7 @@ internal fun ModelSheet(audioPath: String, language: String?, currentModel: Stri
                             )
                         }
                     }
-                    Text("${m.downloadMb} MB", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    Text("${m.downloadMb} MB", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     if (m.id == currentModel) {
                         Icon(Lucide.Check, null, Modifier.size(18.dp), tint = scheme.primary)
                         Text(stringResource(R.string.model_this_note), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
@@ -156,7 +155,7 @@ internal fun ModelSheet(audioPath: String, language: String?, currentModel: Stri
             when (val s = stage) {
                 Stage.Idle -> Unit
                 is Stage.Listening -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.model_listening), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    Text(stringResource(R.string.model_listening), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     // the engine reports no progress while it listens, so the hairline is indeterminate
                     LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
                 }

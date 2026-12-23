@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
 import app.talkto.design.NoteColorTokens
-import app.talkto.design.TalktoMono
 import app.talkto.design.ToneSpine
 import app.talkto.model.Mood
 import app.talkto.model.Note
@@ -112,7 +111,7 @@ fun NoteCard(
                     )
                 }
                 if (!compact && note.labels.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    note.labels.take(3).forEach { l -> Text("#$l", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1) }
+                    note.labels.take(3).forEach { l -> Text("#$l", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1) }
                 }
             }
             if (!compact) note.images.firstOrNull()?.let { path ->
@@ -134,10 +133,10 @@ private fun Meta(note: Note, selected: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val time = remember(note.updatedAt) { Clock.format(note.updatedAt.atZone(ZoneId.systemDefault())) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(time, fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+        Text(time, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         note.audioPath?.let { VoiceMark(it) }
         if (note.pinned) Icon(Lucide.Pin, stringResource(R.string.card_pinned), Modifier.size(14.dp), tint = scheme.primary)
-        note.tone?.let { tone -> Text(tone.uppercase(), fontFamily = TalktoMono, fontSize = 11.sp, letterSpacing = 0.6.sp, color = scheme.onSurfaceVariant) }
+        note.tone?.let { tone -> Text(tone, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
         if (selected) Icon(Lucide.Check, null, Modifier.size(14.dp), tint = scheme.primary)
     }
 }
@@ -160,7 +159,7 @@ private fun VoiceMark(path: String) {
             drawRoundRect(color, Offset(i * step, (size.height - h) / 2), Size(step * 0.55f, h), CornerRadius(step))
         }
     }
-    Text("%d:%02d".format(c.seconds / 60, c.seconds % 60), fontFamily = TalktoMono, fontSize = 12.sp, color = color)
+    Text("%d:%02d".format(c.seconds / 60, c.seconds % 60), style = MaterialTheme.typography.bodySmall, color = color)
 }
 
 private const val CLIP_BARS = 20

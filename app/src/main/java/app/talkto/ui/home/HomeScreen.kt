@@ -3,6 +3,18 @@ package app.talkto.ui.home
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
+import app.talkto.design.LocalReducedMotion
+import app.talkto.design.Motion
+import com.composables.icons.lucide.SlidersHorizontal
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -100,7 +112,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.sp
-import app.talkto.design.TalktoMono
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -215,6 +226,23 @@ fun HomeScreen(
         val glass = rememberGlass()
         val density = LocalDensity.current
         var headerPx by remember { mutableIntStateOf(0) }
+        var edgePx by remember { mutableIntStateOf(0) }
+        var filtersPx by remember { mutableIntStateOf(0) }
+        val statusPx = WindowInsets.statusBars.getTop(density)
+        var filters by rememberSaveable { mutableStateOf(false) }
+        val focus = LocalFocusManager.current
+        BackHandler(enabled = filters && !state.selecting) { filters = false; focus.clearFocus() }
+        val list = rememberLazyListState()
+        val touch = remember { StripTouch() }
+        // Another search, filter or section starts at its top; coming back from a note does not.
+        val asked = "${state.section} ${state.label} ${state.search.trim()} ${state.chips}"
+        var shown by rememberSaveable { mutableStateOf(asked) }
+        LaunchedEffect(asked) { if (asked != shown) { shown = asked; list.scrollToItem(0) } }
+        // Day labels ("Today", "Yesterday") must follow midnight while the screen stays open.
+        val today by androidx.compose.runtime.produceState(LocalDate.now()) { while (true) { delay(60_000); value = LocalDate.now() } }
+        val pinned = stringResource(R.string.section_pinned)
+        val feed = remember(state.pinned, state.others, pinned, today) { Feed(feedOf(state, today, { d -> dayLabel(context, d, today) }, pinned)) }
+        val dayOf = remember(today, pinned) { { n: app.talkto.model.TapeNote -> n.day?.let { dayLabel(context, it, today) } ?: pinned } }
         var dockPx by remember { mutableIntStateOf(0) }
         val showDock = state.section == Section.Notes && !state.selecting
         // The dock steps out of the way when you scroll down to read and comes back the moment you scroll up.
@@ -224,34 +252,38 @@ fun HomeScreen(
             object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
                 override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
                     if (available.y < -6f) dockHidden = true else if (available.y > 6f) dockHidden = false
+                    if (filters && kotlin.math.abs(available.y) > 6f) { filters = false; focus.clearFocus() }
                     return androidx.compose.ui.geometry.Offset.Zero
                 }
             }
         }
         Surface(Modifier.fillMaxSize().nestedScroll(dockScroll), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { Box(Modifier.fillMaxSize()) {
-            val topPad = with(density) { headerPx.toDp() }
+            val topPad = with(density) { (headerPx + if (state.narrowed && !state.selecting) filtersPx else 0).toDp() }
             when {
                 !state.loaded -> Unit
                 state.isEmpty -> EmptyState(state, topPad)
-                else -> TakeFeed(state, vm, onOpenNote, Modifier.glassSource(glass), topPad, bottomPad = with(density) { dockPx.toDp() } + 40.dp)
+                else -> TakeFeed(feed.items, list, state, vm, onOpenNote, Modifier.glassSource(glass), topPad, bottomPad = with(density) { dockPx.toDp() } + 24.dp)
             }
-            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { headerPx = it.height }) {
-                if (state.selecting) Box(Modifier.statusBarsPadding()) { SelectionBar(state, vm, onDeleteForever = { confirmDelete = true }) }
-                else {
-                    HomeSearchBar(state, vm, onMenu = { scope.launch { drawer.open() } })
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(glass, strength = 0.98f).onSizeChanged { edgePx = it.height }) {
+                Column(Modifier.fillMaxWidth().statusBarsPadding().onSizeChanged { headerPx = it.height + statusPx }) {
+                    if (state.selecting) SelectionBar(state, vm, onDeleteForever = { confirmDelete = true })
+                    else HomeSearchBar(state, vm, { scope.launch { drawer.open() } }, filters, { filters = it }, touch.note?.let(dayOf), touch)
+                    NoteStrip(state.tape, feed.rows, state.narrowed, list, touch, dayOf, Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(56.dp))
                     SectionTitle(state)
-                    FilterRow(state, vm)
-                    Spacer(Modifier.height(10.dp))
+                    if (state.section == Section.Trash && !state.isEmpty) TrashBanner(onEmpty = { confirmEmptyTrash = true })
+                    Spacer(Modifier.height(8.dp))
                 }
-                if (state.section == Section.Trash && !state.isEmpty) TrashBanner(onEmpty = { confirmEmptyTrash = true })
+                // The filters lie over the list, so nothing jumps when they come and go. While something is searched or filtered they stay, and the list begins below them.
+                AnimatedVisibility((filters || state.narrowed) && !state.selecting, enter = fadeIn(Motion.fade()) + expandVertically(Motion.adaptive(LocalReducedMotion.current)), exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit())) {
+                    Box(Modifier.onSizeChanged { filtersPx = it.height }) { FilterRow(state, vm) }
+                }
             }
-            app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, headerPx) })
-            if (showDock) Dock(
-                glass, onVoice, { onNewNote(NoteKind.Text, state.label) }, onTasks, onMeetings,
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 14.dp).onSizeChanged { dockPx = it.height }
-                    .graphicsLayer { translationY = dockAway * (dockPx + 48.dp.toPx()); alpha = 1f - 0.6f * dockAway },
-            )
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showDock) with(density) { dockPx.toDp() } + 28.dp else 12.dp))
+            app.talkto.design.GlassEdge(Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, edgePx) })
+            if (showDock) {
+                val today by vm.tasksToday.collectAsStateWithLifecycle()
+                Horizon(onVoice, { onNewNote(NoteKind.Text, state.label) }, { onTasks?.invoke() }, { onMeetings?.invoke() }, today, { dockAway }, Modifier.align(Alignment.BottomCenter).onSizeChanged { dockPx = it.height })
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).then(if (showDock) Modifier.padding(bottom = with(density) { dockPx.toDp() }) else Modifier.navigationBarsPadding().padding(bottom = 12.dp)))
         } }
     }
 
@@ -297,32 +329,50 @@ private suspend fun showSnack(context: Context, host: SnackbarHostState, e: Home
 
 // ---- top bars ---------------------------------------------------------------------------------------------------
 
+/**
+ * The search is a line you write on, straight on the ground, over the strip of your notes ([NoteStrip]). While a finger is on the strip the line shows the day under it.
+ */
 @Composable
-private fun HomeSearchBar(state: HomeUiState, vm: HomeViewModel, onMenu: () -> Unit) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun HomeSearchBar(state: HomeUiState, vm: HomeViewModel, onMenu: () -> Unit, filters: Boolean, onFilters: (Boolean) -> Unit, over: String?, touch: StripTouch) {
+    val scheme = MaterialTheme.colorScheme
+    var text by rememberSaveable { mutableStateOf(state.search) }   // the field owns its words: fed back from the search they come late and the cursor jumps
+    fun write(t: String) { text = t; vm.setSearch(t) }
+    val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp, color = scheme.onSurface)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onMenu) { Icon(Lucide.Menu, stringResource(R.string.open_drawer)) }
-        Surface(Modifier.weight(1f).height(56.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Lucide.Search, null, Modifier.padding(start = 16.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextField(
-                    value = state.search, onValueChange = vm::setSearch, singleLine = true, modifier = Modifier.weight(1f).testTag("search"),
-                    placeholder = { Text(stringResource(R.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    ),
+        Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
+            if (over != null) DayUnderFinger(over, touch)
+            Row(Modifier.graphicsLayer { alpha = if (touch.note != null) 0f else 1f }, verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    text, ::write, Modifier.weight(1f).heightIn(min = 48.dp).testTag("search").onFocusChanged { if (it.isFocused) onFilters(true) }, singleLine = true, textStyle = style, cursorBrush = SolidColor(scheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    decorationBox = { field ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (text.isEmpty()) Text(if (state.label != null) stringResource(R.string.search_hint_in, state.label) else stringResource(when (state.section) { Section.Notes -> R.string.search_hint; Section.Archive -> R.string.search_hint_archive; Section.Trash -> R.string.search_hint_trash }), style = style, color = scheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            field()
+                        }
+                    },
                 )
-                if (state.search.isNotEmpty()) IconButton({ vm.setSearch("") }) { Icon(Lucide.X, stringResource(R.string.search_clear)) }
+                if (state.narrowed) Text(stringResource(R.string.search_found, state.pinned.size + state.others.size, state.tape.size), Modifier.padding(start = 8.dp).testTag("search-count"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
             }
         }
-        IconButton(vm::toggleListView) {
-            Icon(
-                if (state.listView) Lucide.Rows3 else Lucide.Rows2,
-                stringResource(if (state.listView) R.string.view_as_grid else R.string.view_as_list),
-            )
+        if (text.isNotEmpty()) IconButton({ write("") }) { Icon(Lucide.X, stringResource(R.string.search_clear)) }
+        IconButton({ onFilters(!filters) }, Modifier.testTag("search-filters")) {
+            Box {
+                Icon(Lucide.SlidersHorizontal, stringResource(R.string.search_filters), tint = if (filters) scheme.onSurface else scheme.onSurfaceVariant)
+                if (state.chips.any) Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-3).dp).size(8.dp).background(scheme.primary, CircleShape))
+            }
         }
     }
+}
+
+/** The day the finger is over, large, moving along with it. */
+@Composable
+private fun DayUnderFinger(day: String, touch: StripTouch) {
+    Text(
+        day, Modifier.fillMaxWidth().layout { m, c -> val p = m.measure(c.copy(minWidth = 0)); layout(c.maxWidth, p.height) { p.placeRelative(((c.maxWidth * touch.at - p.width / 2).toInt()).coerceIn(0, maxOf(0, c.maxWidth - p.width)), 0) } }.testTag("strip-day"),
+        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -364,6 +414,7 @@ private fun SelectionBar(state: HomeUiState, vm: HomeViewModel, onDeleteForever:
                 }
             }
         },
+        expandedHeight = 56.dp,   // as high as the search it stands in for, so the list does not move
         colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),   // the glass bar shows through
     )
 }
@@ -401,7 +452,7 @@ private fun drawerWidth(screenDp: Int) = minOf(288f, screenDp * 0.75f).dp
 
 @Composable
 private fun DrawerCaption(text: String) {
-    Text(text.uppercase(), Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp), fontFamily = TalktoMono, fontSize = 11.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** A drawer row: the active one has a tinted pill and an accent bar that grows in; press feedback is a slight squeeze. */
@@ -432,7 +483,7 @@ private fun SectionTitle(state: HomeUiState) {
         state.section == Section.Trash -> stringResource(R.string.drawer_trash)
         else -> null
     } ?: return
-    Text(title, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(title, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
 }
 
 @Composable
@@ -455,6 +506,7 @@ private fun FilterRow(state: HomeUiState, vm: HomeViewModel) {
                 }
             }
         }
+        item { FilterChip(state.listView, vm::toggleListView, { Text(stringResource(R.string.view_as_list)) }, Modifier.testTag("chip-compact")) }
     }
 }
 
@@ -520,6 +572,11 @@ private sealed interface FeedItem {
     data class Row(val note: app.talkto.model.Note) : FeedItem
 }
 
+/** The list, and where in it each note stands: the strip scrolls to that place. */
+private class Feed(val items: List<FeedItem>) {
+    val rows: Map<Long, Int> = HashMap<Long, Int>().also { m -> items.forEachIndexed { i, it -> if (it is FeedItem.Row) m[it.note.id] = i } }
+}
+
 /** Pinned takes first, then the rest grouped by the day they were last written; neighbours only, so a manual order is never reshuffled. */
 private fun feedOf(state: HomeUiState, today: LocalDate, label: (LocalDate) -> String, pinnedLabel: String): List<FeedItem> {
     val out = ArrayList<FeedItem>()
@@ -540,15 +597,8 @@ private fun feedOf(state: HomeUiState, today: LocalDate, label: (LocalDate) -> S
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TakeFeed(state: HomeUiState, vm: HomeViewModel, onOpenNote: (Long) -> Unit, modifier: Modifier, topPad: androidx.compose.ui.unit.Dp, bottomPad: androidx.compose.ui.unit.Dp) {
-    val context = LocalContext.current
-    // Day labels ("Today", "Yesterday") must follow midnight while the screen stays open.
-    val today by androidx.compose.runtime.produceState(LocalDate.now()) { while (true) { kotlinx.coroutines.delay(60_000); value = LocalDate.now() } }
-    val pinnedLabel = stringResource(R.string.section_pinned)
-    val items = remember(state.pinned, state.others, pinnedLabel, today) {
-        feedOf(state, today, { d -> dayLabel(context, d, today) }, pinnedLabel)
-    }
-    LazyColumn(modifier.fillMaxSize().testTag("notes-grid"), contentPadding = PaddingValues(top = topPad, bottom = bottomPad)) {
+private fun TakeFeed(items: List<FeedItem>, list: androidx.compose.foundation.lazy.LazyListState, state: HomeUiState, vm: HomeViewModel, onOpenNote: (Long) -> Unit, modifier: Modifier, topPad: androidx.compose.ui.unit.Dp, bottomPad: androidx.compose.ui.unit.Dp) {
+    LazyColumn(modifier.fillMaxSize().testTag("notes-grid"), list, contentPadding = PaddingValues(top = topPad, bottom = bottomPad)) {
         items.forEach { item ->
             when (item) {
                 is FeedItem.Head -> stickyHeader(key = item.key) {
@@ -594,31 +644,5 @@ private fun EmptyState(state: HomeUiState, topPad: androidx.compose.ui.unit.Dp) 
         Spacer(Modifier.height(20.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         if (hint != null) Text(hint, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-// ---- the dock ---------------------------------------------------------------------------------------------------
-
-/** Where things start: the Notetaker, the orb (a voice note) and Tasks on a pill of glass in the middle, and a round plus of its own at the far right for a typed note. */
-@Composable
-private fun Dock(glass: dev.chrisbanes.haze.HazeState, onVoice: (() -> Unit)?, onNew: () -> Unit, onTasks: (() -> Unit)?, onMeetings: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-    Spacer(Modifier.weight(1f))
-    Row(
-        Modifier.clip(CircleShape).glass(glass, strength = 0.92f).border(1.dp, ruleColor(), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        IconButton({ onMeetings?.invoke() }, Modifier.size(52.dp).testTag("open-meetings")) { Icon(Lucide.NotebookPen, stringResource(R.string.meetings_title), Modifier.size(22.dp), tint = scheme.onSurface) }
-        if (onVoice != null) Box(
-            Modifier.size(76.dp).clip(CircleShape).testTag("new-voice").clickable(onClickLabel = stringResource(R.string.new_voice), onClick = onVoice).semantics { contentDescription = "Voice note" },
-        ) { TalktoOrb({ 0f }, Modifier.fillMaxSize(), animate = false) }
-        IconButton({ onTasks?.invoke() }, Modifier.size(52.dp).testTag("open-tasks")) { Icon(Lucide.ListTodo, stringResource(R.string.tasks_open), Modifier.size(22.dp), tint = scheme.onSurface) }
-    }
-    Box(Modifier.weight(1f).padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
-        Box(Modifier.size(52.dp).clip(CircleShape).glass(glass, strength = 0.92f).border(1.dp, ruleColor(), CircleShape).clickable(onClickLabel = stringResource(R.string.new_note_text), onClick = onNew).testTag("new-text"), contentAlignment = Alignment.Center) {
-            Icon(Lucide.Plus, stringResource(R.string.new_note_text), Modifier.size(24.dp), tint = scheme.onSurface)
-        }
-    }
     }
 }

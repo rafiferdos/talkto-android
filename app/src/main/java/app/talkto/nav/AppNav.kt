@@ -102,14 +102,14 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
     val reduced = app.talkto.design.LocalReducedMotion.current
     val ms = 260
     val touched = androidx.compose.runtime.remember { TouchedAt() }
-    fun grows(route: String?) = !reduced && (route == Routes.LIVE || route == Routes.NOTE || route == Routes.MEETING)
+    fun grows(route: String?) = !reduced && (route == Routes.LIVE || route == Routes.NOTE || route == Routes.MEETING || route == Routes.MEETINGS)
     NavHost(
         nav, startDestination = if (settings.onboarded) Routes.HOME else Routes.ONBOARDING,
         modifier = Modifier.pointerInput(Unit) {
             awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press) touched.at(e.changes.first().position, size) } }
         },
         enterTransition = {
-            if (grows(targetState.destination.route)) { touched.keep(); scaleIn(spring(0.9f, 420f), 0.80f, touched.origin) + fadeIn(tween(160)) }
+            if (grows(targetState.destination.route)) scaleIn(spring(0.9f, 420f), 0.80f, touched.keep(targetState.destination.route)) + fadeIn(tween(160))
             else (if (reduced) EnterTransition.None else slideInHorizontally(tween(ms)) { it / 10 }) + fadeIn(tween(ms))
         },
         exitTransition = {
@@ -121,7 +121,7 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
             else (if (reduced) EnterTransition.None else slideInHorizontally(tween(ms)) { -it / 14 }) + fadeIn(tween(ms))
         },
         popExitTransition = {
-            if (grows(initialState.destination.route)) scaleOut(tween(ms), 0.80f, touched.origin) + fadeOut(tween(ms * 3 / 4))
+            if (grows(initialState.destination.route)) scaleOut(tween(ms), 0.80f, touched.of(initialState.destination.route)) + fadeOut(tween(ms * 3 / 4))
             else (if (reduced) ExitTransition.None else slideOutHorizontally(tween(ms)) { it / 10 }) + fadeOut(tween(ms * 3 / 4))
         },
     ) {
@@ -185,10 +185,11 @@ fun AppNav(request: app.talkto.LaunchRequest? = null, onRequestHandled: () -> Un
     }
 }
 
-/** Where the last tap was, as a share of the screen. [keep] fixes it for the screen being opened, so closing it goes back to the same place whatever was tapped since. */
+/** Where the last tap was, as a share of the screen. [keep] fixes it for the page being opened, each page its own, so closing one goes back to where it was opened from whatever was tapped or opened since. */
 private class TouchedAt {
     private var last = TransformOrigin.Center
-    var origin = TransformOrigin.Center; private set
+    private val opened = HashMap<String?, TransformOrigin>()
     fun at(p: androidx.compose.ui.geometry.Offset, size: androidx.compose.ui.unit.IntSize) { if (size.width > 0 && size.height > 0) last = TransformOrigin(p.x / size.width, p.y / size.height) }
-    fun keep() { origin = last }
+    fun keep(page: String?) = last.also { opened[page] = it }
+    fun of(page: String?) = opened[page] ?: TransformOrigin.Center
 }

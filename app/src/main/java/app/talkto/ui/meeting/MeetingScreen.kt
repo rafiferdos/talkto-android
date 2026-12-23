@@ -79,7 +79,8 @@ import app.talkto.design.Paper
 import app.talkto.design.PaperMargin
 import app.talkto.design.PaperText
 import app.talkto.design.PenBox
-import app.talkto.design.TalktoMono
+import app.talkto.design.clockStyle
+import androidx.compose.ui.text.font.FontWeight
 import app.talkto.design.TalktoScreen
 import app.talkto.design.highlight
 import app.talkto.design.lines
@@ -239,7 +240,7 @@ fun MeetingContent(
     add("head") {
         Column(side) {
             EditableTitle(m, act.onTitle, paper)
-            Text(listOfNotNull(dateText(m), MeetingNotes.clock(total), m.app).joinToString("  "), Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodySmall.copy(fontFamily = TalktoMono)), color = scheme.onSurfaceVariant)
+            Text(listOfNotNull(dateText(m), MeetingNotes.clock(total), m.app).joinToString("  "), Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodySmall), color = scheme.onSurfaceVariant)
         }
     }
     if (status != null || (needs.missing.isNotEmpty() && m.summary == null)) add("status") {
@@ -288,7 +289,7 @@ fun MeetingContent(
                 for ((sp, ms) in talk) Row(
                     Modifier.clip(CircleShape).background(scheme.surfaceContainer).combinedClickable(onClickLabel = stringResource(R.string.meeting_rename)) { act.onSpeaker(sp) }.heightIn(min = 48.dp).padding(start = 10.dp, end = 16.dp).testTag("speaker-$sp"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) { SpeakerMark(m.nameOf(sp), sp); Text(m.nameOf(sp), style = MaterialTheme.typography.labelLarge); Text("${ms * 100 / all} %", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant) }
+                ) { SpeakerMark(m.nameOf(sp), sp); Text(m.nameOf(sp), style = MaterialTheme.typography.labelLarge); Text("${ms * 100 / all} %", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
             }
         }
     }
@@ -347,7 +348,7 @@ private fun SectionHead(paper: Paper, title: String, colour: Color?, count: Int?
         var width by remember { mutableStateOf(0) }
         Row(Modifier.align(Alignment.BottomStart).drawBehind { swash(line, 0f, size.height + 1.dp.toPx(), width * 1.06f, pen) }, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, Modifier.ruled(paper).onSizeChanged { width = it.width }, style = paper.written(29.sp), maxLines = 1)
-            if (count != null) Text("$count", Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodySmall.copy(fontFamily = TalktoMono)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (count != null) Text("$count", Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(Modifier.align(Alignment.BottomEnd).ruled(paper)) { action() }
     }
@@ -381,7 +382,7 @@ private fun OwnNotes(m: Meeting, onNotes: (String) -> Unit, paper: Paper, modifi
 /** What stands left of the margin line: a time, a star, the one who speaks. */
 @Composable
 private fun Margin(paper: Paper, time: Long?, content: @Composable () -> Unit = {}) = Box(Modifier.width(PaperMargin).lines(paper, 1).padding(end = 7.dp), contentAlignment = Alignment.BottomEnd) {
-    if (time != null) Text(MeetingNotes.clock(time), Modifier.ruled(paper), style = paper.printed(TextStyle(fontFamily = TalktoMono, fontSize = 11.sp)), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+    if (time != null) Text(MeetingNotes.clock(time), Modifier.ruled(paper), style = paper.printed(clockStyle(11.sp)), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     content()
 }
 
@@ -416,7 +417,7 @@ private fun TranscriptLine(paper: Paper, m: Meeting, l: MeetingLine, head: Boole
         .drawBehind { if (active) drawRect(scheme.primary, size = Size(3.dp.toPx(), size.height)) }.testTag("line-${l.id}")) {
         Column { if (head) Spacer(Modifier.lines(paper, 1)); Margin(paper, l.startMs) }
         Column(Modifier.weight(1f).padding(start = PaperText - PaperMargin, end = 20.dp)) {
-            if (head) Text(m.nameOf(l.speaker), Modifier.ruled(paper, more = 1), style = paper.written(24.sp), maxLines = 1)
+            if (head) Text(m.nameOf(l.speaker), Modifier.ruled(paper, more = 1), style = paper.printed(MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)), maxLines = 1)
             if (kind != null || marked) Row(Modifier.lines(paper, 1), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (kind != null) { Dot(MeetingColours.of(kind)); Text(stringResource(MeetingColours.name(kind)), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant) }
                 if (marked) { Icon(Lucide.Star, null, Modifier.size(13.dp), tint = MeetingColours.MARKED); Text(stringResource(R.string.meeting_marked), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant) }
@@ -437,8 +438,8 @@ private fun PlayerBar(p: MeetingPlayer, tape: Tape, total: Long, modifier: Modif
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledIconButton(p::toggle, Modifier.size(48.dp).testTag("meeting-play")) { Icon(if (p.playing) Lucide.Pause else Lucide.Play, stringResource(if (p.playing) R.string.live_pause else R.string.meeting_play), Modifier.size(20.dp)) }
                 val second by remember(p) { derivedStateOf { p.positionMs / 1000 } }
-                Text("${MeetingNotes.clock(second * 1000)} / ${MeetingNotes.clock(total)}", Modifier.weight(1f), fontFamily = TalktoMono, fontSize = 13.sp, maxLines = 1)
-                TextButton(p::nextSpeed, Modifier.testTag("meeting-speed")) { Text(if (p.speed % 1f == 0f) "${p.speed.toInt()}×" else "${p.speed}×", fontFamily = TalktoMono) }
+                Text("${MeetingNotes.clock(second * 1000)} / ${MeetingNotes.clock(total)}", Modifier.weight(1f), style = clockStyle(13.sp), maxLines = 1)
+                TextButton(p::nextSpeed, Modifier.testTag("meeting-speed")) { Text(if (p.speed % 1f == 0f) "${p.speed.toInt()}×" else "${p.speed}×") }
                 FilterChip(p.skipSilence, { p.skipSilence = !p.skipSilence }, { Text(stringResource(R.string.meeting_skip_silence)) }, Modifier.testTag("meeting-skip"), leadingIcon = { Icon(Lucide.FastForward, null, Modifier.size(16.dp)) })
             }
         }

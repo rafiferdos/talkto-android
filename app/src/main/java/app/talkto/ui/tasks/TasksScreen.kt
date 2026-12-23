@@ -85,7 +85,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.design.LocalReducedMotion
-import app.talkto.design.TalktoMono
+import app.talkto.design.clockStyle
 import app.talkto.design.TalktoOrb
 import app.talkto.design.TalktoScreen
 import app.talkto.design.glass
@@ -139,7 +139,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     val archived = board.projects.filter { it.archived }.map { it.id }.toSet()
-    val groups = remember(open, now, archived) { open?.let { list -> TaskGroups.of(list.filter { (it.parentId == null || it.dueAt != null) && it.projectId !in archived }, now, zone) } }
+    val groups = remember(open, now, archived) { open?.let { list -> TaskGroups.page(list, archived, now, zone) } }
 
     val view by vm.view.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Task?>(null) }
@@ -211,7 +211,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
                 val o = groups?.openCount ?: 0; val late = groups?.overdue?.size ?: 0
                 Text(
                     if (late > 0) stringResource(R.string.tasks_summary_overdue, o, late) else stringResource(R.string.tasks_summary, o),
-                    Modifier.padding(horizontal = 20.dp).testTag("tasks-summary"), fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Modifier.padding(horizontal = 20.dp).testTag("tasks-summary"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             item(key = "field") {
@@ -233,7 +233,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
                 if (g.upcoming.isNotEmpty()) {
                     item(key = "head-upcoming") { SectionHead(stringResource(R.string.tasks_section_upcoming), g.upcoming.sumOf { it.tasks.size }, "tasks-section-upcoming") }
                     g.upcoming.forEach { day ->
-                        item(key = "day-${day.date}") { Text(day.date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.getDefault())), Modifier.padding(horizontal = 20.dp, vertical = 6.dp), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        item(key = "day-${day.date}") { Text(day.date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.getDefault())), Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         items(day.tasks, key = { "t-${it.id}" }) { t -> TaskRow(t, now, zone, t.id in highlight, true, vm, { strip = it }, { editing = it }) }
                     }
                 }
@@ -299,7 +299,7 @@ private fun SectionHead(title: String, count: Int, tag: String, inverse: Boolean
     ) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
         Box(if (inverse) Modifier.clip(RoundedCornerShape(50)).background(scheme.inverseSurface).padding(horizontal = 9.dp, vertical = 2.dp) else Modifier) {
-            Text("$count", fontFamily = TalktoMono, fontSize = 13.sp, color = if (inverse) scheme.inverseOnSurface else scheme.onSurfaceVariant)
+            Text("$count", style = MaterialTheme.typography.bodySmall, color = if (inverse) scheme.inverseOnSurface else scheme.onSurfaceVariant)
         }
         Spacer(Modifier.weight(1f))
         if (toggle != null) Icon(if (toggle) Lucide.ChevronUp else Lucide.ChevronDown, null, tint = scheme.onSurfaceVariant)
@@ -368,13 +368,13 @@ internal fun TaskRow(t: Task, now: Long, zone: ZoneId, highlighted: Boolean, und
                     )
                     val due = TaskGroups.dueLabel(t, now, zone, underDay)
                     if (due != null || t.hasReminder || t.repeat != null || subs.isNotEmpty() || t.priority > 0 || t.labels.isNotEmpty() || t.deadlineAt != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (due != null) Text(due, Modifier.testTag("task-due-${t.id}"), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                        if (due != null) Text(due, Modifier.testTag("task-due-${t.id}"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         if (t.hasReminder) Icon(Lucide.Bell, stringResource(R.string.tasks_bell), Modifier.size(14.dp).testTag("task-bell-${t.id}"), tint = scheme.onSurfaceVariant)
                         if (t.repeat != null) Icon(Lucide.Repeat, stringResource(R.string.tasks_repeats), Modifier.size(14.dp).testTag("task-repeat-${t.id}"), tint = scheme.onSurfaceVariant)
-                        if (subs.isNotEmpty()) Text("${subs.count { it.done }}/${subs.size}", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                        if (t.priority > 0) Text("p${4 - t.priority.coerceAtMost(3)}", fontFamily = TalktoMono, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
-                        t.deadlineAt?.let { Text("{" + java.time.Instant.ofEpochMilli(it).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("d MMM")) + "}", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant) }
-                        t.labels.forEach { Text("@$it", fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1) }
+                        if (subs.isNotEmpty()) Text("${subs.count { it.done }}/${subs.size}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        if (t.priority > 0) Text("p${4 - t.priority.coerceAtMost(3)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant)
+                        t.deadlineAt?.let { Text("{" + java.time.Instant.ofEpochMilli(it).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("d MMM")) + "}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
+                        t.labels.forEach { Text("@$it", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1) }
                     }
                 }
             }
@@ -397,7 +397,7 @@ private fun StripBar(s: Strip, onGone: () -> Unit) {
 @Composable
 private fun FindingPanel() {
     Surface(Modifier.fillMaxWidth().testTag("tasks-finding"), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Text(stringResource(R.string.tasks_finding) + "…", Modifier.padding(16.dp), fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.tasks_finding) + "…", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -451,7 +451,7 @@ private fun BoxScope.RecordingStage(
                 Modifier.fillMaxWidth().padding(horizontal = 32.dp).offset { IntOffset(0, (middle.y + big / 2 + with(density) { 16.dp.toPx() }).roundToInt()) }.graphicsLayer { alpha = stage.value.coerceIn(0f, 1f) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("%d:%02d".format(seconds / 60, seconds % 60), fontFamily = TalktoMono, fontSize = 15.sp, color = scheme.onSurfaceVariant)
+                Text("%d:%02d".format(seconds / 60, seconds % 60), style = clockStyle(15.sp), color = scheme.onSurfaceVariant)
                 app.talkto.ui.voice.VoiceModelChip(modelNote, scheme.onSurfaceVariant)
                 Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("tasks-live-panel"), contentAlignment = Alignment.Center) {
                     if (text.isBlank() && ink.isNotEmpty()) app.talkto.design.ToneParagraph(emptyList(), 22.sp, scheme.onSurface, ink = ink.takeLast(12))
@@ -526,7 +526,7 @@ private fun PermissionRow(name: String, allowed: Boolean, tag: String, onAllow: 
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                Text(stringResource(if (allowed) R.string.reminder_permission_allowed else R.string.reminder_permission_needed), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(if (allowed) R.string.reminder_permission_allowed else R.string.reminder_permission_needed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!allowed) TextButton(onAllow, Modifier.testTag(tag)) { Text(stringResource(R.string.reminder_permission_allow)) }
         }

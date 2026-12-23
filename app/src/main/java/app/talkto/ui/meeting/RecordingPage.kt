@@ -48,7 +48,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
-import app.talkto.design.TalktoMono
+import app.talkto.design.clockStyle
 import app.talkto.design.TalktoOrb
 import app.talkto.design.TalktoScreen
 import app.talkto.design.Binding
@@ -84,7 +84,7 @@ fun RecordingPage(
         val paper = rememberPaper(); val list = rememberLazyListState()
         val marks = m.marks.sortedBy { it.atMs }
         LaunchedEffect(marks.size) { if (marks.isNotEmpty()) list.animateScrollToItem(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1) }   // the newest line is where you write
-        val small = paper.printed(TextStyle(fontFamily = TalktoMono, fontSize = 11.sp))
+        val small = paper.printed(clockStyle(11.sp))
         Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
             LazyColumn(slot.source.weight(1f).fillMaxWidth().notepad(list, paper), list, PaddingValues(top = slot.topPad, bottom = 24.dp)) {
                 item(key = "binding") { Binding(paper) }
@@ -92,7 +92,7 @@ fun RecordingPage(
                     Row(Modifier.fillMaxWidth().wholeLines(paper).padding(start = PaperText, end = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         TalktoOrb(level, Modifier.size(104.dp), mode = if (s.paused) OrbMode.Idle else OrbMode.Listening)
                         Column {
-                            Text(MeetingNotes.clock(s.seconds * 1000L), Modifier.testTag("meeting-clock"), fontFamily = TalktoMono, fontSize = 36.sp, fontWeight = FontWeight.Medium)
+                            Text(MeetingNotes.clock(s.seconds * 1000L), Modifier.testTag("meeting-clock"), style = clockStyle(36.sp, FontWeight.Medium))
                             Text(stringResource(if (s.paused) R.string.live_paused else R.string.meeting_recording_now), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         }
                     }

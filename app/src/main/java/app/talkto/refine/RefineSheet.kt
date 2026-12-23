@@ -267,7 +267,7 @@ fun RefineSheet(
 @Composable
 private fun Section(label: Int) {
     Spacer(Modifier.height(4.dp))
-    Text(stringResource(label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Text(stringResource(label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 
 /** A ruled row: icon, title and an optional line below it. Dimmed and inert when [enabled] is false. */

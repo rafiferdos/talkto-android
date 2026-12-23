@@ -47,7 +47,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import app.talkto.design.TalktoMono
 import app.talkto.design.glass
 import app.talkto.design.glassSource
 import app.talkto.design.rememberGlass
@@ -242,7 +241,7 @@ fun EditorScreen(onBack: () -> Unit, onVoice: ((Long) -> Unit)? = null, onSettin
             }
             if (s.labels.isNotEmpty()) item(key = "labels") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                    s.labels.forEach { l -> Text("#$l", Modifier.clickable { vm.toggleLabel(l) }.padding(vertical = 4.dp), fontFamily = TalktoMono, fontSize = 13.sp, color = secondary) }
+                    s.labels.forEach { l -> Text("#$l", Modifier.clickable { vm.toggleLabel(l) }.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = secondary) }
                 }
             }
             if (s.kind == NoteKind.Text) item(key = "body") {

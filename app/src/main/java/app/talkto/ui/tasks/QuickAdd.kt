@@ -32,7 +32,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
-import app.talkto.design.TalktoMono
 import app.talkto.model.Names
 import app.talkto.model.TaskBoard
 import app.talkto.model.TaskSyntax
@@ -87,7 +86,7 @@ fun QuickAddField(text: String, onChange: (String) -> Unit, board: TaskBoard, on
             mods.remindBefore.forEach { add("quickadd-reminder" to "−$it min") }
         }
         if (read.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, top = 6.dp).testTag("quickadd-preview"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            read.forEach { (tag, value) -> Text(value, Modifier.testTag(tag), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant) }
+            read.forEach { (tag, value) -> Text(value, Modifier.testTag(tag), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
         }
     }
 }

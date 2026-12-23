@@ -26,7 +26,7 @@ class HomeFixture {
     val db: TalktoDatabase = Room.inMemoryDatabaseBuilder<TalktoDatabase>(context).setDriver(BundledSQLiteDriver()).build()
     val repo = NoteRepository(db)
     val files = FileStore(File(context.cacheDir, "home-test-${System.nanoTime()}").also { it.mkdirs() })
-    val vm = HomeViewModel(repo, files)
+    val vm = HomeViewModel(repo, files, app.talkto.data.TaskRepository(db))
     /** A voice controller over the same database and files, with the scripted fake engine: what the editor watches for a recording that adds to its note. */
     val controller by lazy { app.talkto.voice.VoiceController(context, repo, app.talkto.data.DictationRepository(db), files, app.talkto.speech.FakeSpeechEngine(), app.talkto.speech.ModelStore(context)) }
     var opened: Long? = null

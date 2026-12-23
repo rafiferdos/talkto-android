@@ -557,7 +557,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(caption, Modifier.weight(1f, fill = false), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (seconds != null) Text("%d:%02d".format(seconds / 60, seconds % 60), color = Color.White.copy(alpha = 0.72f), fontFamily = app.talkto.design.TalktoMono, fontSize = 13.sp)
+                if (seconds != null) Text("%d:%02d".format(seconds / 60, seconds % 60), color = Color.White.copy(alpha = 0.72f), style = app.talkto.design.clockStyle(13.sp))
             }
             if (!live.isEmpty || live.partial.isNotEmpty() || ink.strokes.isNotEmpty()) ToneSentences(live, 24.sp, Color.White, Modifier.fillMaxWidth().heightIn(max = textMax), fadeTop = false, ink = ink.strokes)
             else if (seconds != null) Text(stringResource(R.string.live_speak_hint), Modifier.padding(horizontal = 8.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 24.sp, fontWeight = FontWeight.Medium)

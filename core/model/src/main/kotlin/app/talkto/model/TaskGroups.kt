@@ -18,6 +18,9 @@ data class TaskGroups(
     val openCount get() = overdue.size + today.size + upcoming.sumOf { it.tasks.size } + someday.size
 
     companion object {
+        /** The rows of the Tasks page: a sub-task stands under its parent unless it has a date of its own, and an archived project is out of sight. Home counts the same ones. */
+        fun page(open: List<Task>, archived: Set<Long>, now: Long, zone: ZoneId) = of(open.filter { (it.parentId == null || it.dueAt != null) && it.projectId !in archived }, now, zone)
+
         fun of(open: List<Task>, now: Long, zone: ZoneId): TaskGroups {
             val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
             fun day(t: Task) = Instant.ofEpochMilli(t.dueAt!!).atZone(zone).toLocalDate()

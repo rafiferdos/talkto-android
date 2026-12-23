@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
-import app.talkto.design.TalktoMono
 import app.talkto.model.Reminder
 import app.talkto.model.Repeats
 import app.talkto.model.Task
@@ -168,7 +167,7 @@ fun TaskEditSheet(task: Task, board: TaskBoard, exactAlarms: Boolean, actions: T
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(R.string.task_priority_none, duration == null, "task-detail-duration-none") { duration = null }
                 (listOf(15, 30, 45, 60, 90, 120) + listOfNotNull(duration)).distinct().sorted().forEach { m ->
-                    FilterChip(duration == m, { duration = m }, { Text("$m min", fontFamily = TalktoMono) }, Modifier.testTag("task-detail-duration-$m"))
+                    FilterChip(duration == m, { duration = m }, { Text("$m min") }, Modifier.testTag("task-detail-duration-$m"))
                 }
             }
 
@@ -221,7 +220,7 @@ fun TaskEditSheet(task: Task, board: TaskBoard, exactAlarms: Boolean, actions: T
             FlowRow(Modifier.testTag("task-edit-priority"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(R.string.task_priority_none, priority == 0, "task-priority-0") { priority = 0 }
                 // the tag is the stored weight; what is shown is Todoist's p1 (highest) to p3
-                (3 downTo 1).forEach { w -> FilterChip(priority == w, { priority = w }, { Text("P${4 - w}", fontFamily = TalktoMono) }, Modifier.testTag("task-priority-$w")) }
+                (3 downTo 1).forEach { w -> FilterChip(priority == w, { priority = w }, { Text("P${4 - w}") }, Modifier.testTag("task-priority-$w")) }
             }
 
             Label(R.string.task_edit_project)
@@ -239,7 +238,7 @@ fun TaskEditSheet(task: Task, board: TaskBoard, exactAlarms: Boolean, actions: T
             Label(R.string.task_edit_labels)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (board.labels.map { it.name } + labels).distinct().forEach { l ->
-                    FilterChip(l in labels, { if (!labels.remove(l)) labels += l }, { Text("@$l", fontFamily = TalktoMono) }, Modifier.testTag("task-detail-label-$l"))
+                    FilterChip(l in labels, { if (!labels.remove(l)) labels += l }, { Text("@$l") }, Modifier.testTag("task-detail-label-$l"))
                 }
             }
             OutlinedTextField(newLabel, { newLabel = it }, Modifier.fillMaxWidth().testTag("task-detail-label-new"), singleLine = true, label = { Text(stringResource(R.string.task_edit_label_new)) })
@@ -304,10 +303,10 @@ fun TaskEditSheet(task: Task, board: TaskBoard, exactAlarms: Boolean, actions: T
 }
 
 @Composable
-private fun Label(res: Int) = Text(stringResource(res).uppercase(), fontFamily = TalktoMono, fontSize = 11.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Label(res: Int) = Text(stringResource(res), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Fact(text: String, modifier: Modifier = Modifier) = Text(text, modifier, fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Fact(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun Chip(label: Int, selected: Boolean, tag: String, enabled: Boolean = true, onClick: () -> Unit) =

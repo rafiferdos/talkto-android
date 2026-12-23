@@ -63,7 +63,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
-import app.talkto.design.TalktoMono
 import app.talkto.design.ruleColor
 import app.talkto.model.Karma
 import app.talkto.model.Org
@@ -136,7 +135,7 @@ fun LazyListScope.page(view: TaskView, s: PageScope) {
                 items(s.board.activity.sortedByDescending { it.at }.take(100), key = { "act-${it.id}" }) { a ->
                     Text(
                         Instant.ofEpochMilli(a.at).atZone(s.now.zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + "  " + a.kind + "  " + a.title,
-                        Modifier.padding(horizontal = 20.dp, vertical = 6.dp).testTag("activity-${a.id}"), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Modifier.padding(horizontal = 20.dp, vertical = 6.dp).testTag("activity-${a.id}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -160,7 +159,7 @@ private fun LazyListScope.blocks(view: TaskView, s: PageScope) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(block.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                Text("${block.tasks.size}", fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${block.tasks.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
                 if (block.key == "overdue") TextButton(
                     { s.vm.run(Org.RescheduleOverdue(app.talkto.model.WhenParser.parse("today", s.now)!!)) }, Modifier.testTag("tasks-reschedule-all"),
@@ -213,7 +212,7 @@ private fun OrderRow(sort: String?, group: String?, vm: TasksViewModel) {
 private fun Choice(tag: String, label: String, keys: List<String>, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton({ open = true }, Modifier.testTag(tag)) { Text(label, fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        TextButton({ open = true }, Modifier.testTag(tag)) { Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         DropdownMenu(open, { open = false }) { keys.forEach { k -> DropdownMenuItem({ Text(k) }, { open = false; onPick(k) }, Modifier.testTag("$tag-$k")) } }
     }
 }
@@ -260,7 +259,7 @@ private fun NamedRow(name: String, color: String, count: Int, tag: String, inden
             Box(Modifier.size(10.dp).clip(CircleShape).background(projectColor(color)))
             Text(name, Modifier.padding(start = 12.dp).weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             if (star) Icon(Lucide.Star, stringResource(R.string.tasks_favorite), Modifier.padding(end = 8.dp).size(14.dp))
-            Text("$count", fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("$count", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Menu("$tag-menu", menu)
         }
         HorizontalDivider(Modifier.padding(start = 20.dp), color = ruleColor())
@@ -367,7 +366,7 @@ private fun Board(p: Project, s: PageScope) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).testTag("tasks-board"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         columns.forEachIndexed { i, (section, list) ->
             Column(Modifier.width(width).testTag("board-column-${section?.id ?: 0}")) {
-                Text("${section?.name ?: none}  ${list.size}", Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text("${section?.name ?: none}  ${list.size}", Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 list.forEach { t ->
                     var dx by remember(t.id) { mutableFloatStateOf(0f) }
                     Column(Modifier.fillMaxWidth().graphicsLayer { translationX = dx }) {
@@ -398,12 +397,12 @@ private fun MonthCalendar(p: Project, s: PageScope) {
     Column(Modifier.fillMaxWidth().testTag("tasks-calendar-month")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton({ month = month.minusMonths(1) }, Modifier.testTag("calendar-previous")) { Text("‹") }
-            Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             TextButton({ month = month.plusMonths(1) }, Modifier.testTag("calendar-next")) { Text("›") }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             java.time.DayOfWeek.entries.forEach {
-                Text(it.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()), Modifier.weight(1f), fontFamily = TalktoMono, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(it.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
         val blanks = month.atDay(1).dayOfWeek.value - 1   // Monday first
@@ -418,8 +417,8 @@ private fun MonthCalendar(p: Project, s: PageScope) {
                             .clickable { picked = d }.testTag("calendar-day-$d"),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        Text("${d.dayOfMonth}", fontFamily = TalktoMono, fontSize = 14.sp, fontWeight = if (d == s.now.toLocalDate()) FontWeight.Bold else FontWeight.Normal)
-                        Text(byDay[d]?.size?.toString() ?: " ", fontFamily = TalktoMono, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${d.dayOfMonth}", style = MaterialTheme.typography.bodyMedium, fontWeight = if (d == s.now.toLocalDate()) FontWeight.Bold else FontWeight.Normal)
+                        Text(byDay[d]?.size?.toString() ?: " ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -444,7 +443,7 @@ private fun LazyListScope.filters(s: PageScope) {
         NamedRow(f.name, "grey", s.board.tasks.count { !it.done && app.talkto.model.TaskFilter.matches(f.query, it, s.board, s.now) }, "filter-saved-${f.name}", menu = listOf(stringResource(R.string.task_delete) to { s.vm.run(Org.DeleteFilter(f.name)) })) { s.vm.go(TaskView.Filter(f.query)) }
     }
     val quick = listOf("today", "overdue", "7 days", "no date", "p1", "recurring")
-    items(quick, key = { "q-$it" }) { q -> TextButton({ s.vm.go(TaskView.Filter(q)) }, Modifier.padding(horizontal = 12.dp).testTag("filter-$q")) { Text(q, fontFamily = TalktoMono) } }
+    items(quick, key = { "q-$it" }) { q -> TextButton({ s.vm.go(TaskView.Filter(q)) }, Modifier.padding(horizontal = 12.dp).testTag("filter-$q")) { Text(q) } }
     item(key = "labels-head") { Heading(stringResource(R.string.task_edit_labels)) }
     val counts = s.board.tasks.filter { !it.done }.flatMap { it.labels }.groupingBy { it.lowercase() }.eachCount()
     items(s.board.labels.sortedWith(compareBy({ !it.favorite }, { it.name.lowercase() })), key = { "l-${it.id}" }) { l ->
@@ -488,9 +487,9 @@ private fun Week(s: PageScope) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             days.forEach { d ->
                 Column(Modifier.weight(1f).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(d.format(DateTimeFormatter.ofPattern("EEE")), fontFamily = TalktoMono, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${d.dayOfMonth}", fontFamily = TalktoMono, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(counts[d]?.toString() ?: "·", fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(d.format(DateTimeFormatter.ofPattern("EEE")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(counts[d]?.toString() ?: "·", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -501,7 +500,7 @@ private fun Week(s: PageScope) {
         events.forEach { (at, title) ->
             Text(
                 Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("EEE d HH:mm")) + "  " + title,
-                Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("tasks-calendar-event"), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("tasks-calendar-event"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -525,7 +524,7 @@ private fun Productivity(s: PageScope) {
     Column(Modifier.padding(horizontal = 20.dp).testTag("tasks-productivity"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Spacer(Modifier.height(8.dp))
         @Composable fun fact(label: String, value: String, tag: String) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f)); Text(value, fontFamily = TalktoMono) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f)); Text(value) }
             HorizontalDivider(color = ruleColor())
         }
         fact(stringResource(R.string.tasks_karma), "${r.points}  ${r.level}", "karma-points")
@@ -553,7 +552,7 @@ private fun Stepper(label: String, value: Int, tag: String, onSet: (Int) -> Unit
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         TextButton({ onSet((value - 1).coerceAtLeast(1)) }, Modifier.testTag("$tag-less")) { Text("−") }
-        Text("$value", Modifier.testTag(tag), fontFamily = TalktoMono)
+        Text("$value", Modifier.testTag(tag))
         TextButton({ onSet(value + 1) }, Modifier.testTag("$tag-more")) { Text("+") }
     }
 }

@@ -69,7 +69,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
 import app.talkto.design.LocalReducedMotion
-import app.talkto.design.TalktoMono
 import app.talkto.design.TalktoScreen
 import app.talkto.design.ruleColor
 import app.talkto.model.Meter
@@ -167,7 +166,7 @@ private fun SearchBox(vm: ModelsViewModel) {
     )
 }
 
-private val monoLabel = TextStyle(fontFamily = TalktoMono, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+private val smallLabel @Composable get() = MaterialTheme.typography.labelSmall
 
 /** The model that hears the next recording: a ruled block, not a card. */
 @Composable
@@ -175,7 +174,7 @@ private fun InUse(row: ModelRow?, others: List<ModelRow>, vm: ModelsViewModel, a
     val scheme = MaterialTheme.colorScheme
     HorizontalDivider(Modifier.padding(top = 12.dp), color = ruleColor())
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).testTag("models-inuse"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.models_inuse_label), style = monoLabel, color = scheme.onSurfaceVariant)
+        Text(stringResource(R.string.models_inuse_label), style = smallLabel, color = scheme.onSurfaceVariant)
         if (auto != null) {
             // Auto decides while it is on: say so, and offer the way back to the user's own pick
             val profile = stringResource(if (auto.profile == "speed") R.string.models_auto_speed else R.string.models_auto_quality)
@@ -187,10 +186,10 @@ private fun InUse(row: ModelRow?, others: List<ModelRow>, vm: ModelsViewModel, a
         if (row == null) {
             Text(stringResource(if (others.isEmpty()) R.string.models_inuse_none else R.string.models_inuse_unchosen), Modifier.testTag("models-inuse-none"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         } else {
-            Text(row.info.name, Modifier.testTag("models-inuse-name"), style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp), fontWeight = FontWeight.ExtraBold)
-            Text(languagesOf(row.info), style = monoLabel, color = scheme.onSurfaceVariant)
+            Text(row.info.name, Modifier.testTag("models-inuse-name"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            Text(languagesOf(row.info), style = smallLabel, color = scheme.onSurfaceVariant)
             Meters(row, "inuse-")
-            row.score?.let { Text(it, Modifier.testTag("inuse-score"), style = monoLabel, color = scheme.onSurface) }
+            row.score?.let { Text(it, Modifier.testTag("inuse-score"), style = smallLabel, color = scheme.onSurface) }
             var menu by remember { mutableStateOf(false) }
             if (others.isNotEmpty()) Box {
                 OutlinedButton({ menu = true }, Modifier.testTag("models-inuse-switch")) { Text(stringResource(R.string.models_switch)) }
@@ -217,7 +216,7 @@ private fun SectionHead(section: ModelSection, count: Int) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(stringResource(when (section) { ModelSection.Best -> R.string.models_section_best; ModelSection.Tone -> R.string.models_section_tone; ModelSection.Tiny -> R.string.models_section_tiny; ModelSection.Small -> R.string.models_section_small; ModelSection.More -> R.string.models_section_more }), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        Text("$count", fontFamily = TalktoMono, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("$count", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -235,12 +234,12 @@ private fun Meters(r: ModelRow, prefix: String = "") {
 private fun MeterBar(label: String, meter: Meter, tag: String) {
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$label ${meter.text}" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(label, Modifier.width(38.dp), style = monoLabel, color = scheme.onSurfaceVariant)
+        Text(label, Modifier.width(38.dp), style = smallLabel, color = scheme.onSurfaceVariant)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(scheme.surfaceContainerHighest)) {
                 meter.fill?.let { Box(Modifier.fillMaxWidth(it).height(4.dp).background(scheme.onSurface)) }
             }
-            Text(meter.text, Modifier.testTag(tag), style = monoLabel, color = scheme.onSurfaceVariant)
+            Text(meter.text, Modifier.testTag(tag), style = smallLabel, color = scheme.onSurfaceVariant)
         }
     }
 }
@@ -252,7 +251,7 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, guard: (Int, () -> Unit)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.fillMaxWidth().clickable(onClick = onDetails).testTag("model-open-${r.info.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.info.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.ExtraBold)
+                    Text(r.info.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(if (r.info.tones) R.string.models_tone_yes else R.string.models_tone_no), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 }
                 Text(r.info.blurb, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -260,9 +259,9 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, guard: (Int, () -> Unit)
             Meters(r)
             if (!r.info.phoneTested && r.score == null) Row(Modifier.testTag("phone-status-${r.info.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Lucide.Laptop, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
-                Text(stringResource(R.string.models_phone_untested), style = monoLabel, color = scheme.onSurfaceVariant)
+                Text(stringResource(R.string.models_phone_untested), style = smallLabel, color = scheme.onSurfaceVariant)
             }
-            r.score?.let { Text(it, Modifier.testTag("score-${r.info.id}"), style = monoLabel, color = scheme.onSurface) }
+            r.score?.let { Text(it, Modifier.testTag("score-${r.info.id}"), style = smallLabel, color = scheme.onSurface) }
             if (r.installed) {
                 val busy by vm.measuringId.collectAsStateWithLifecycle()
                 TextButton({ vm.benchmark(r.info.id) }, Modifier.testTag("benchmark-${r.info.id}"), enabled = busy == null) {
@@ -288,7 +287,7 @@ private fun ModelCard(r: ModelRow, vm: ModelsViewModel, guard: (Int, () -> Unit)
     }
 }
 
-/** The download as a 3dp line under the row, the percentage in mono and a cancel X. */
+/** The download as a 3dp line under the row, the percentage and a cancel X. */
 @Composable
 private fun DownloadBar(r: ModelRow, vm: ModelsViewModel) {
     val p = r.progress ?: return
@@ -296,7 +295,7 @@ private fun DownloadBar(r: ModelRow, vm: ModelsViewModel) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val bar = Modifier.weight(1f).height(3.dp).testTag("download-progress-${r.info.id}")
         if (p >= 0) LinearProgressIndicator(progress = { shown }, bar, drawStopIndicator = {}) else LinearProgressIndicator(bar)
-        Text(if (p >= 0) "%d %%".format((p * 100).toInt()) else "…", Modifier.testTag("download-percent-${r.info.id}"), style = monoLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (p >= 0) "%d %%".format((p * 100).toInt()) else "…", Modifier.testTag("download-percent-${r.info.id}"), style = smallLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
         IconButton({ vm.cancel(r.info.id) }, Modifier.testTag("download-cancel-${r.info.id}")) { Icon(Lucide.X, stringResource(R.string.models_cancel)) }
     }
 }
@@ -308,7 +307,7 @@ private fun DetailsSheet(r: ModelRow, onDelete: () -> Unit, onDismiss: () -> Uni
     val m = r.info
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), modifier = Modifier.testTag("model-details-${m.id}")) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(m.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp), fontWeight = FontWeight.ExtraBold)
+            Text(m.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             Text(m.blurb, style = MaterialTheme.typography.bodyMedium)
             DetailLine(R.string.models_d_licence, m.license, "details-licence")
             DetailLine(R.string.models_d_revision, r.revision ?: "—", "details-revision", mono = true)
@@ -317,7 +316,7 @@ private fun DetailsSheet(r: ModelRow, onDelete: () -> Unit, onDismiss: () -> Uni
             DetailLine(R.string.models_d_tone, stringResource(if (m.tones) R.string.models_tone_yes else R.string.models_tone_no), "details-tone")
             DetailLine(R.string.models_d_english, m.wer?.let { "%.1f %% WER · %s".format(it, m.pcRtfx?.let { x -> "%.1fx real time (PC)".format(x) } ?: "speed not measured") } ?: if (m.english) "not measured" else "not for English", "details-english")
             DetailLine(R.string.models_d_bangla, if (m.bangla) m.bnCer?.let { "%.1f %% CER · %.1f %% WER".format(it, m.bnWer ?: Double.NaN) } ?: "not measured" else "not for Bangla", "details-bangla")
-            if (!m.phoneTested) Text(stringResource(R.string.models_phone_untested), style = monoLabel, color = scheme.onSurfaceVariant)
+            if (!m.phoneTested) Text(stringResource(R.string.models_phone_untested), style = smallLabel, color = scheme.onSurfaceVariant)
             if (r.installed) OutlinedButton(onDelete, Modifier.testTag("model-delete-${m.id}")) { Text(stringResource(R.string.models_remove, m.name)) }
         }
     }
@@ -326,8 +325,8 @@ private fun DetailsSheet(r: ModelRow, onDelete: () -> Unit, onDismiss: () -> Uni
 @Composable
 private fun DetailLine(label: Int, value: String, tag: String, mono: Boolean = false) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(label), Modifier.width(96.dp), style = monoLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, Modifier.weight(1f).testTag(tag), style = if (mono) monoLabel.copy(fontSize = 12.sp) else MaterialTheme.typography.bodyMedium)
+        Text(stringResource(label), Modifier.width(96.dp), style = smallLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, Modifier.weight(1f).testTag(tag), style = if (mono) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -337,7 +336,7 @@ private fun CleanupCard(r: CleanupRow, vm: ModelsViewModel, guard: (Int, () -> U
     Column(Modifier.fillMaxWidth().testTag("cleanup-model-${m.id}")) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (r.auto) Text(stringResource(R.string.cleanup_auto_pick), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             Text(m.does, style = MaterialTheme.typography.bodyMedium)

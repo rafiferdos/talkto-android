@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
 import app.talkto.design.Group
-import app.talkto.design.TalktoMono
 
 /** "09:00" for [minute] minutes after midnight. */
 fun clockText(minute: Int) = "%02d:%02d".format(minute / 60, minute % 60)
@@ -52,7 +51,7 @@ fun TasksSettings(settings: SettingsRepository, exact: Boolean, onFix: () -> Uni
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tasks_settings_allday), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                OutlinedButton({ picking = true }, Modifier.testTag("settings-allday-time")) { Text(clockText(minute), fontFamily = TalktoMono, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+                OutlinedButton({ picking = true }, Modifier.testTag("settings-allday-time")) { Text(clockText(minute), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium) }
             }
             Text(stringResource(R.string.tasks_settings_allday_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.tasks_settings_snooze_short), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

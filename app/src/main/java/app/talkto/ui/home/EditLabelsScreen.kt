@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import app.talkto.design.TalktoScreen
-import app.talkto.design.TalktoMono
 import app.talkto.design.ruleColor
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
@@ -100,7 +99,7 @@ fun EditLabelsScreen(onBack: () -> Unit, vm: LabelsViewModel = hiltViewModel()) 
             items(labels, key = { it }) { name ->
                 Column(Modifier.fillMaxWidth().animateItem()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("label-$name"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.weight(1f).padding(vertical = 12.dp)) { Text("#", fontFamily = TalktoMono, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(name, fontFamily = TalktoMono, fontSize = 15.sp) }
+                        Row(Modifier.weight(1f).padding(vertical = 12.dp)) { Text("#", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(name, style = MaterialTheme.typography.bodyLarge) }
                         IconButton({ renaming = name }) { Icon(Lucide.Pencil, stringResource(R.string.labels_rename) + " " + name) }
                         IconButton({ deleting = name }) { Icon(Lucide.Trash2, stringResource(R.string.labels_delete) + " " + name) }
                     }

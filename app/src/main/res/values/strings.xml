@@ -12,6 +12,12 @@
 
     <!-- Search and filters -->
     <string name="search_hint">Search your notes</string>
+    <string name="search_hint_in">Search in %1$s</string>
+    <string name="search_hint_archive">Search the archive</string>
+    <string name="search_hint_trash">Search the trash</string>
+    <string name="search_found">%1$d of %2$d</string>
+    <string name="search_filters">Filters and view</string>
+    <string name="strip_name">All your notes, drag to move through them</string>
     <string name="search_clear">Clear search</string>
     <string name="filter_lists">Lists</string>
     <string name="filter_images">Images</string>
@@ -39,6 +45,10 @@
     <string name="empty_trash_action">Empty trash</string>
 
     <!-- Selection bar -->
+    <plurals name="tasks_open_today">
+        <item quantity="one">Tasks, %1$d for today</item>
+        <item quantity="other">Tasks, %1$d for today</item>
+    </plurals>
     <plurals name="selected_count">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

@@ -335,7 +335,7 @@ private fun EditField(state: TextFieldState, spans: List<ToneSpan>, textSp: Floa
                 drawContent()
                 if (l != null && spans.isNotEmpty()) paintEmoji(l, spans, 1f, px, measurer)
             },
-            textStyle = TextStyle(color = Paper, fontSize = textSp.sp, lineHeight = (textSp * 1.42f).sp, fontWeight = FontWeight.Medium),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Paper, fontSize = textSp.sp, lineHeight = (textSp * 1.42f).sp, fontWeight = FontWeight.Medium),
             cursorBrush = SolidColor(Paper),
             onTextLayout = { get -> layout = get },
         )

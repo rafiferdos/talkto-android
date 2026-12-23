@@ -3,9 +3,13 @@ package app.talkto.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.talkto.data.NoteRepository
+import app.talkto.data.TaskRepository
 import app.talkto.model.FileStore
 import app.talkto.model.Note
 import app.talkto.model.NoteKind
+import app.talkto.model.NoteTape
+import app.talkto.model.TapeNote
+import app.talkto.model.TaskGroups
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -16,11 +20,17 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import javax.inject.Inject
 
 /**
@@ -32,6 +42,7 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val notes: NoteRepository,
     private val files: FileStore,
+    tasks: TaskRepository,
 ) : ViewModel() {
 
     private val section = MutableStateFlow(Section.Notes)
@@ -48,20 +59,33 @@ class HomeViewModel @Inject constructor(
     private val queryFilter: Flow<HomeFilter> =
         combine(section, label, searchText.debounce { if (it.isEmpty()) 0L else 200L }, chips) { s, l, q, c -> HomeFilter(s, l, q.trim(), c) }
 
-    private val results: Flow<Pair<HomeFilter, List<Note>>> =
-        queryFilter.flatMapLatest { f -> notes.observe(f.toNoteFilter()).map { f to it } }
+    private class Results(val notes: List<Note>, val tape: List<TapeNote>)
+
+    /** What is shown, and the strip of all notes behind it. Only a narrowed list needs a second look at the notes for that. */
+    private val results: Flow<Results> = queryFilter.flatMapLatest { f ->
+        val shown = notes.observe(f.toNoteFilter())
+        fun tape(all: List<Note>) = NoteTape.notesOf(all, f.section == Section.Notes, ZoneId.systemDefault())
+        if (!f.narrowed) shown.map { Results(it, tape(it)) }
+        else combine(shown, notes.observe(HomeFilter(f.section, f.label).toNoteFilter()).map(::tape), ::Results)
+    }.flowOn(Dispatchers.Default)
+
+    /** The tasks for today and the late ones: what the Tasks page shows in its first two parts. Looked at again every half minute, so it follows the clock. */
+    val tasksToday: StateFlow<Int> = combine(tasks.observeOpen(), tasks.observeArchivedProjects(), flow { while (true) { emit(System.currentTimeMillis()); delay(30_000) } }) { open, archived, now ->
+        TaskGroups.page(open, archived, now, ZoneId.systemDefault()).let { it.overdue.size + it.today.size }
+    }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private data class Controls(val section: Section, val label: String?, val search: String, val chips: Chips, val listView: Boolean)
 
     private val controls: Flow<Controls> = combine(section, label, searchText, chips, listView, ::Controls)
 
-    val state: StateFlow<HomeUiState> = combine(controls, results, notes.observeLabels(), selection) { c, (_, list), labels, selected ->
+    val state: StateFlow<HomeUiState> = combine(controls, results, notes.observeLabels(), selection) { c, found, labels, selected ->
+        val list = found.notes
         val visible = list.map { it.id }.toSet()
         HomeUiState(
             section = c.section, label = c.label, search = c.search, chips = c.chips,
             pinned = if (c.section == Section.Notes) list.filter { it.pinned } else emptyList(),
             others = if (c.section == Section.Notes) list.filterNot { it.pinned } else list,
-            labels = labels, selected = selected.filter { it in visible }.toSet(), listView = c.listView, loaded = true,
+            labels = labels, selected = selected.filter { it in visible }.toSet(), listView = c.listView, tape = found.tape, loaded = true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(listView = false))
 

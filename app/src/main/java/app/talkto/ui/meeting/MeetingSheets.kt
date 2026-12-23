@@ -47,7 +47,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
-import app.talkto.design.TalktoMono
 import app.talkto.model.LineKind
 import app.talkto.model.Meeting
 import app.talkto.model.MeetingLine
@@ -139,7 +138,7 @@ fun TasksSheet(first: List<ActionDraft>, onClose: () -> Unit, onAdd: (List<Actio
                 Column(Modifier.weight(1f)) {
                     OutlinedTextField(d.text, { drafts[i] = d.copy(text = it) }, Modifier.fillMaxWidth().testTag("action-text-$i"), maxLines = 4)
                     val due = d.dueAt?.let { DateTimeFormatter.ofPattern(if (d.dueHasTime) "EEE d MMM, HH:mm" else "EEE d MMM").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
-                    (due ?: d.whenSaid?.let { stringResource(R.string.meeting_no_date, it) })?.let { Text(it, Modifier.padding(start = 4.dp, top = 4.dp).testTag("action-due-$i"), fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    (due ?: d.whenSaid?.let { stringResource(R.string.meeting_no_date, it) })?.let { Text(it, Modifier.padding(start = 4.dp, top = 4.dp).testTag("action-due-$i"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         }
@@ -169,7 +168,7 @@ fun AskSheet(m: Meeting, answers: List<MeetingViewModel.Answer>, canAsk: Boolean
                 else -> Column(Modifier.testTag("meeting-answer")) { for (s in a.sentences) {
                     Text(s.text, style = MaterialTheme.typography.bodyLarge)
                     val at = m.lines.filter { it.id in s.lines }
-                    if (at.isNotEmpty()) Text(at.joinToString("  ") { "${m.nameOf(it.speaker)} ${MeetingNotes.clock(it.startMs)}" }, fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    if (at.isNotEmpty()) Text(at.joinToString("  ") { "${m.nameOf(it.speaker)} ${MeetingNotes.clock(it.startMs)}" }, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 } }
             }
         }

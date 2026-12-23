@@ -2,10 +2,12 @@ package app.talkto.design
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 // One family for everything (Operate surface): Roboto Flex, the variable face Material 3 Expressive is drawn for, subset to Latin and
@@ -36,10 +38,16 @@ val TalktoDisplay: FontFamily by lazy {
 }
 private val DisplayFamily get() = TalktoDisplay
 
-/** Take times, durations and counts: JetBrains Mono, which keeps every digit the same width so columns of numbers line up (OFL, subset to Latin). */
-val TalktoMono: FontFamily by lazy {
+/** JetBrains Mono, whose digits stand still while they count (OFL, subset to Latin). Private to this module: screens take [clockStyle]. */
+internal val TalktoMono: FontFamily by lazy {
     FontFamily(listOf(400, 500, 600).map { w -> Font(R.font.jetbrains_mono, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) })
 }
+
+/**
+ * A clock that runs, or a place in a recording (the timer, the player, the times in a transcript), and nothing else. Every other number (a size, a count, a date,
+ * a time of day, the length of something in a list) is read, not watched: it takes the text face, whose digits are all equally wide too.
+ */
+fun clockStyle(size: TextUnit = 12.sp, weight: FontWeight = FontWeight.Normal) = TextStyle(fontFamily = TalktoMono, fontSize = size, fontWeight = weight)
 
 /**
  * The Material 3 type scale, unchanged in sizes (never hand-pick a size per screen), with the family swapped in, on the

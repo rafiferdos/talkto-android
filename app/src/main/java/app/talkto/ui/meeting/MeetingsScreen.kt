@@ -62,7 +62,6 @@ import app.talkto.design.Binding
 import app.talkto.design.Paper
 import app.talkto.design.PaperMargin
 import app.talkto.design.PaperText
-import app.talkto.design.TalktoMono
 import app.talkto.design.TalktoScreen
 import app.talkto.design.lines
 import app.talkto.design.notepad
@@ -177,7 +176,7 @@ fun MeetingsContent(
                 if (meetings != null && meetings.isEmpty()) Text(stringResource(R.string.empty_search), Modifier.padding(start = PaperText, end = 20.dp).ruled(paper), style = paper.printed(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             for ((day, rows) in days) {
-                item(key = "day-$day") { Text(dayLabel(context, day, today), Modifier.animateItem().padding(start = PaperText, end = 20.dp).ruled(paper, more = 1), style = paper.written(29.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item(key = "day-$day") { Text(dayLabel(context, day, today), Modifier.animateItem().padding(start = PaperText, end = 20.dp).ruled(paper, more = 1), style = paper.printed(MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold))) }
                 items(rows, key = { it.id }) { m -> MeetingRowItem(paper, m, statusText(m, now, waiting), if (now?.id == m.id && m.status != MeetingStatus.Ready) now.progress else null, on?.takeIf { it.id == m.id }, zone, { onOpen(m.id) }, Modifier.animateItem()) }
             }
         }
@@ -187,7 +186,7 @@ fun MeetingsContent(
 @Composable
 private fun Empty(paper: Paper) {
     Column(Modifier.fillMaxWidth().padding(start = PaperText, end = 24.dp)) {
-        Text(stringResource(R.string.meetings_empty), Modifier.ruled(paper, more = 2), style = paper.written(38.sp, every = 2))
+        Text(stringResource(R.string.meetings_empty), Modifier.ruled(paper, more = 2), style = paper.printed(MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)))
         Text(stringResource(R.string.meetings_empty_hint), Modifier.ruled(paper), style = paper.printed(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -196,11 +195,11 @@ private fun Empty(paper: Paper) {
 @Composable
 private fun MeetingRowItem(paper: Paper, m: Meeting, status: String?, progress: Float?, live: MeetingRecording.On?, zone: ZoneId, onOpen: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val mono = paper.printed(MaterialTheme.typography.bodySmall.copy(fontFamily = TalktoMono, fontSize = 11.sp))
+    val small = paper.printed(MaterialTheme.typography.bodySmall)
     Row(modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("meeting-${m.id}")) {
         Column(Modifier.width(PaperMargin).padding(end = 7.dp), horizontalAlignment = Alignment.End) {
-            Text(Clock.format(Instant.ofEpochMilli(m.createdAt).atZone(zone)), Modifier.ruled(paper, more = 1), style = mono, color = if (live != null) scheme.primary else scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-            Text(MeetingNotes.clock(live?.let { it.seconds * 1000L } ?: m.durationMs), Modifier.ruled(paper), style = mono, color = scheme.outline, maxLines = 1, softWrap = false)
+            Text(Clock.format(Instant.ofEpochMilli(m.createdAt).atZone(zone)), Modifier.ruled(paper, more = 1), style = small, color = if (live != null) scheme.primary else scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+            Text(MeetingNotes.clock(live?.let { it.seconds * 1000L } ?: m.durationMs), Modifier.ruled(paper), style = small, color = scheme.outline, maxLines = 1, softWrap = false)
         }
         Column(Modifier.weight(1f).padding(start = PaperText - PaperMargin, end = 20.dp)) {
             Text(meetingTitle(m), Modifier.ruled(paper, more = 1), style = paper.written(27.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -254,7 +253,7 @@ fun MissingModels(needs: MeetingNeeds, onDownload: () -> Unit, onCancel: (() -> 
         HorizontalDivider(color = ruleColor())
         Text(stringResource(R.string.meeting_missing), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium)
         for (w in needs.missing) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) { Text(w.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium); Text(stringResource(w.job), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }; Text(sizeText(w.mb), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+            Column(Modifier.weight(1f)) { Text(w.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium); Text(stringResource(w.job), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }; Text(sizeText(w.mb), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
         needs.error?.let { Text(stringResource(R.string.meeting_download_failed, it), style = MaterialTheme.typography.bodySmall, color = scheme.error) }
         if (needs.progress != null) {

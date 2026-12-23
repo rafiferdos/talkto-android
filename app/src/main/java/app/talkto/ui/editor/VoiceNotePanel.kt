@@ -33,7 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.talkto.R
-import app.talkto.design.TalktoMono
+import app.talkto.design.clockStyle
 import app.talkto.design.ToneRunList
 import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.ToneRuns
@@ -52,7 +52,7 @@ fun VoiceNotePanel(audioPath: String?, enrichText: String?, modifier: Modifier =
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (audioPath != null) Player(audioPath)
         val accent = remember(enrichText) { enrichText?.let { AnnotatedTranscript.parse(it).accent } }
-        accent?.let { Text("accent · $it", fontFamily = TalktoMono, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        accent?.let { Text("accent · $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -88,6 +88,6 @@ internal fun Player(path: String) {
             contentAlignment = Alignment.Center,
         ) { Icon(if (playing) Lucide.Pause else Lucide.Play, stringResource(if (playing) R.string.player_pause else R.string.player_play), Modifier.size(20.dp), tint = scheme.onPrimary) }
         Slider(position, { position = it; player?.seekTo(it.toInt()) }, Modifier.weight(1f), valueRange = 0f..length)
-        Text(clock(if (playing || position > 0f) position else length), fontFamily = TalktoMono, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+        Text(clock(if (playing || position > 0f) position else length), style = clockStyle(12.sp), color = scheme.onSurfaceVariant)
     }
 }

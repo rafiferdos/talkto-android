@@ -51,6 +51,7 @@ class TaskRepository(private val db: TalktoDatabase, private val clock: Clock = 
     suspend fun withReminders(): List<Task> = open().filter { it.hasReminder }
 
     fun observeOpen(): Flow<List<Task>> = db.invalidationTracker.createFlow("tasks", "task_labels", "reminders").map { open() }
+    fun observeArchivedProjects(): Flow<Set<Long>> = db.invalidationTracker.createFlow("projects").map { dao.projects().filter { it.archived }.map { it.id }.toSet() }
     fun observeDone(limit: Int = 200): Flow<List<Task>> = db.invalidationTracker.createFlow("tasks").map { done(limit) }
     fun observeBoard(): Flow<TaskBoard> = db.invalidationTracker.createFlow("tasks", "projects", "sections", "labels_t", "task_labels", "comments", "reminders", "activity").map { board() }
 

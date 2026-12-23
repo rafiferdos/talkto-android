@@ -4,6 +4,7 @@ import app.talkto.model.Note
 import app.talkto.model.NoteFilter
 import app.talkto.model.NoteKind
 import app.talkto.model.NoteView
+import app.talkto.model.TapeNote
 
 enum class Section { Notes, Archive, Trash }
 
@@ -13,6 +14,8 @@ data class Chips(val lists: Boolean = false, val images: Boolean = false, val vo
 }
 
 data class HomeFilter(val section: Section = Section.Notes, val label: String? = null, val search: String = "", val chips: Chips = Chips()) {
+    val narrowed get() = search.isNotBlank() || chips.any
+
     fun toNoteFilter() = NoteFilter(
         view = when (section) { Section.Notes -> NoteView.Notes; Section.Archive -> NoteView.Archive; Section.Trash -> NoteView.Trash },
         search = search.ifBlank { null }, label = label, color = chips.color, tone = chips.tone,
@@ -30,6 +33,8 @@ data class HomeUiState(
     val labels: List<String> = emptyList(),
     val selected: Set<Long> = emptySet(),
     val listView: Boolean = false,
+    /** Every note of this section or label, also those a search or a chip hides: the strip above the list. */
+    val tape: List<TapeNote> = emptyList(),
     val loaded: Boolean = false,
 ) {
     val selecting get() = selected.isNotEmpty()
