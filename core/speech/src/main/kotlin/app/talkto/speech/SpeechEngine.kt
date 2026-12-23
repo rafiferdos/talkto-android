@@ -51,7 +51,7 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
             val seconds = pcm.size / 16000.0
             // Kitten takes 60 s per call; longer clips are chunked by the engine.
             val control = if (seconds > 55) """{"max_chunk_sec":30}""" else null
-            val json = m.transcribe(pcm, 16000, language ?: "en", null, Model.Timestamps.DEFAULT, control)
+            val json = m.transcribe(pcm, 16000, languageFor(language), null, Model.Timestamps.DEFAULT, control)
             pendingMark?.let { (id, before) -> store.setGpuCheck(id, before); pendingMark = null }   // the GPU survived a load and a decode
             TranscriptionParser.parse(json, seconds)
         } catch (e: UnsatisfiedLinkError) {
@@ -79,7 +79,7 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
         if (!gpu) synchronized(Companion) { if (library == null) library = "cpu" }   // Engine loads the plain libkasr now, for good
         // the patched JNI reads the cpuset "vulkan" as: use the Vulkan device
         val e = Engine(0, if (gpu) "vulkan" else null, lanes.absolutePath)
-        val m = e.load(modelId, pack.absolutePath, "default", """{"runtime":"native","threads":${performanceCores()}}""")
+        val m = try { e.load(modelId, pack.absolutePath, "default", """{"runtime":"native","threads":${performanceCores()}}""") } catch (t: Throwable) { runCatching { e.close() }; throw t }
         engine = e; model = m; loaded = "$modelId/$wanted"
         return m
     }
@@ -93,6 +93,9 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
 
     companion object {
         private const val IDLE_MS = 5 * 60 * 1000L
+
+        /** The engine knows no "auto" and answers an error; an empty language is how it is asked to find the language itself. */
+        internal fun languageFor(language: String?): String = when (language) { null -> "en"; "auto" -> ""; else -> language }
 
         /** Which libkasr this process holds: "cpu" or "vulkan"; a process can only ever have one. */
         private var library: String? = null

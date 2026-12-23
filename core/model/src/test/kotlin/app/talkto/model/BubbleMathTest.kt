@@ -6,6 +6,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class BubbleMathTest {
+    @Test fun `a turned phone keeps the orb on its side`() {
+        assertEquals(2400 - 200 - 16, BubbleMath.turnedX(x = 864, size = 200, oldW = 1080, newW = 2400, margin = 16), "parked right in portrait: right in landscape, not in the middle")
+        assertEquals(16, BubbleMath.turnedX(x = 16, size = 200, oldW = 1080, newW = 2400, margin = 16))
+        assertEquals(1080 - 200 - 16, BubbleMath.turnedX(x = 2184, size = 200, oldW = 2400, newW = 1080, margin = 16))
+    }
+
     @Test
     fun `a bubble let go in the left half goes to the left edge, in the right half to the right edge`() {
         assertEquals(16, BubbleMath.snapX(x = 100, size = 200, screenW = 1080, margin = 16))

@@ -2,6 +2,7 @@ package app.talkto.model
 
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
@@ -37,6 +38,8 @@ class P1Tests {
     @Test fun a_dictations_tone_marks_and_origin_survive_the_export() {
         val at = Instant.parse("2026-12-16T10:00:00Z")
         val d = DictationRecord(3, at, 900, "raw", "text", listOf("Calm"), "m", null, 5, "ok", null, "[Calm]text[/Calm]", "keyboard")
+        // a made-up backup cannot name another file of the app: deleting the row would delete that file
+        for (bad in listOf("meetings/a.wav", "models/sherpa/x.onnx", "datastore/x", "audio/../models/x")) assertNull(Interchange.decode(Interchange.encode(Interchange.Snapshot(emptyList(), listOf(d.copy(audioPath = bad)), emptyList()), at, "x")).dictations.single().audioPath, bad)
         val back = Interchange.decode(Interchange.encode(Interchange.Snapshot(emptyList(), listOf(d), emptyList()), at, "x")).dictations.single()
         assertEquals("[Calm]text[/Calm]", back.enrichText); assertEquals("keyboard", back.origin)
     }

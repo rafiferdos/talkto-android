@@ -34,7 +34,7 @@ import javax.inject.Singleton
 
 /** Downloads run in the app's own scope so leaving the screen does not stop them; killing the process pauses them (the `.part` files stay). */
 @Singleton
-class ModelDownloads @Inject constructor(private val store: ModelStore, private val measuring: app.talkto.speech.ModelMeasuring) {
+class ModelDownloads @Inject constructor(private val store: ModelStore) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = HashMap<String, Job>()
     /** 0..1 per model being downloaded; -1 while the size is unknown. */
@@ -49,8 +49,6 @@ class ModelDownloads @Inject constructor(private val store: ModelStore, private 
             try {
                 progress.update { it + (id to -1f) }
                 store.download(id).collect { p -> progress.update { it + (id to if (p.total > 0) p.done.toFloat() / p.total else -1f) } }
-                // first use on this phone: find out once whether the GPU path gives the same words
-                launch(Dispatchers.Default) { runCatching { measuring.checkGpu(id) } }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { errors.update { it + (id to (e.message ?: "unknown error")) } }
             finally { progress.update { it - id }; changes.update { it + 1 }; store.touch() }
         }

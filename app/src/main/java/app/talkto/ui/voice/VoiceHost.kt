@@ -133,7 +133,7 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
                 var pick by remember { mutableStateOf(false) }
                 val retryable = s.kind == Failure.Engine && s.audioPath != null
                 Message(
-                    stringResource(when (s.kind) { Failure.Meeting -> R.string.voice_error_meeting; Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Microphone -> R.string.voice_error_mic; Failure.Engine -> R.string.voice_error_engine; Failure.Language -> R.string.voice_error_language }),
+                    stringResource(s.kind.message()),
                     stringResource(if (retryable) R.string.voice_try_model else if (s.kind == Failure.Language) R.string.voice_no_model_action else R.string.voice_dismiss),
                     if (retryable) ({ pick = true }) else if (s.kind == Failure.Language) ({ vm.acknowledge(); onOpenModels() }) else vm::acknowledge, vm::acknowledge, autoDismiss = !retryable,
                 )

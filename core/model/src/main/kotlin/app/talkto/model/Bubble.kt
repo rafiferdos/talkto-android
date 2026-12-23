@@ -7,6 +7,9 @@ object BubbleMath {
     /** The edge a released bubble settles on: the nearer side of the screen (the middle counts as right). */
     fun snapX(x: Int, size: Int, screenW: Int, margin: Int): Int = if (x + size / 2 < screenW / 2) margin else screenW - size - margin
 
+    /** The place of a parked bubble after the screen turned from [oldW] to [newW] wide: the same side as before. */
+    fun turnedX(x: Int, size: Int, oldW: Int, newW: Int, margin: Int): Int = if (x + size / 2 < oldW / 2) margin else newW - size - margin
+
     /** Keeps the bubble between the status bar and the navigation area. */
     fun clampY(y: Int, size: Int, screenH: Int, top: Int, bottom: Int): Int = y.coerceIn(top, maxOf(top, screenH - size - bottom))
 

@@ -95,6 +95,43 @@ class LivePipelineTest {
         assertEquals(1, fx.repo.query(NoteFilter()).size)
     }
 
+    @Test fun two_quick_starts_are_one_recording() = runBlocking {
+        var opened = 0
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 40)).also { val make = it.sourceFactory; it.sourceFactory = { opened++; make() } }
+        c.beginRecording(); c.beginRecording()
+        assertEquals(1, opened)
+        withTimeout(20_000) { while (c.live.value.segments.isEmpty()) delay(40) }
+        c.stop()
+        assertTrue(c.untilDone() is VoiceState.Done)
+        assertTrue("the microphone is free again", !app.talkto.speech.Microphone.busy)
+    }
+
+    @Test fun a_model_that_fails_says_so_while_you_speak_and_takes_it_back_when_it_hears_again() = runBlocking {
+        val inner = FakeSpeechEngine(script = script, pauseMs = 20); var broken = true
+        val c = controller(object : SpeechEngine {
+            override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult { if (broken) throw EngineException("Unsupported KittenASR language: auto"); return inner.transcribe(pcm, modelId, language, partial) }
+            override fun unload() = Unit
+        })
+        c.beginRecording()
+        withTimeout(10_000) { c.modelNote.first { it?.failing == true } }
+        broken = false
+        withTimeout(10_000) { c.modelNote.first { it?.failing == false } }
+        c.discard()
+        withTimeout(10_000) { c.state.first { it is VoiceState.Idle } }
+        Unit
+    }
+
+    @Test fun a_dictation_does_not_start_while_something_else_listens() = runBlocking {
+        val other = app.talkto.speech.Recorder({}, source = DemoSource()); other.start()
+        val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
+        assertTrue(!c.startHere())
+        assertEquals(VoiceState.Failed(app.talkto.voice.Failure.Busy), c.state.value)
+        other.stop()
+        assertTrue(c.startHere()); c.discard()
+        withTimeout(10_000) { c.state.first { it is VoiceState.Idle } }
+        Unit
+    }
+
     @Test fun discarding_keeps_nothing() = runBlocking {
         val c = controller(FakeSpeechEngine(script = script, pauseMs = 40))
         c.beginRecording(); delay(1800)

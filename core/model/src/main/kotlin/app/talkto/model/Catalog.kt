@@ -40,6 +40,12 @@ data class ModelInfo(
     /** ISO codes of the languages it is offered under, space separated; "*" for a model of very many languages. Empty: English only (plus Bangla when [bangla]). */
     val langs: String = "",
 ) {
+    /**
+     * English word error in percent, to compare models with. The two sets of clips are not equally hard: the models measured on both do 0.1 to 2.1 points worse on
+     * the FLEURS clips ([enWer]), so a model known only from the other set ([wer]) is counted 1.5 worse. Null when neither was measured.
+     */
+    val englishError: Double? get() = enWer ?: wer?.plus(1.5)
+
     /** A download of at most 100 MB. */
     val tiny: Boolean get() = downloadMb in 1..100
 

@@ -159,7 +159,7 @@ object Interchange {
                 labels = d.labels, deadlineAt = d.deadlineAt, durationMin = d.durationMin, repeatFromDone = d.repeatFromDone, reminders = d.reminders.map { Reminder(it.at, it.offsetMin) },
             )
             // a path from a file is untrusted, like a note's
-            d.comments.forEach { c -> comments += Comment(-(comments.size + 1L), id, c.text, c.audioPath?.takeIf(FileStore::isSafeRelative), c.createdAt, c.filePath?.takeIf(FileStore::isSafeRelative)) }
+            d.comments.forEach { c -> comments += Comment(-(comments.size + 1L), id, c.text, c.audioPath?.takeIf(FileStore::isAttachment), c.createdAt, c.filePath?.takeIf(FileStore::isAttachment)) }
             // 0.7 kept steps inside the task; they are sub-tasks now
             d.steps.forEachIndexed { n, step -> extra++; tasks += Task(-extra, step, parentId = id, projectId = project, createdAt = d.createdAt, updatedAt = d.updatedAt, sort = n + 1) }
         }
@@ -174,8 +174,8 @@ object Interchange {
         color = if (NoteColors.isKnown(d.color)) d.color else NoteColors.DEFAULT, pinned = d.pinned, archived = d.archived,
         trashedAt = d.trashedUtc?.let(Instant::parse), createdAt = Instant.parse(d.createdUtc), updatedAt = Instant.parse(d.updatedUtc),
         // A path from a file is untrusted: one that could leave the storage folder would crash every later open of the note.
-        sourceDictationId = d.sourceDictationId, audioPath = d.audioPath?.takeIf(FileStore::isSafeRelative), enrichText = d.enrichText, tone = d.tone,
-        items = d.items.map { NoteItem(0, it.text, it.checked) }, labels = d.labels, images = d.images.filter(FileStore::isSafeRelative),
+        sourceDictationId = d.sourceDictationId, audioPath = d.audioPath?.takeIf(FileStore::isAttachment), enrichText = d.enrichText, tone = d.tone,
+        items = d.items.map { NoteItem(0, it.text, it.checked) }, labels = d.labels, images = d.images.filter(FileStore::isAttachment),
         uid = d.uid.ifBlank { UUID.randomUUID().toString() }, sortOrder = d.sortOrder, rev = d.rev, bodyHtml = d.bodyHtml, model = d.model, language = d.language,
     )
 
@@ -184,7 +184,7 @@ object Interchange {
     )
 
     private fun dictation(d: DictationDto) = DictationRecord(
-        d.id, Instant.parse(d.createdUtc), d.durationMs, d.rawText, d.text, d.tags, d.model, d.audioPath?.takeIf(FileStore::isSafeRelative),
+        d.id, Instant.parse(d.createdUtc), d.durationMs, d.rawText, d.text, d.tags, d.model, d.audioPath?.takeIf(FileStore::isAttachment),
         d.latencyMs, d.status, d.error, d.enrichText, d.origin,
     )
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import app.talkto.R
+import app.talkto.voice.Failure
 import app.talkto.voice.VoiceController
 
 /**
@@ -21,6 +22,12 @@ import app.talkto.voice.VoiceController
 fun VoiceModelChip(note: VoiceController.ModelNote?, color: Color, modifier: Modifier = Modifier) {
     if (note == null) return
     val language = stringResource(if (note.language == "bn") R.string.models_language_bn else R.string.models_language_en)
-    val text = if (note.demo) stringResource(R.string.voice_model_chip_demo) else if (note.wanted == null) stringResource(R.string.voice_model_chip, note.used) else stringResource(R.string.voice_model_chip_fallback, note.used, note.wanted.orEmpty(), language)
+    val text = if (note.demo) stringResource(R.string.voice_model_chip_demo) else if (note.failing) stringResource(R.string.voice_model_chip_failing, note.used) else if (note.only != null) stringResource(R.string.voice_model_chip_only, note.used, note.only) else if (note.wanted == null) stringResource(R.string.voice_model_chip, note.used) else stringResource(R.string.voice_model_chip_fallback, note.used, note.wanted.orEmpty(), language)
     Text(text, modifier.testTag("voice-model-chip").padding(top = 2.dp), color = color, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** What a failed recording says, the same words on every surface. */
+fun Failure.message(): Int = when (this) {
+    Failure.Meeting -> R.string.voice_error_meeting; Failure.Busy -> R.string.voice_error_busy; Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent
+    Failure.Empty -> R.string.voice_error_empty; Failure.Microphone -> R.string.voice_error_mic; Failure.Engine -> R.string.voice_error_engine; Failure.Language -> R.string.voice_error_language
 }

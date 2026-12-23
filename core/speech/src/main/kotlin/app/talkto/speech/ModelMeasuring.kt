@@ -40,7 +40,7 @@ class ModelMeasuring(private val context: Context, private val store: ModelStore
     /** Null when the model is not downloaded or is answered by a pretend engine (nothing real to measure). */
     suspend fun measure(id: String): ModelMeasure? = mutex.withLock {
         val info = ModelCatalog.find(id) ?: return null
-        if (!store.isInstalled(id) || engine.isDemo(id)) return null
+        if (!store.isInstalled(id) || engine.isDemo(id) || Microphone.busy) return null   // a recording needs the memory and the cores
         if (store.gpuCheck(id).let { it == null || it == ModelStore.GPU_WORDS || it == ModelStore.GPU_SLOWER }) checkGpuLocked(info)
         try {
             val languages = languagesOf(info).ifEmpty { listOf("en") }
@@ -72,12 +72,7 @@ class ModelMeasuring(private val context: Context, private val store: ModelStore
         } finally { engine.unload() }
     }
 
-    /** Runs the check for a sherpa model that has none yet (after a download). Kitten has no GPU build. */
-    suspend fun checkGpu(id: String) = mutex.withLock {
-        val info = ModelCatalog.find(id) ?: return@withLock
-        if (store.isInstalled(id) && store.gpuCheck(id) == null && !engine.isDemo(id)) checkGpuLocked(info)
-    }
-
+    /** Part of a benchmark, never by itself: it loads the model twice more, and a driver that fails takes a system service or this process with it. */
     private suspend fun checkGpuLocked(info: ModelInfo) {
         if (store.speechBackend == "cpu") return
         val kitten = info.runner != "sherpa"

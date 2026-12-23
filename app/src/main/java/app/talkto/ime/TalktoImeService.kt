@@ -50,7 +50,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.talkto.R
 import app.talkto.data.DictationRepository
 import app.talkto.design.TalktoTheme
-import app.talkto.voice.Failure
+import app.talkto.ui.voice.message
 import app.talkto.model.AudioLevel
 import app.talkto.model.DictationRecord
 import app.talkto.model.InsertPreview
@@ -177,14 +177,12 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
         }
-        if (app.talkto.meeting.MeetingMic.busy) { phase = Phase.Error; message = getString(R.string.voice_error_meeting); return }
-        val model = store.active(settings.language)
-        if (model.isEmpty()) { phase = Phase.Error; message = getString(R.string.voice_error_language); return }
-        if (!engine.isDemo(model) && !store.isInstalled(model)) { phase = Phase.Error; message = getString(R.string.voice_no_model); return }
+        val pick = store.resolve(settings.language)
+        app.talkto.voice.VoiceController.whyNot(pick, engine, store)?.let { why -> phase = Phase.Error; message = getString((why as? app.talkto.voice.VoiceState.Failed)?.kind?.message() ?: R.string.voice_no_model); return }
         val r = Recorder(onLevel = { level = it }, source = app.talkto.speech.MicSource(app.talkto.speech.MicDevices.find(this, settings.micDeviceId), settings.micBoost))
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
-        recorder = r; pinned = model; phase = Phase.Listening; message = ""
+        recorder = r; pinned = pick.id; phase = Phase.Listening; message = ""
     }
 
     @Volatile private var started = 0
@@ -226,7 +224,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             val done = dictation.run(pcm, pinned.ifEmpty { store.active(settings.language) }, settings.language, hidden, target)   // the model chosen when recording started
             val typedResult = when (done) {
                 is KeyboardDictation.Result.Failed -> {
-                    fail(when (done.kind) { Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Language -> R.string.voice_error_language; else -> R.string.voice_error_engine })
+                    fail(done.kind.message())
                     return@launch
                 }
                 is KeyboardDictation.Result.Typed -> done

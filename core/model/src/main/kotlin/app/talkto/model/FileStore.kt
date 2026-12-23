@@ -67,6 +67,9 @@ class FileStore(
     }
 
     companion object {
+        /** A path a backup may name for a recording or picture: only the folders talkto keeps them in, so a made-up backup cannot point a note at another file of the app. */
+        fun isAttachment(path: String): Boolean = isSafeRelative(path) && (path.startsWith("audio/") || path.startsWith("images/"))
+
         /** The rule every stored path must meet: relative, forward slashes, no drive letter, no `..` segment. */
         fun isSafeRelative(path: String): Boolean =
             path.isNotEmpty() && !path.startsWith("/") && !path.contains('\\') && !path.contains(':') && path.split('/').none { it == ".." }

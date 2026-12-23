@@ -99,6 +99,27 @@ class RealModelTest {
         assertEquals("parakeet-v2", dict.search(null).single().model)
     }
 
+    /** 1.1: with the language on Auto-detect Kitten refused every recording. The words and tones of both ways are in the log, to compare. */
+    @Test fun kitten_hears_with_auto_detect_as_well_as_with_english() = runBlocking {
+        val id = "kitten-asr-small-enhanced"
+        assumeTrue(NativeSpeechEngine.supported() && store.isInstalled(id))
+        val engine = NativeSpeechEngine(fx.context, store)
+        val refs = fx.context.assets.open("bench/refs.tsv").bufferedReader().readLines().map { it.split('\t') }.filter { it[0].startsWith("en-") }
+        val clips = refs.map { (n, text) -> fx.context.assets.open("bench/$n").use { app.talkto.model.Wav.parse(it.readBytes()).samples } to text } +
+            (fx.context.assets.open("fixtures/tts-10s.wav").use { app.talkto.model.Wav.parse(it.readBytes()).samples } to "")
+        var worse = 0.0; var n = 0
+        for ((raw, ref) in clips) for (cut in listOf(raw.size, 16000 * 3 / 2)) {   // the whole clip, and the first second and a half as the live look does
+            val pcm = app.talkto.model.Gain.apply(raw.copyOf(minOf(cut, raw.size)))
+            val en = engine.transcribe(pcm, id, "en"); val auto = engine.transcribe(pcm, id, "auto")
+            Log.i("RealModel", "kitten ${pcm.size / 16} ms\n en:   ${en.enrichText}\n auto: ${auto.enrichText}")
+            if (cut == raw.size && ref.isNotEmpty()) { worse += app.talkto.model.ErrorRate.wer(ref, auto.text) - app.talkto.model.ErrorRate.wer(ref, en.text); n++ }
+            assertTrue("auto heard nothing where English did", en.text.isBlank() || auto.text.isNotBlank())
+        }
+        engine.close()
+        Log.i("RealModel", "auto minus en, word errors: ${worse / n} points over $n clips")
+        assertTrue("Auto-detect is ${worse / n} points worse", worse / n < 5)
+    }
+
     @Test fun kitten_writes_the_clip() {
         assumeTrue(NativeSpeechEngine.supported())
         val text = hear("kitten-asr-small-enhanced", "en", listOf("tts-10s"), NativeSpeechEngine(fx.context, store), twice = false)

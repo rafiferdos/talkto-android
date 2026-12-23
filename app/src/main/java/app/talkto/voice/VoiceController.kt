@@ -67,7 +67,7 @@ sealed interface VoiceState {
     data object NoModel : VoiceState
 }
 
-enum class Failure { Meeting, TooShort, Silent, Empty, Microphone, Engine, Language }
+enum class Failure { Meeting, Busy, TooShort, Silent, Empty, Microphone, Engine, Language }
 
 /** Where a dictation was started. Inside the app it makes a note; from the bubble, the keyboard or the tile it goes to the history only. */
 enum class Origin(val key: String) { App("app"), Bubble("bubble"), Keyboard("keyboard"), Tile("tile"), BubbleNote("app"), Tasks("tasks"), LiveType("livetype") }   // BubbleNote: recorded in the bubble but kept as a note, so its history row is a plain app dictation
@@ -130,8 +130,6 @@ class VoiceController @Inject constructor(
     @Volatile private var generation = 0
     /** Sentences closed or being repaired and not yet heard: the live page keeps its edit pencil disabled until this is 0. */
     val pendingCount: StateFlow<Int> = finalsPending
-    /** The demo engine needs no model; the real one needs the selected pack. */
-    private fun needsModel(model: String) = !engine.isDemo(model)
     /** The microphone; with the demo engine (no speech model, no microphone to rely on) a pretend voice, so the live page can be seen. Tests replace it. */
     internal var sourceFactory: () -> PcmSource = { if (engine.isDemo(store.active(settings?.language ?: "en"))) DemoSource() else MicSource(settings?.let { app.talkto.speech.MicDevices.find(context, it.micDeviceId) }, settings?.micBoost ?: true) }
 
@@ -145,30 +143,22 @@ class VoiceController @Inject constructor(
     private fun modelNow() = model.ifBlank { store.active(langSetting()) }
     private fun langNow() = language.ifBlank { langSetting() }
     /** The model the next recording would use, or the reason it cannot start (null when it can). */
-    private fun cannotStart(): VoiceState? {
-        if (app.talkto.meeting.MeetingMic.busy) return VoiceState.Failed(Failure.Meeting)   // one owner of the microphone
-        val pick = store.resolve(langSetting())
-        val m = pick.id
-        return when {
-            pick is ModelStore.Pick.None && pick.reason == ModelStore.Pick.Reason.Language -> VoiceState.Failed(Failure.Language)
-            pick is ModelStore.Pick.None && engine.isDemo(m) -> null   // the demo engine (emulator) needs no model, so none being chosen is fine there
-            pick is ModelStore.Pick.None -> VoiceState.NoModel         // nothing chosen, or the chosen one was deleted: the Models page opens
-            needsModel(m) && !store.isInstalled(m) -> VoiceState.NoModel
-            else -> null
-        }
-    }
+    private fun cannotStart(): VoiceState? = whyNot(store.resolve(langSetting()), engine, store)
 
     /** Which model is listening, shown as a chip on every recording surface: [wanted] is set when it stands in for the user's pick, [demo] when nothing real is listening. */
-    data class ModelNote(val used: String, val wanted: String? = null, val language: String = "en", val demo: Boolean = false)
+    data class ModelNote(val used: String, val wanted: String? = null, val language: String = "en", val demo: Boolean = false, /** "English only", when the language setting is Auto-detect and the model knows just one. */ val only: String? = null, /** The model could not hear the last piece; the recording goes on and is kept. */ val failing: Boolean = false)
     private val _modelNote = MutableStateFlow<ModelNote?>(null)
     val modelNote: StateFlow<ModelNote?> = _modelNote
     private fun noteFor(pick: ModelStore.Pick, lang: String): ModelNote = when {
         engine.isDemo(pick.id) -> ModelNote("Demo", demo = true, language = lang)
         pick is ModelStore.Pick.Fallback -> ModelNote(ModelCatalog.find(pick.id)?.name ?: pick.id, ModelCatalog.find(pick.wanted)?.name ?: pick.wanted, lang)
-        else -> ModelNote(ModelCatalog.find(pick.id)?.name ?: pick.id, language = lang)
+        else -> ModelCatalog.find(pick.id).let { m -> ModelNote(m?.name ?: pick.id, language = lang, only = m?.takeIf { lang == "auto" && it.languageCount == 1 }?.languages?.trimEnd('.')) }
     }
     /** The recording is over (saved, failed or thrown away): the next one picks its model again. */
     private fun forgetModel() { model = ""; language = ""; _modelNote.value = null }
+
+    /** A model that fails says so while you speak, not only after Stop. */
+    private fun heard(ok: Boolean) = _modelNote.update { it?.copy(failing = !ok) }
 
     private sealed interface Event {
         data class Final(val span: Span) : Event
@@ -230,6 +220,7 @@ class VoiceController @Inject constructor(
 
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
+        if (recorder != null) return   // two quick starts (the tile and the orb, a double tap) are one recording
         events = Channel(Channel.UNLIMITED); segmenter = if (origin == Origin.LiveType) Segmenter.fast() else Segmenter(); liveFailed = false; heardMs = 0; spentMs = 0; partialQueued.set(false); generation++; finalsPending.value = 0; language = langSetting(); val pick = store.resolve(language); model = pick.id; _modelNote.value = noteFor(pick, language)
         _live.value = LiveTranscript()
         val r = Recorder({ level = it }, ::onChunk, sourceFactory())
@@ -261,7 +252,7 @@ class VoiceController @Inject constructor(
                 partialQueued.set(false)
                 val open = synchronized(lock) { segmenter.openSpan() } ?: return
                 if (open.end - open.start < MIN_PARTIAL_BYTES) return
-                val text = runCatching { engine.transcribe(toFloats(r.slice(open.start, open.end)), modelNow(), langNow(), partial = true).text }.getOrNull()?.trim()
+                val text = runCatching { engine.transcribe(toFloats(r.slice(open.start, open.end)), modelNow(), langNow(), partial = true).text }.onSuccess { heard(true) }.onFailure { if (it !is kotlinx.coroutines.CancellationException) heard(false) }.getOrNull()?.trim()
                 // Only show it if that sentence is still the one being spoken.
                 if (!text.isNullOrEmpty() && synchronized(lock) { segmenter.openSpan()?.start } == open.start) _live.update { it.copy(partial = text) }
             }
@@ -275,6 +266,7 @@ class VoiceController @Inject constructor(
         try {
             val started = android.os.SystemClock.elapsedRealtime()
             val res = engine.transcribe(toFloats(pcm), modelNow(), langNow())
+            heard(true)
             heardMs += Wav.durationMs(pcm.size); spentMs += android.os.SystemClock.elapsedRealtime() - started
             val words = dictations.words()
             val text = WordList.apply(res.text, words).replace(Regex("""\s+"""), " ").trim()
@@ -282,6 +274,8 @@ class VoiceController @Inject constructor(
             val seg = LiveSegment.of(text, WordList.apply(res.enrichText, words), res.text, res.tags)
             _live.update { it + seg }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            heard(false)
             liveFailed = true   // the whole clip is transcribed again when recording stops, so nothing said is lost
         }
     }
@@ -515,10 +509,19 @@ class VoiceController @Inject constructor(
     private fun toFloats(pcm: ByteArray): FloatArray =
         Gain.apply(FloatArray(pcm.size / 2).also { f -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in f.indices) f[i] = b.getShort(i * 2) / 32768f })
 
-    private companion object {
-        const val PARTIAL_EVERY = 16            // x 50 ms: a look at the open sentence every 0.8 s
-        const val MIN_PARTIAL_BYTES = Wav.BYTES_PER_SECOND * 6 / 10
-        const val MIN_SENTENCE_MS = 250
-        const val LOST_TAIL = "The words after your edit could not be heard. The recording is kept."
+    companion object {
+        /** Why a recording with [pick] cannot start, or null when it can. The keyboard asks the same question. */
+        fun whyNot(pick: ModelStore.Pick, engine: SpeechEngine, store: ModelStore): VoiceState? = when {
+            app.talkto.meeting.MeetingMic.busy -> VoiceState.Failed(Failure.Meeting)
+            app.talkto.speech.Microphone.busy -> VoiceState.Failed(Failure.Busy)
+            pick is ModelStore.Pick.None && pick.reason == ModelStore.Pick.Reason.Language -> VoiceState.Failed(Failure.Language)
+            engine.isDemo(pick.id) -> null                       // the demo engine (emulator) needs no model, so none being chosen is fine there
+            pick is ModelStore.Pick.None || !store.isInstalled(pick.id) -> VoiceState.NoModel         // nothing chosen, or the chosen one was deleted: the Models page opens
+            else -> null
+        }
+        private const val PARTIAL_EVERY = 16            // x 50 ms: a look at the open sentence every 0.8 s
+        private const val MIN_PARTIAL_BYTES = Wav.BYTES_PER_SECOND * 6 / 10
+        private const val MIN_SENTENCE_MS = 250
+        private const val LOST_TAIL = "The words after your edit could not be heard. The recording is kept."
     }
 }

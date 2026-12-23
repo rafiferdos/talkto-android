@@ -35,6 +35,19 @@ class ModelChoiceTest {
         assertEquals(EngineModels.SMALL, AutoProfiles.pick(AutoProfile.Speed, HardwareProfile(12_000, 8_000), "en", have, all, phone), "a measurement on this phone beats the PC reference")
     }
 
+    @Test fun `Auto quality knows Parakeet v2 is the most accurate for English, though it was measured on other clips`() {
+        val have = setOf("parakeet-v2", "whisper-small", "canary-180m", EngineModels.SMALL)
+        assertEquals("parakeet-v2", AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "en", have))
+        assertEquals(EngineModels.SMALL, AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "en", setOf(EngineModels.SMALL, "whisper-base")), "a model nobody measured never beats a measured one")
+    }
+
+    @Test fun `Auto never writes a dictation with the Notetaker's language helper`() {
+        for (p in listOf(AutoProfile.Quality, AutoProfile.Speed)) {
+            assertEquals(null, AutoProfiles.pick(p, HardwareProfile(8_000, 3_000), "auto", setOf("whisper-tiny", "parakeet-v2")))
+            assertEquals("parakeet-v2", AutoProfiles.pick(p, HardwareProfile(8_000, 300), "en", setOf("whisper-tiny", "parakeet-v2")), "not even when memory is short")
+        }
+    }
+
     @Test fun `Auto for Bangla only picks Bangla models, by measured error for quality`() {
         val have = setOf("indic-bn", "omnilingual-300m", "whisper-small", EngineModels.SMALL)
         assertEquals("indic-bn", AutoProfiles.pick(AutoProfile.Quality, HardwareProfile(12_000, 8_000), "bn", have), "IndicConformer measured lower character errors than Omnilingual 300M")
@@ -95,7 +108,7 @@ class ModelChoiceTest {
     }
 
     @Test fun `ordering ranks by the desktop's criteria and puts Bangla models first for Bangla`() {
-        val byAccuracy = ModelRanking.order(ModelCatalog.all, RankBy.Accuracy).filter { it.wer != null }.map { it.wer!! }
+        val byAccuracy = ModelRanking.order(ModelCatalog.all, RankBy.Accuracy).mapNotNull { it.englishError }
         assertEquals(byAccuracy.sorted(), byAccuracy)
         assertEquals("parakeet-v3", ModelRanking.order(ModelCatalog.all, RankBy.Speed).first().id)
         val bySize = ModelRanking.order(ModelCatalog.all, RankBy.Size).map { it.downloadMb }.filter { it > 0 }
@@ -112,7 +125,7 @@ class ModelChoiceTest {
     @Test fun `crowns name the best model on each criterion`() {
         val all = ModelCatalog.all
         assertTrue("Fastest" in ModelRanking.crowns(ModelCatalog.find("parakeet-v3")!!, all))
-        assertTrue("Most accurate" in ModelRanking.crowns(ModelCatalog.find("parakeet-v3")!!, all))
+        assertTrue("Most accurate" in ModelRanking.crowns(ModelCatalog.find("parakeet-v2")!!, all))
         assertTrue("Smallest download" in ModelRanking.crowns(all.minBy { it.downloadMb }, all))
         assertTrue("Senses tone" in ModelRanking.crowns(ModelCatalog.find("sense-voice")!!, all))
         assertTrue("Bangla" in ModelRanking.crowns(ModelCatalog.find("indic-bn")!!, all))

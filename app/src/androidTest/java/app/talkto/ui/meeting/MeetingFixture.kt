@@ -79,7 +79,7 @@ class MeetingFixture(val fx: HomeFixture = HomeFixture()) {
     val controller: MeetingController by lazy { MeetingController(fx.context, repo, fx.files, engine, settings, Lazy { voice }, Lazy { work }) }
     val capture by lazy { TaskCapture(voice, TaskExtractor(CleanupService(settings, store, UnavailableLocalCleanup)), tasks, ReminderScheduler(fx.context, tasks), dictations, settings) }
 
-    val downloads by lazy { app.talkto.ui.models.ModelDownloads(store, app.talkto.speech.ModelMeasuring(fx.context, store, engine)) }
+    val downloads by lazy { app.talkto.ui.models.ModelDownloads(store) }
 
     /** A phone with room for the bigger model, whatever the test runs on. */
     private val memoryBefore = app.talkto.model.CleanupHardware.totalMb

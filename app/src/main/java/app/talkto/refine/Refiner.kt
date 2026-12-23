@@ -93,7 +93,7 @@ class Refiner @Inject constructor(
 
     /** Starts listening for a spoken instruction. False when it is already listening or the microphone cannot open. */
     fun startDictation(): Boolean {
-        if (recorder != null || app.talkto.meeting.MeetingMic.busy) return false   // the sheet says the microphone is not available
+        if (recorder != null || app.talkto.meeting.MeetingMic.busy || app.talkto.speech.Microphone.busy) return false   // the sheet says the microphone is not available
         val r = Recorder(onLevel = {}, source = micSource())
         return runCatching { r.start() }.isSuccess.also { if (it) recorder = r }
     }

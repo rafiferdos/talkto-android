@@ -27,7 +27,8 @@ class Recorder(private val onLevel: (Float) -> Unit, private val onChunk: (ByteA
     fun slice(from: Int, to: Int): ByteArray = data.slice(from, to)
 
     fun start() {
-        source.start()
+        Microphone.take(this)
+        try { source.start() } catch (e: Exception) { Microphone.release(this); throw e }
         running = true
         thread = Thread({
             val buf = ByteArray(Wav.SAMPLE_RATE / 30 * 2)   // about 30 level updates per second
@@ -49,8 +50,17 @@ class Recorder(private val onLevel: (Float) -> Unit, private val onChunk: (ByteA
         running = false
         thread?.join(1000)
         source.stop()
+        Microphone.release(this)
         return synchronized(data) { data.toByteArray() }
     }
 
     companion object { const val MAX_BYTES = 10 * 60 * Wav.BYTES_PER_SECOND }
+}
+
+/** The microphone belongs to one recording at a time, whichever part of talkto makes it: two at once would each hear half, or silence. */
+object Microphone {
+    private val owner = java.util.concurrent.atomic.AtomicReference<Any?>(null)
+    val busy: Boolean get() = owner.get() != null
+    internal fun take(who: Any) = check(owner.compareAndSet(null, who)) { "another recording has the microphone" }
+    internal fun release(who: Any) { owner.compareAndSet(who, null) }
 }

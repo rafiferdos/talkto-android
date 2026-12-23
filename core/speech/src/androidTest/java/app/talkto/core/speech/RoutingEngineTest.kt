@@ -3,10 +3,15 @@ package app.talkto.core.speech
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.talkto.model.TranscriptionResult
 import app.talkto.model.UnsupportedLanguageException
+import app.talkto.speech.DemoSource
+import app.talkto.speech.Microphone
+import app.talkto.speech.PcmSource
+import app.talkto.speech.Recorder
 import app.talkto.speech.RoutingSpeechEngine
 import app.talkto.speech.SpeechEngine
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +36,21 @@ class RoutingEngineTest {
         assertEquals(0, kitten.calls)
         engine.transcribe(pcm, "dolphin-small", "bn")
         assertEquals("bn", sherpa.lastLanguage)
+    }
+
+    @Test fun auto_detect_reaches_kitten_as_an_empty_language() {   // 1.1: "auto" was refused with "Unsupported KittenASR language: auto"
+        assertEquals("", app.talkto.speech.NativeSpeechEngine.languageFor("auto"))
+        assertEquals("en", app.talkto.speech.NativeSpeechEngine.languageFor(null)); assertEquals("es", app.talkto.speech.NativeSpeechEngine.languageFor("es"))
+    }
+
+    @Test fun only_one_recording_has_the_microphone() {
+        val a = Recorder({}, source = DemoSource()); val b = Recorder({}, source = DemoSource())
+        a.start()
+        try { b.start(); fail("the second recording should be refused") } catch (e: IllegalStateException) { }
+        a.stop(); b.start(); b.stop()
+        val broken = Recorder({}, source = object : PcmSource { override fun start() = error("no microphone"); override fun read(buf: ByteArray) = 0; override fun stop() = Unit })
+        try { broken.start(); fail() } catch (e: IllegalStateException) { }
+        assertFalse("a start that failed gives the microphone back", Microphone.busy)
     }
 
     @Test fun switching_from_one_runner_to_the_other_unloads_the_one_left_behind() = runBlocking {   // bug K

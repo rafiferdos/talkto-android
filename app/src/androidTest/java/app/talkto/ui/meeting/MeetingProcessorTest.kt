@@ -175,6 +175,15 @@ class MeetingProcessorTest {
         assertEquals(2, stopped); assertEquals(MeetingStatus.Ready, m.status); assertTrue(m.summary!!.items.isNotEmpty())
     }
 
+    @Test fun a_meeting_found_during_a_dictation_is_offered_when_the_dictation_ends() = runBlocking {
+        f.voice.sourceFactory = { app.talkto.speech.DemoSource(speechMs = 600, pauseMs = 300) }; f.install("parakeet-v2")
+        val watch = app.talkto.meeting.MeetingWatch(f.fx.context, f.settings, f.controller, f.voice).also { it.orbShows = true }
+        f.voice.beginRecording(); assertTrue(f.voice.state.value is VoiceState.Recording)
+        val found = app.talkto.meeting.FoundMeeting("calendar", title = "Weekly")
+        watch.offer(found); assertEquals(null, watch.found.value)
+        f.voice.discard(); until { watch.found.value == found }
+    }
+
     @Test fun recording_marks_stop_and_the_rest_follows() = runBlocking {
         f.installAll()
         f.controller.sourceFactory = { app.talkto.speech.DemoSource(speechMs = 1200, pauseMs = 400) }

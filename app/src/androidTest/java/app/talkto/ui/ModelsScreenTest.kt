@@ -42,7 +42,7 @@ class ModelsScreenTest {
     private val settings = SettingsRepository(fx.context)
     private val root = File(fx.context.cacheDir, "models-screen-${System.nanoTime()}")
     private val store = ModelStore(fx.context, root)
-    private val downloads = ModelDownloads(store, ModelMeasuring(fx.context, store, FakeSpeechEngine()))
+    private val downloads = ModelDownloads(store)
     private val selectedBefore = store.selected
     private val profileBefore = store.autoProfile
     private val languageBefore = settings.language

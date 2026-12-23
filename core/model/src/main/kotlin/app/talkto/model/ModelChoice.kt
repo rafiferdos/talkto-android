@@ -38,6 +38,9 @@ enum class AutoProfile(val key: String) {
 }
 
 object AutoProfiles {
+    /** Downloaded for the Notetaker, which only asks it "Bangla or English?": far too weak to write a dictation unless the user picks it. */
+    val HELPERS = setOf("whisper-tiny")
+
     /**
      * Memory the model needs, in MB: measured on this phone when [phone] has it, else the catalogue text ("1.6 GB"), else an estimate from the
      * download size (the weights plus the runtime), else 2 GB.
@@ -63,7 +66,7 @@ object AutoProfiles {
         available: (ModelInfo) -> Boolean = ModelCatalog::isSupported, phone: Map<String, ModelMeasure> = emptyMap(),
     ): String? {
         if (profile == AutoProfile.Manual) return null
-        val all = ModelCatalog.all.filter { it.id in installed && available(it) && it.speaks(language) }
+        val all = ModelCatalog.all.filter { it.id in installed && it.id !in HELPERS && available(it) && it.speaks(language) }
         if (all.isEmpty()) return null
         val fits = all.filter { memoryMb(it, phone) * 1.3 <= hw.availMb }.ifEmpty { listOf(all.minBy { memoryMb(it, phone) }) }
         // Benchmarked on this phone beats PC figures, but only when every candidate was: the two are not comparable.
@@ -71,7 +74,7 @@ object AutoProfiles {
         return when (profile) {
             AutoProfile.Quality ->
                 if (language == "bn") fits.minBy { it.bnCer ?: 999.0 }
-                else fits.minWith(compareBy<ModelInfo>({ it.wer ?: 50.0 }, { if (it.tones) 0 else 1 }))
+                else fits.minWith(compareBy<ModelInfo>({ it.englishError ?: 50.0 }, { if (it.tones) 0 else 1 }))
             else -> fits.maxWith(compareBy<ModelInfo>({ ModelRanking.speedOf(it, phone) ?: 0.0 }, { -it.downloadMb }))
         }.id
     }
@@ -121,7 +124,7 @@ object ModelRanking {
         language: String = "en", phone: Map<String, ModelMeasure> = emptyMap(), totalMb: Int = 0,
     ): List<ModelInfo> {
         val speed = positions(models, { speedOf(it, phone) }, true)
-        val acc = positions(models, { it.wer }, false)
+        val acc = positions(models, { it.englishError }, false)
         val mem = positions(models, { memoryOf(it, phone)?.toDouble() }, false)
         val rest: Comparator<ModelInfo> = when (by) {
             RankBy.Recommended -> if (language == "bn") compareBy({ it.bnCer ?: 999.0 }) else compareBy {
@@ -143,7 +146,7 @@ object ModelRanking {
     /** The chips that crown a model ("Fastest", "Most accurate"...): the model that is first on a criterion, plus "Senses tone" and "Bangla". */
     fun crowns(m: ModelInfo, models: List<ModelInfo>, phone: Map<String, ModelMeasure> = emptyMap()): List<String> = buildList {
         if (positions(models, { speedOf(it, phone) }, true)[m.id] == 1) add("Fastest")
-        if (positions(models, { it.wer }, false)[m.id] == 1) add("Most accurate")
+        if (positions(models, { it.englishError }, false)[m.id] == 1) add("Most accurate")
         if (positions(models, { memoryOf(it, phone)?.toDouble() }, false)[m.id] == 1) add("Lightest")
         if (m.downloadMb > 0 && models.filter { it.downloadMb > 0 }.minOf { it.downloadMb } == m.downloadMb) add("Smallest download")
         if (m.tones) add("Senses tone")

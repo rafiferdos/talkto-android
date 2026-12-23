@@ -33,6 +33,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -78,7 +79,7 @@ class MeetingWatch @Inject constructor(@ApplicationContext private val context: 
         if (!users.remove(who) || users.isNotEmpty()) return
         audio.unregisterAudioRecordingCallback(mics)
         if (Build.VERSION.SDK_INT >= 31) audio.removeOnModeChangedListener(modes as AudioManager.OnModeChangedListener)
-        ticking?.cancel(); calendar?.cancel(); clear()
+        ticking?.cancel(); calendar?.cancel(); later?.cancel(); clear()
     }
 
     private fun mode() = when (audio.mode) { AudioManager.MODE_IN_COMMUNICATION -> MeetingDetector.Mode.AppCall; AudioManager.MODE_IN_CALL -> MeetingDetector.Mode.PhoneCall; AudioManager.MODE_RINGTONE, AudioManager.MODE_CALL_SCREENING -> MeetingDetector.Mode.Ringing; else -> MeetingDetector.Mode.Normal }
@@ -102,9 +103,14 @@ class MeetingWatch @Inject constructor(@ApplicationContext private val context: 
         offer(FoundMeeting("call", pkg, pkg?.let(::label)))
     }
 
-    private fun offer(f: FoundMeeting) {
-        val v = voice.state.value
-        if (controller.state.value is MeetingRecording.On || v is VoiceState.Recording) return
+    private var later: Job? = null
+    internal fun offer(f: FoundMeeting) {
+        if (controller.state.value is MeetingRecording.On) return
+        later?.cancel()
+        if (voice.state.value.let { it is VoiceState.Recording || it is VoiceState.Transcribing }) {   // a dictation is in the way: ask when it is over, if the call still goes on
+            later = scope.launch { voice.state.first { it !is VoiceState.Recording && it !is VoiceState.Transcribing }; if (f.origin != "call" || detector.inCall) offer(f) }
+            return
+        }
         found.value = f
         if (!orbShows) notify(f)
     }

@@ -76,7 +76,7 @@ class MeetingController @Inject constructor(
     fun requestStart(p: Plan): Boolean {
         if (_state.value is MeetingRecording.On) return true
         val v = voice.get().state.value
-        if (v is VoiceState.Recording || v is VoiceState.Transcribing) { notice.value = MeetingNotice.Dictating; return false }
+        if (v is VoiceState.Recording || v is VoiceState.Transcribing || app.talkto.speech.Microphone.busy) { notice.value = MeetingNotice.Dictating; return false }
         plan = p; MeetingMic.busy = true
         return try { ContextCompat.startForegroundService(context, Intent(context, MeetingService::class.java).setAction(MeetingService.ACTION_RECORD)); true }
         catch (e: Exception) { failed(); false }

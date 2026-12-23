@@ -25,9 +25,9 @@ class DiskRecorder(private val file: File, private val source: PcmSource, privat
     val silenced: Boolean get() = running && !paused && source.silenced
 
     fun start() {
-        file.parentFile?.mkdirs()
-        val out = FileOutputStream(file)
-        try { out.write(Wav.header(0)); source.start() } catch (e: Exception) { out.close(); file.delete(); throw e }
+        Microphone.take(this)
+        val out = try { file.parentFile?.mkdirs(); FileOutputStream(file) } catch (e: Exception) { Microphone.release(this); throw e }
+        try { out.write(Wav.header(0)); source.start() } catch (e: Exception) { out.close(); file.delete(); Microphone.release(this); throw e }
         running = true
         thread = Thread({
             out.use {
@@ -55,6 +55,7 @@ class DiskRecorder(private val file: File, private val source: PcmSource, privat
         running = false
         thread?.join(2000)
         source.stop()
+        Microphone.release(this)
         return WavDisk.repair(file)
     }
 

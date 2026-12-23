@@ -161,6 +161,7 @@
     <string name="voice_error_short">Too short to keep.</string>
     <string name="voice_error_silent">Didn\'t hear anything. Check your microphone.</string>
     <string name="voice_error_empty">No speech detected.</string>
+    <string name="voice_error_busy">talkto is already listening somewhere else.</string>
     <string name="voice_error_meeting">A meeting is being recorded. Stop it to dictate.</string>
     <string name="meetings_title">Notetaker</string>
     <string name="meetings_settings">Notetaker settings</string>
@@ -458,6 +459,8 @@
     <string name="models_auto_none">Auto (%1$s) is on, but no downloaded model can hear the language yet</string>
     <string name="models_auto_own">Use my own choice</string>
     <string name="voice_model_chip">%1$s, on this phone</string>
+    <string name="voice_model_chip_failing">%1$s can\'t hear this right now. Your recording is kept.</string>
+    <string name="voice_model_chip_only">%1$s, %2$s: Auto-detect needs a model that knows more languages</string>
     <string name="voice_model_chip_demo">Demo voice, no speech model</string>
     <string name="voice_model_chip_fallback">Using %1$s: %2$s doesn\'t hear %3$s</string>
     <string name="models_section_best">Best for you</string>

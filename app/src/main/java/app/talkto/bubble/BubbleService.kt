@@ -123,7 +123,7 @@ import app.talkto.model.BubbleMath
 import app.talkto.model.OrbLook
 import app.talkto.model.OrbMode
 import app.talkto.ui.settings.SettingsRepository
-import app.talkto.voice.Failure
+import app.talkto.ui.voice.message
 import app.talkto.voice.LiveRecording
 import app.talkto.voice.RecordingService
 import app.talkto.voice.Origin
@@ -178,6 +178,8 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     private var chipsPhase = Phase.Idle
     private lateinit var params: WindowManager.LayoutParams
     private var sizePx = 0
+    /** The screen width the orb was last placed for. */
+    private var turnedW = 0
     private var targetActive = false
         set(v) { if (field != v) { field = v; target?.invalidate() } }
     private var dragging by mutableStateOf(false)
@@ -293,7 +295,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
     }
 
     private fun addBubble() {
-        sizePx = windowSize; orbScale = restSize.toFloat() / sizePx
+        turnedW = screenW; sizePx = windowSize; orbScale = restSize.toFloat() / sizePx
         params = overlayParams(sizePx, sizePx, touchable = true)
         params.x = (if (settings.bubbleX >= 0) settings.bubbleX else screenW - sizePx - margin).coerceIn(0, (screenW - sizePx).coerceAtLeast(0))
         params.y = (if (settings.bubbleY >= 0) settings.bubbleY else screenH * 35 / 100).coerceIn(0, (screenH - sizePx).coerceAtLeast(0))
@@ -540,7 +542,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
             is VoiceState.Recording -> stringResource(if (s.paused) R.string.live_paused else R.string.bubble_listening)
             VoiceState.Transcribing -> stringResource(R.string.bubble_working)
             is VoiceState.Done -> stringResource(resultNote ?: R.string.bubble_saved)
-            is VoiceState.Failed -> stringResource(when (s.kind) { Failure.Meeting -> R.string.voice_error_meeting; Failure.TooShort -> R.string.voice_error_short; Failure.Silent -> R.string.voice_error_silent; Failure.Empty -> R.string.voice_error_empty; Failure.Engine -> R.string.voice_error_engine; Failure.Language -> R.string.voice_error_language; else -> R.string.voice_error_mic })
+            is VoiceState.Failed -> stringResource(s.kind.message())
             VoiceState.NoModel -> stringResource(R.string.bubble_no_model)
             VoiceState.Idle -> ""
         }
@@ -726,7 +728,12 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        bubble?.let { params.x = params.x.coerceIn(0, (screenW - sizePx).coerceAtLeast(0)); params.y = params.y.coerceIn(0, (screenH - sizePx).coerceAtLeast(0)); runCatching { wm.updateViewLayout(it, params) } }
+        if (bubble == null || screenW == turnedW) return
+        // the phone was turned: the orb keeps its side, and one that is recording goes to the new middle
+        if (settings.bubbleX >= 0) settings.bubbleX = BubbleMath.turnedX(settings.bubbleX, sizePx, turnedW, screenW, margin)
+        if (settings.bubbleY >= 0) settings.bubbleY = BubbleMath.clampY(settings.bubbleY, sizePx, screenH, top = dp(48), bottom = dp(96))
+        turnedW = screenW
+        dock(panelShown); positionChips()
     }
 
     override fun onDestroy() {
