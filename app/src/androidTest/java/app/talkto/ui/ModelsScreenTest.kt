@@ -53,8 +53,8 @@ class ModelsScreenTest {
     private val prefsBefore = HashMap(prefs.all)
     private val writerBefore = settings.cleanupModel
     private val memoryBefore = app.talkto.model.CleanupHardware.totalMb
-    /** Starts with nothing chosen, whatever the phone uses; fx puts its choices back. */
-    @Before fun manual() { prefs.edit().apply { for (k in listOf("model", "model_next", "model_bn", "model_bn_next", "download_queue")) remove(k) }.commit(); settings.cleanupModel = "auto"; store.autoProfile = "manual" }
+    /** Starts with nothing chosen, whatever the phone uses, on a phone with 8 GB: the emulator has 3 and is offered only the Light set. fx puts its choices back. */
+    @Before fun manual() { prefs.edit().apply { for (k in listOf("model", "model_next", "model_bn", "model_bn_next", "download_queue")) remove(k) }.commit(); settings.cleanupModel = "auto"; store.autoProfile = "manual"; app.talkto.model.CleanupHardware.totalMb = 8_000 }
 
     @After fun tearDown() {
         store.selected = selectedBefore; store.autoProfile = profileBefore; settings.language = languageBefore; settings.cleanupModel = writerBefore; app.talkto.model.CleanupHardware.totalMb = memoryBefore

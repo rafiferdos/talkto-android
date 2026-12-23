@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -77,7 +78,8 @@ internal fun HomeBar(onVoice: (() -> Unit)?, onNew: () -> Unit, onTasks: () -> U
     // The bar keeps its height, so its small words grow with the text size only as far as they fit there.
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) { BoxWithConstraints(
-        modifier.fillMaxWidth().background(Brush.verticalGradient(0f to scheme.background.copy(alpha = 0f), 0.55f to scheme.background.copy(alpha = 0.85f), 1f to scheme.background))
+        // One picture, kept on the graphics chip: while the list scrolls behind it, the orb's shader and the shadow are not drawn again.
+        modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).fillMaxWidth().background(Brush.verticalGradient(0f to scheme.background.copy(alpha = 0f), 0.55f to scheme.background.copy(alpha = 0.85f), 1f to scheme.background))
             .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
     ) {
         val each = ((maxWidth - (if (onVoice != null) ORB + GAP else 0.dp) - 17.dp) / 3).coerceAtMost(104.dp)

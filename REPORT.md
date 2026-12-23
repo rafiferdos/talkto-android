@@ -19,6 +19,33 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 1.1.2 changed (Home on Material's parts)
+- **Home:** the strip of notes and the drawn horizon of 1.1.1 are gone; the user rejected them. Now Material 3 Expressive: a search app bar, one segmented group of notes per day, the floating toolbar (Notetaker, Tasks with today's number, Note, each named) that folds into the orb while you read on.
+- **Search:** opens a page with what your notes have (voice, lists, pictures, moods, colours, each with a count), marks the found words, and leaves no hidden filter behind. One search field for the whole app (`SearchField`).
+- **Notetaker and meeting:** the search is an icon in the top bar.
+
+### Bugs found and fixed
+| Where | What was wrong |
+|---|---|
+| Search on Home | Back hid the filters but kept the words, so the list could stay narrowed |
+| A note found by a word deep in its text | the row showed its beginning, without the word; a found item of a long list could be hidden behind "more items" |
+| Four Models page tests | passed on the 3 GB emulator only when another test had set the memory before them |
+
+### Measured on the Redmi K50i, 2026-12-23
+Scrolling Home with the same 120 made-up notes, both builds not debuggable, run alternately, six times each, on the final code.
+
+| | 1.1.1 | 1.1.2 |
+|---|---|---|
+| Late frames (Android's count) | 1.7 to 2.6 % | 1.7 to 2.5 % |
+| Frames within 8 ms | 85 to 87 % | 77 to 84 % |
+
+So as few late frames as before, and a little less room to spare in each (the graphics chip works 0.1 to 0.2 ms longer per frame).
+
+### Tests
+K50i: 331 screen tests, 0 failures (the live typing and reminder alarm tests are left out there). Emulator: 334, plus 3 reminder tests; the only failures were the Models tests above, fixed and repeated. Unit tests: 659, 0 failures, 1 skipped. After that only how the bottom bar and the rows are drawn changed; the Home and Notetaker tests were repeated on the final build.
+
+Not verified: the Vivo X200; large text (1.3 and 2.0), landscape, a small screen and animations off were looked at on the emulator only; TalkBack was not listened to.
+
 ## What 1.1.1 changed (Home, paper search, fonts)
 - **Home:** the search is a line over a strip of all notes (`NoteStrip`), the bottom is a horizon with the orb behind it and drawn things on it (`Horizon`). The task slip counts what the Tasks page shows for today.
 - **Notetaker:** the search is a line on the paper, in the list and inside a meeting; what it finds is underlined, and a meeting found by its text shows the sentence.

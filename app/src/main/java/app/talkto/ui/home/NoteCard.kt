@@ -95,10 +95,11 @@ fun NoteCard(
     val scheme = MaterialTheme.colorScheme
     val mood = remember(note.enrichText) { Mood.of(note.enrichText).takeIf { Mood.hasTone(it) } }
     val words = remember(query) { query.trim().split(' ').filter { it.isNotEmpty() } }; val mark = scheme.primary.copy(alpha = 0.30f)
-    val shapes = ListItemDefaults.segmentedShapes(at, of)
+    val shape = ListItemDefaults.segmentedShapes(at, of).let { if (selected) it.selectedShape else it.shape }
+    val round = selected || at == 0 || at == of - 1   // only these have corners large enough to cut the touch ripple: a clip is a layer for every row
     Row(
-        modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = ListItemDefaults.SegmentedGap).clip(if (selected) shapes.selectedShape else shapes.shape)
-            .background(if (selected) scheme.secondaryContainer else groupColor())
+        modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = ListItemDefaults.SegmentedGap).then(if (round) Modifier.clip(shape) else Modifier)
+            .background(if (selected) scheme.secondaryContainer else groupColor(), shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick).semantics { this.selected = selected }
             .padding(start = 8.dp, end = 16.dp, top = 14.dp, bottom = 14.dp).height(IntrinsicSize.Min),
     ) {
