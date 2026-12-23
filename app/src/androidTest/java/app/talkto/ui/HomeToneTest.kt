@@ -33,7 +33,7 @@ class HomeToneTest {
         compose.waitForText("Furious")
         compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("find-tone-Angry").performClick()
         compose.waitUntilGone("Cheerful")
-        compose.onNodeWithText("Furious").assertIsDisplayed()
+        compose.waitForText("Furious"); compose.onNodeWithText("Furious").assertIsDisplayed()
         compose.onNodeWithTag("chip-tone").performClick()
         compose.onNodeWithTag("tone-Angry").performClick()   // picking it again clears the filter
         compose.onNodeWithTag("search-close").performClick(); compose.waitForText("Cheerful")

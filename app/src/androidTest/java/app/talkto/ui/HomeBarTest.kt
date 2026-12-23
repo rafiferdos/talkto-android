@@ -70,6 +70,18 @@ class HomeBarTest {
         compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasText("…", substring = true) and androidx.compose.ui.test.hasText("the zebra turns up.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun back_closes_the_menu_and_then_the_search() {
+        fx.note("Milk tea", "sugar"); var left = 0; var back: androidx.activity.OnBackPressedDispatcher? = null
+        compose.setContent { TalktoTheme(ThemeSettings(dynamicColor = false)) { androidx.compose.runtime.CompositionLocalProvider(LocalFileStore provides fx.files) {
+            back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher; androidx.activity.compose.BackHandler { left++ }
+            app.talkto.ui.home.HomeScreen(fx.vm, {}, { _, _ -> }, {})
+        } } }
+        compose.waitForText("Milk tea"); compose.onNodeWithContentDescription("Open navigation drawer").performClick(); compose.onNodeWithTag("drawer-trash").assertIsDisplayed()
+        compose.runOnIdle { back!!.onBackPressed() }; compose.waitForIdle(); assertTrue("the menu is shut", runCatching { compose.onNodeWithTag("drawer-trash").assertIsDisplayed() }.isFailure); assertEquals(0, left)
+        compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("search-close").assertIsDisplayed(); compose.runOnIdle { back!!.onBackPressed() }; gone("search-close"); assertEquals(0, left)
+        compose.runOnIdle { back!!.onBackPressed() }; compose.waitForIdle(); assertEquals(1, left)
+    }
+
     @Test fun selecting_does_not_move_the_notes() {
         many(6); val before = compose.onNodeWithText("note 3").getUnclippedBoundsInRoot().top
         compose.onNodeWithText("note 3").performTouchInput { longClick() }; compose.waitForText("1 selected"); assertEquals(before, compose.onNodeWithText("note 3").getUnclippedBoundsInRoot().top)

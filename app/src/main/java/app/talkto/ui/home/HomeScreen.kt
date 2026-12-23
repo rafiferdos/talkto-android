@@ -222,6 +222,7 @@ fun HomeScreen(
         val focus = LocalFocusManager.current
         fun endSearch() { open = false; text = ""; vm.endSearch(); focus.clearFocus() }
         BackHandler(enabled = searching && !state.selecting) { endSearch() }
+        BackHandler(enabled = drawer.targetValue == DrawerValue.Open) { scope.launch { drawer.close() } }   // the last one asked wins: the open menu goes first
         LaunchedEffect(Unit) { if (text != state.search) vm.setSearch(text) }   // Android closed the app in the middle of a search: the words are kept here, not there
         LaunchedEffect(state.chips) { if (state.chips.any) { open = true; focus.clearFocus() } }   // a filter was picked: the notes, not the keyboard
         val statusPx = WindowInsets.statusBars.getTop(density)

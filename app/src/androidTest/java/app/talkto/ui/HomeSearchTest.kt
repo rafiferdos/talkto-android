@@ -32,7 +32,7 @@ class HomeSearchTest {
         compose.waitForText("Trip")
         compose.onNodeWithTag("search").performTextInput("hotel trip")
         compose.waitUntilGone("Shopping")
-        compose.onNodeWithText("Trip").assertIsDisplayed()
+        compose.waitForText("Trip"); compose.onNodeWithText("Trip").assertIsDisplayed()
     }
 
     @Test fun search_finds_text_inside_a_checklist_item() {
@@ -40,7 +40,7 @@ class HomeSearchTest {
         compose.waitForText("Trip")
         compose.onNodeWithTag("search").performTextInput("oat")
         compose.waitUntilGone("Trip")
-        compose.onNodeWithText("Shopping").assertIsDisplayed()
+        compose.waitForText("Shopping"); compose.onNodeWithText("Shopping").assertIsDisplayed()
     }
 
     @Test fun no_match_says_so_and_clearing_brings_everything_back() {
@@ -58,7 +58,7 @@ class HomeSearchTest {
         compose.waitForText("Trip")
         compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("find-lists").performClick()
         compose.waitUntilGone("Trip")
-        compose.onNodeWithText("Shopping").assertIsDisplayed()
+        compose.waitForText("Shopping"); compose.onNodeWithText("Shopping").assertIsDisplayed()
         compose.onNodeWithTag("chip-lists").performClick(); compose.onNodeWithTag("search-close").performClick()   // off again, and out of the search
         compose.waitForText("Trip")
     }
@@ -68,11 +68,11 @@ class HomeSearchTest {
         compose.waitForText("Trip")
         compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("find-voice").performClick()
         compose.waitUntilGone("Trip")
-        compose.onNodeWithText("Spoken").assertIsDisplayed()
+        compose.waitForText("Spoken"); compose.onNodeWithText("Spoken").assertIsDisplayed()
         compose.onNodeWithTag("chip-images").performClick()
         compose.onNodeWithTag("chip-voice").performClick()
         compose.waitUntilGone("Spoken")
-        compose.onNodeWithText("With picture").assertIsDisplayed()
+        compose.waitForText("With picture"); compose.onNodeWithText("With picture").assertIsDisplayed()
     }
 
     @Test fun the_colour_chip_filters_by_a_chosen_colour() {
@@ -80,6 +80,6 @@ class HomeSearchTest {
         compose.waitForText("Trip")
         compose.onNodeWithTag("search").performClick(); compose.onNodeWithTag("find-colour-Red").performClick()
         compose.waitUntilGone("Trip")
-        compose.onNodeWithText("Coloured").assertIsDisplayed()
+        compose.waitForText("Coloured"); compose.onNodeWithText("Coloured").assertIsDisplayed()
     }
 }

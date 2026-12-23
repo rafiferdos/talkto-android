@@ -27,6 +27,7 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 ### Bugs found and fixed
 | Where | What was wrong |
 |---|---|
+| Menu | Back with the menu open left the app instead of closing the menu (also in 1.1.1) |
 | Search on Home | Back hid the filters but kept the words, so the list could stay narrowed |
 | A note found by a word deep in its text | the row showed its beginning, without the word; a found item of a long list could be hidden behind "more items" |
 | Four Models page tests | passed on the 3 GB emulator only when another test had set the memory before them |
@@ -42,7 +43,7 @@ Scrolling Home with the same 120 made-up notes, both builds not debuggable, six 
 So as few late frames as before, and a little less room to spare in each (the graphics chip works 0.1 to 0.2 ms longer per frame).
 
 ### Tests
-K50i: 331 screen tests, 0 failures (the live typing and reminder alarm tests are left out there). Emulator: 334, plus 3 reminder tests; the only failures were the Models tests above, fixed and repeated. Unit tests: 659, 0 failures, 1 skipped. After that the drawing of the rows and the bottom bar changed, and the compact view moved into the drawer; the Home, label and Notetaker tests (60) were repeated on the final build on both.
+K50i: 331 screen tests, 0 failures (the live typing and reminder alarm tests are left out there). Emulator: 334, plus 3 reminder tests; the only failures were the Models tests above, fixed and repeated. Unit tests: 659, 0 failures, 1 skipped. After that the drawing of the rows and the bottom bar changed, and the compact view moved into the drawer; the Home, label and Notetaker tests (61) were repeated on the final build on both.
 
 Not verified: the Vivo X200; large text (1.3 and 2.0), landscape, a small screen and animations off were looked at on the emulator only; TalkBack was not listened to.
 
