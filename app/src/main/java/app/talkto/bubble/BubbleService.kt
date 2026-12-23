@@ -538,6 +538,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
         val live by controller.live.collectAsStateWithLifecycle()
         val state by controller.state.collectAsStateWithLifecycle()
         val modelNote by controller.modelNote.collectAsStateWithLifecycle()
+        val ink by controller.ink.collectAsStateWithLifecycle()
         val caption = when (val s = state) {
             is VoiceState.Recording -> stringResource(if (s.paused) R.string.live_paused else R.string.bubble_listening)
             VoiceState.Transcribing -> stringResource(R.string.bubble_working)
@@ -558,7 +559,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                 Text(caption, Modifier.weight(1f, fill = false), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (seconds != null) Text("%d:%02d".format(seconds / 60, seconds % 60), color = Color.White.copy(alpha = 0.72f), fontFamily = app.talkto.design.TalktoMono, fontSize = 13.sp)
             }
-            if (!live.isEmpty || live.partial.isNotEmpty()) ToneSentences(live, 24.sp, Color.White, Modifier.fillMaxWidth().heightIn(max = textMax), fadeTop = false)
+            if (!live.isEmpty || live.partial.isNotEmpty() || ink.strokes.isNotEmpty()) ToneSentences(live, 24.sp, Color.White, Modifier.fillMaxWidth().heightIn(max = textMax), fadeTop = false, ink = ink.strokes)
             else if (seconds != null) Text(stringResource(R.string.live_speak_hint), Modifier.padding(horizontal = 8.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 24.sp, fontWeight = FontWeight.Medium)
             app.talkto.ui.voice.VoiceModelChip(modelNote, Color.White.copy(alpha = 0.72f), Modifier.padding(horizontal = 8.dp))
         }
@@ -684,6 +685,7 @@ class BubbleService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMo
                 MotionEvent.ACTION_DOWN -> {
                     flight?.cancel(); speed?.recycle(); speed = VelocityTracker.obtain(); track(e)
                     downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y; moved = false; longPressed = false; slid = false
+                    if (phase == Phase.Idle && hasMic && meeting?.active != true) controller.warm()   // a tap takes a tenth of a second, which the model can already use
                     v.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {

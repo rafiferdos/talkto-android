@@ -100,6 +100,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     @Inject lateinit var dictations: DictationRepository
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var cleanup: app.talkto.cleanup.CleanupService
+    @Inject lateinit var voice: app.talkto.voice.VoiceController
 
     private val registry = LifecycleRegistry(this)
     private val saved = SavedStateRegistryController.create(this)
@@ -157,6 +158,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         inPassword = cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) ||
             cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD
         phase = Phase.Idle; message = ""; preview = emptyList()
+        if (!inPassword) voice.warm()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) { session++; cancelRecording(); registry.currentState = Lifecycle.State.STARTED; super.onFinishInputView(finishingInput) }

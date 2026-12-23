@@ -135,6 +135,8 @@ class ModelStore(context: Context, private val root: File = File(context.filesDi
      */
     fun resolve(language: String = "en"): Pick {
         val profile = app.talkto.model.AutoProfile.of(autoProfile)
+        // the usual case, without looking at the files of every model there is: this runs on the way from a tap to the microphone
+        if (profile == app.talkto.model.AutoProfile.Manual) selected?.let { if (isInstalled(it) && app.talkto.model.ModelCatalog.find(it)?.hears(language) == true) return Pick.Chosen(it) }
         val installed = app.talkto.model.ModelCatalog.all.map { it.id }.filter { isInstalled(it) }.toSet()
         val speaks = { id: String -> app.talkto.model.ModelCatalog.find(id)?.hears(language) != false }
         val auto = app.talkto.model.AutoProfiles.pick(profile, hardware(), language, installed, phone = measures())?.takeIf(speaks)   // null for Manual

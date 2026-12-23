@@ -97,6 +97,14 @@ class VoiceController @Inject constructor(
     private val _live = MutableStateFlow(LiveTranscript())
     /** The sentences heard so far in the current recording, with the words of the one being spoken. */
     val live: StateFlow<LiveTranscript> = _live
+    /** [strokes] stand for what was said and is not read yet ([VoiceInk]); [version] tells two moments with the same strokes apart. */
+    data class Ink(val strokes: List<app.talkto.model.InkStroke> = emptyList(), val version: Int = 0)
+    private val _ink = MutableStateFlow(Ink())
+    /** Your voice as pen strokes, on screen from the first sound until the words for it come. */
+    val ink: StateFlow<Ink> = _ink
+    @Volatile private var pen = app.talkto.model.VoiceInk()
+    private fun showInk() = _ink.update { Ink(pen.list(), it.version + 1) }
+    private fun inkHeard(byte: Int) { if (pen.heard(Wav.durationMs(byte).toLong())) showInk() }
     @Volatile private var recorder: Recorder? = null
     @Volatile private var level = 0f
     /** The microphone level right now, 0..1 (0 when not recording or paused). Read it while drawing, never as state. */
@@ -218,22 +226,34 @@ class VoiceController @Inject constructor(
         return notes.upsert(Note.blank().copy(body = d.text, enrichText = d.enrichText, tone = AnnotatedTranscript.parse(enrich).dominantTone, audioPath = noteAudio, sourceDictationId = d.id)).id
     }
 
+    /**
+     * Gets the model into memory before the first word: a finger is on the orb, the voice keyboard opened, or the recording just began. Only while there is
+     * room beside whatever is loaded (a meeting's summary model); without room the first look at the words loads it, as soon as that one has gone.
+     */
+    fun warm() { scope.launch { val lang = langSetting(); warm(store.resolve(lang).id, lang) } }
+    private suspend fun warm(id: String, lang: String) {
+        val m = ModelCatalog.find(id) ?: return
+        if (!engine.isDemo(id) && store.isInstalled(id) && app.talkto.model.AutoProfiles.memoryMb(m, store.measures()) <= store.hardware().availMb) engine.prepare(id, lang)
+    }
+
     /** Called by the service once it is in the foreground. */
     internal fun beginRecording() {
         if (recorder != null) return   // two quick starts (the tile and the orb, a double tap) are one recording
         events = Channel(Channel.UNLIMITED); segmenter = if (origin == Origin.LiveType) Segmenter.fast() else Segmenter(); liveFailed = false; heardMs = 0; spentMs = 0; partialQueued.set(false); generation++; finalsPending.value = 0; language = langSetting(); val pick = store.resolve(language); model = pick.id; _modelNote.value = noteFor(pick, language)
-        _live.value = LiveTranscript()
+        _live.value = LiveTranscript(); pen = app.talkto.model.VoiceInk(); showInk()
         val r = Recorder({ level = it }, ::onChunk, sourceFactory())
         try { r.start() } catch (e: Exception) { _state.value = VoiceState.Failed(Failure.Microphone); return }
         recorder = r
         _state.value = VoiceState.Recording(0)
+        val id = model; val lang = language
+        scope.launch { warm(id, lang) }
         worker = scope.launch { for (e in events) handle(r, e) }
         ticker = scope.launch {
             var n = 0
             while (true) {
                 _state.value = VoiceState.Recording(r.seconds.toInt(), r.paused)
                 if (r.limitReached) { stop(); break }
-                if (++n % PARTIAL_EVERY == 0 && !r.paused && finalsPending.value == 0 && partialQueued.compareAndSet(false, true)) events.trySend(Event.Partial)
+                if (++n % (if (_live.value.isEmpty && _live.value.partial.isEmpty()) FIRST_EVERY else PARTIAL_EVERY) == 0 && !r.paused && finalsPending.value == 0 && partialQueued.compareAndSet(false, true)) events.trySend(Event.Partial)
                 delay(50)
             }
         }
@@ -241,6 +261,7 @@ class VoiceController @Inject constructor(
 
     /** Recorder thread: cut the running audio into sentences and queue each finished one for its final transcription. */
     private fun onChunk(chunk: ByteArray) {
+        if (pen.feed(level)) showInk()
         val spans = synchronized(lock) { segmenter.feed(chunk) }
         for (sp in spans) { finalsPending.update { it + 1 }; events.trySend(Event.Final(sp)) }
     }
@@ -254,7 +275,7 @@ class VoiceController @Inject constructor(
                 if (open.end - open.start < MIN_PARTIAL_BYTES) return
                 val text = runCatching { engine.transcribe(toFloats(r.slice(open.start, open.end)), modelNow(), langNow(), partial = true).text }.onSuccess { heard(true) }.onFailure { if (it !is kotlinx.coroutines.CancellationException) heard(false) }.getOrNull()?.trim()
                 // Only show it if that sentence is still the one being spoken.
-                if (!text.isNullOrEmpty() && synchronized(lock) { segmenter.openSpan()?.start } == open.start) _live.update { it.copy(partial = text) }
+                if (!text.isNullOrEmpty() && synchronized(lock) { segmenter.openSpan()?.start } == open.start) { _live.update { it.copy(partial = text) }; inkHeard(open.end) }
             }
             is Event.Finish -> e.done.complete(Unit)
         }
@@ -262,11 +283,11 @@ class VoiceController @Inject constructor(
 
     private suspend fun commit(r: Recorder, span: Span) {
         val pcm = r.slice(span.start, span.end)
-        if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < Gain.NOISE_PEAK) { _live.update { it.copy(partial = "") }; return }
+        if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < Gain.NOISE_PEAK) { _live.update { it.copy(partial = "") }; inkHeard(span.end); return }
         try {
             val started = android.os.SystemClock.elapsedRealtime()
             val res = engine.transcribe(toFloats(pcm), modelNow(), langNow())
-            heard(true)
+            heard(true); inkHeard(span.end)
             heardMs += Wav.durationMs(pcm.size); spentMs += android.os.SystemClock.elapsedRealtime() - started
             val words = dictations.words()
             val text = WordList.apply(res.text, words).replace(Regex("""\s+"""), " ").trim()
@@ -341,7 +362,7 @@ class VoiceController @Inject constructor(
     fun discard() {
         val r = recorder ?: return
         recorder = null; ticker?.cancel(); worker?.cancel(); events.close(); appendTo = null
-        scope.launch { r.stop(); _live.value = LiveTranscript(); forgetModel(); _state.value = VoiceState.Idle }
+        scope.launch { r.stop(); _live.value = LiveTranscript(); _ink.value = Ink(); forgetModel(); _state.value = VoiceState.Idle }
     }
 
     fun stop() {
@@ -357,7 +378,7 @@ class VoiceController @Inject constructor(
             val done = CompletableDeferred<Unit>()
             events.trySend(Event.Finish(done)); done.await(); events.close()
             val result = try { finishLive(pcm, audio, target, from) } catch (e: Exception) { failed(e, pcm, audio, target, from) }
-            forgetModel()
+            forgetModel(); _ink.value = Ink()
             appendTo = null   // after the note is saved and before the result is shown: nothing can start in between, so a quick restart keeps its own target
             _state.value = result
         }
@@ -519,6 +540,7 @@ class VoiceController @Inject constructor(
             pick is ModelStore.Pick.None || !store.isInstalled(pick.id) -> VoiceState.NoModel         // nothing chosen, or the chosen one was deleted: the Models page opens
             else -> null
         }
+        private const val FIRST_EVERY = 5            // until there are words, a look as soon as there is enough sound for one
         private const val PARTIAL_EVERY = 16            // x 50 ms: a look at the open sentence every 0.8 s
         private const val MIN_PARTIAL_BYTES = Wav.BYTES_PER_SECOND * 6 / 10
         private const val MIN_SENTENCE_MS = 250

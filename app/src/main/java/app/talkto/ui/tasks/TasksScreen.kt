@@ -146,6 +146,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
     var strip by remember { mutableStateOf<Strip?>(null) }
     var which by remember { mutableStateOf<TaskCapture.Pending?>(null) }
     val modelNote by vm.modelNote.collectAsStateWithLifecycle()
+    val ink by vm.ink.collectAsStateWithLifecycle()
     var highlight by remember { mutableStateOf(emptySet<Long>()) }
     var showDone by rememberSaveable { mutableStateOf(false) }
     var explain by remember { mutableStateOf(false) }
@@ -195,7 +196,7 @@ fun TasksScreen(vm: TasksViewModel, onBack: () -> Unit, openTask: Long = 0, onMi
         stringResource(R.string.tasks_title), stringResource(R.string.navigate_back), onBack, Modifier.testTag("tasks-screen"),
         floating = {
             RecordingStage(
-                glass, recording != null && mine, vm.micLevel, recording?.seconds ?: 0, live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), modelNote, reduced, { vm.forgetComment(); onMic() }, vm::stop,
+                glass, recording != null && mine, vm.micLevel, recording?.seconds ?: 0, live.noteText() + (if (live.partial.isNotBlank()) " " + live.partial else ""), modelNote, ink.strokes, reduced, { vm.forgetComment(); onMic() }, vm::stop,
             ) {
                 which?.let { WhichPanel(it, vm, onGone = { which = null }) }
                 strip?.let { s -> StripBar(s) { strip = null } }
@@ -408,7 +409,7 @@ private fun FindingPanel() {
  */
 @Composable
 private fun BoxScope.RecordingStage(
-    glass: dev.chrisbanes.haze.HazeState, recording: Boolean, level: () -> Float, seconds: Int, text: String, modelNote: app.talkto.voice.VoiceController.ModelNote?, reduced: Boolean,
+    glass: dev.chrisbanes.haze.HazeState, recording: Boolean, level: () -> Float, seconds: Int, text: String, modelNote: app.talkto.voice.VoiceController.ModelNote?, ink: List<app.talkto.model.InkStroke>, reduced: Boolean,
     onStart: () -> Unit, onStop: () -> Unit, below: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -453,7 +454,8 @@ private fun BoxScope.RecordingStage(
                 Text("%d:%02d".format(seconds / 60, seconds % 60), fontFamily = TalktoMono, fontSize = 15.sp, color = scheme.onSurfaceVariant)
                 app.talkto.ui.voice.VoiceModelChip(modelNote, scheme.onSurfaceVariant)
                 Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("tasks-live-panel"), contentAlignment = Alignment.Center) {
-                    Text(
+                    if (text.isBlank() && ink.isNotEmpty()) app.talkto.design.ToneParagraph(emptyList(), 22.sp, scheme.onSurface, ink = ink.takeLast(12))
+                    else Text(
                         text.ifBlank { stringResource(R.string.tasks_listening) }, Modifier.testTag("tasks-live-text"), maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.StartEllipsis,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge, color = if (text.isBlank()) scheme.onSurfaceVariant else scheme.onSurface,
                     )

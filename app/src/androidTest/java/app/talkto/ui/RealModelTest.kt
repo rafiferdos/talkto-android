@@ -120,6 +120,21 @@ class RealModelTest {
         assertTrue("Auto-detect is ${worse / n} points worse", worse / n < 5)
     }
 
+    /** How long loading takes, and what the first look at the words takes after it: what [SpeechEngine.prepare] can save. */
+    @Test fun what_loading_early_saves() = runBlocking {
+        val pcm = fx.context.assets.open("fixtures/tts-10s.wav").use { app.talkto.model.Wav.parse(it.readBytes()).samples }.copyOf(24000)
+        for (id in listOf("kitten-asr-small-enhanced", "parakeet-v2", "indic-bn")) {
+            if (!store.isInstalled(id)) continue
+            val lang = if (id == "indic-bn") "bn" else "en"
+            fun make(): SpeechEngine = if (id.startsWith("kitten")) NativeSpeechEngine(fx.context, store) else SherpaSpeechEngine(fx.context, store)
+            suspend fun ms(block: suspend () -> Unit): Long { val t = System.nanoTime(); block(); return (System.nanoTime() - t) / 1_000_000 }
+            val a = make(); val cold = ms { a.transcribe(pcm, id, lang, partial = true) }; val warm = ms { a.transcribe(pcm, id, lang, partial = true) }; a.unload(); Thread.sleep(800)
+            val b = make(); val load = ms { b.prepare(id, lang) }; val first = ms { b.transcribe(pcm, id, lang, partial = true) }; b.unload(); Thread.sleep(500)
+            Log.i("RealModel", "$id: first look without loading early $cold ms, loaded $warm ms; loading alone $load ms, first look after it $first ms")
+            assertTrue("nothing saved: $first of $cold ms", first < cold)
+        }
+    }
+
     @Test fun kitten_writes_the_clip() {
         assumeTrue(NativeSpeechEngine.supported())
         val text = hear("kitten-asr-small-enhanced", "en", listOf("tts-10s"), NativeSpeechEngine(fx.context, store), twice = false)

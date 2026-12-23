@@ -26,13 +26,16 @@ interface SpeechEngine {
     suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean = false): TranscriptionResult
     fun unload()
 
+    /** Loads the model so that the first words do not wait for it. Fails silently: [transcribe] says what is wrong. */
+    suspend fun prepare(modelId: String, language: String?) = Unit
+
     /** True when [modelId] is answered by a pretend engine (no model, no microphone needed): the emulator and tests. */
     fun isDemo(modelId: String): Boolean = false
 }
 
 /**
  * The real engine over JNI. One worker thread owns the engine (calls cannot be cancelled and closing during a call is unsafe);
- * the model loads on first use and is dropped after five idle minutes or when the system trims memory.
+ * the model loads on first use (or earlier, [prepare]) and is dropped after some idle minutes ([idleMs]) or when the system trims memory.
  */
 class NativeSpeechEngine(private val context: Context, private val store: ModelStore, private val provider: (String) -> String = store::providerFor) : SpeechEngine {
     private val dispatcher = Executors.newSingleThreadExecutor { Thread(it, "talkto-speech") }.asCoroutineDispatcher()
@@ -59,9 +62,13 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
         } catch (e: com.kittenml.multimodal.MultimodalException) {
             throw EngineException("The speech engine failed: ${e.message}", e)
         } finally {
-            idle = scope.launch { kdelay(IDLE_MS); unloadNow() }
+            restIdle()
         }
     }
+
+    override suspend fun prepare(modelId: String, language: String?) { withContext(dispatcher) { idle?.cancel(); try { ensureLoaded(modelId) } catch (_: Exception) { } catch (_: UnsatisfiedLinkError) { } finally { restIdle() } } }
+
+    private fun restIdle() { idle = scope.launch { kdelay(idleMs(store.hardware())); unloadNow() } }
 
     private fun ensureLoaded(modelId: String): Model {
         val wanted = provider(modelId) != "cpu"
@@ -92,7 +99,8 @@ class NativeSpeechEngine(private val context: Context, private val store: ModelS
     private fun unloadNow() { runCatching { engine?.close() }; engine = null; model = null; loaded = null }
 
     companion object {
-        private const val IDLE_MS = 5 * 60 * 1000L
+        /** How long an unused model stays in memory: half an hour while the phone has 3 GB to spare beside it, else five minutes. */
+        internal fun idleMs(hw: app.talkto.model.HardwareProfile): Long = (if (hw.availMb >= 3_000) 30 else 5) * 60_000L
 
         /** The engine knows no "auto" and answers an error; an empty language is how it is asked to find the language itself. */
         internal fun languageFor(language: String?): String = when (language) { null -> "en"; "auto" -> ""; else -> language }

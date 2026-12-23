@@ -44,6 +44,7 @@ class TasksViewModel @Inject constructor(
     val live: StateFlow<LiveTranscript> = controller.live
     val origin: StateFlow<Origin> = controller.originFlow
     val modelNote = controller.modelNote
+    val ink = controller.ink
     val micLevel = controller.micLevel
 
     fun go(view: TaskView) = capture.go(view)

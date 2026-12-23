@@ -130,6 +130,7 @@ class LiveViewModel @Inject constructor(
     val live = controller.live
     val pending = controller.pendingCount
     val modelNote = controller.modelNote
+    val ink = controller.ink
     val micLevel = controller.micLevel
     var textSp by mutableStateOf(settings.liveTextSp); private set
     val palette get() = OrbLook.paletteOf(settings.orbPalette)
@@ -154,6 +155,7 @@ fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long, Boolean) -> Unit, onModel
     val live by vm.live.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     val modelNote by vm.modelNote.collectAsStateWithLifecycle()
+    val ink by vm.ink.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     val copyScope = androidx.compose.runtime.rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -173,7 +175,7 @@ fun LiveScreen(onClose: () -> Unit, onOpenNote: (Long, Boolean) -> Unit, onModel
             copyScope.launch { clipboard.setClipEntry(androidx.compose.ui.platform.ClipEntry(android.content.ClipData.newPlainText("talkto", live.noteText()))) }
             copied = true
         },
-        pending = pending, onEditStart = vm::beginEdit, onEdit = { vm.edit(it) }, modelNote = modelNote, level = vm.micLevel,
+        pending = pending, onEditStart = vm::beginEdit, onEdit = { vm.edit(it) }, modelNote = modelNote, level = vm.micLevel, ink = ink.strokes,
     )
 }
 
@@ -206,6 +208,8 @@ fun LiveContent(
     modelNote: app.talkto.voice.VoiceController.ModelNote? = null,
     /** The microphone level, read while drawing. */
     level: () -> Float = { 0f },
+    /** What was said and is not read yet, as pen strokes after the last word. */
+    ink: List<app.talkto.model.InkStroke> = emptyList(),
 ) {
     val recording = state as? VoiceState.Recording
     val transcribing = state is VoiceState.Transcribing
@@ -276,13 +280,13 @@ fun LiveContent(
             ) {
                 if (editing) {
                     EditField(field, remember(live.head, live.segments, editing) { live.tones() }, sizeNow, Modifier.fillMaxSize())
-                } else if (live.isEmpty && live.partial.isEmpty()) {
+                } else if (live.isEmpty && live.partial.isEmpty() && ink.isEmpty()) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
                         Text(stringResource(R.string.live_speak_hint), color = Paper.copy(alpha = 0.45f), fontSize = sizeNow.sp, lineHeight = (sizeNow * 1.2f).sp, fontWeight = FontWeight.Medium)
                         if (showToneHint) ToneHint(onModels)
                     }
                 } else {
-                    ToneSentences(live, sizeNow.sp, Paper, Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp).testTag("live-text"), fadeTop = false)
+                    ToneSentences(live, sizeNow.sp, Paper, Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp).testTag("live-text"), fadeTop = false, ink = ink)
                 }
             }
 

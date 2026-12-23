@@ -78,7 +78,7 @@ object SherpaModels {
 
 /**
  * Runs the sherpa-onnx models. Like [NativeSpeechEngine] one worker thread owns the recognizer, the model loads on first use and is dropped
- * after five idle minutes. Only one model is held at a time; a different model, or the same one for a different language, loads again.
+ * after some idle minutes. Only one model is held at a time; a different model, or the same one for a different language, loads again.
  */
 class SherpaSpeechEngine(private val context: Context, private val store: ModelStore, private val threads: () -> Int = { NativeSpeechEngine.performanceCores() }, private val provider: (String) -> String = store::providerFor) : SpeechEngine {
     private val dispatcher = Executors.newSingleThreadExecutor { Thread(it, "talkto-sherpa") }.asCoroutineDispatcher()
@@ -106,9 +106,18 @@ class SherpaSpeechEngine(private val context: Context, private val store: ModelS
             if (e is kotlinx.coroutines.CancellationException) throw e
             throw EngineException("The speech engine failed: ${e.message}", e)
         } finally {
-            idle = scope.launch { delay(IDLE_MS); unloadNow() }
+            restIdle()
         }
     }
+
+    override suspend fun prepare(modelId: String, language: String?) {
+        withContext(dispatcher) {
+            idle?.cancel()
+            try { SherpaModels.familyOf(modelId)?.let { load(modelId, it, language ?: "en") } } catch (_: Exception) { } catch (_: UnsatisfiedLinkError) { } finally { restIdle() }
+        }
+    }
+
+    private fun restIdle() { idle = scope.launch { delay(NativeSpeechEngine.idleMs(store.hardware())); unloadNow() } }
 
     private fun decodeOffline(pcm: FloatArray, seconds: Double, family: SherpaFamily): TranscriptionResult {
         val rec = offline!!
@@ -205,8 +214,6 @@ class SherpaSpeechEngine(private val context: Context, private val store: ModelS
     private fun unloadNow() { runCatching { offline?.release() }; runCatching { online?.release() }; offline = null; online = null; loaded = null }
 
     companion object {
-        private const val IDLE_MS = 5 * 60 * 1000L
-
         /** The language code a model is told: a one-language model its own, else the user's choice where the model has a language knob, "" (detect) for "auto". */
         internal fun languageFor(modelId: String, family: SherpaFamily, language: String): String {
             val info = ModelCatalog.find(modelId)
@@ -247,6 +254,7 @@ class RoutingSpeechEngine(private val kitten: SpeechEngine, private val sherpa: 
         if (language == "bn" && ModelCatalog.find(modelId)?.runner != "sherpa") throw UnsupportedLanguageException(modelId, language)
         return route(modelId).transcribe(pcm, modelId, language, partial)
     }
+    override suspend fun prepare(modelId: String, language: String?) { if (language != "bn" || ModelCatalog.find(modelId)?.runner == "sherpa") route(modelId).prepare(modelId, language) }
     override fun isDemo(modelId: String) = engineFor(modelId).isDemo(modelId)
     override fun unload() { kitten.unload(); sherpa.unload() }
 }
