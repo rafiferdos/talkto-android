@@ -19,6 +19,17 @@ Phone version of the Windows talkto: voice-first notes (a day-grouped log, no lo
 | Settings | theme (system/light/dark), dynamic colour, AMOLED, 6 accents, speech language, keep-alive guide for OriginOS, privacy note |
 | Data | Room 3 on the desktop's table layout (+ uid, sort_order, rev), relative file paths, `talkto-export-v1.json` (docs/interchange.md) |
 
+## What 1.1.4 changed (laughs, coughs and noise are no longer written)
+Every speech model wrote words for a laugh or a cough, because only loudness decided what it got to hear. A voice gate now judges every quarter of a second while you speak (`VoiceGate`; method, numbers and limits in `docs/results/noise-eval.md`).
+
+| | Before | Now |
+|---|---:|---:|
+| 299 coughs, laughs, sighs, sneezes, sniffs, throat clearings written as words: whisper-tiny-en / sense-voice / parakeet-v2 | 299 / 145 / 46 | 16 / 18 / 12 |
+| Whispered sentences of unknown people still written (30) | 30 | 29 |
+| Cost on the X200 | | 23 ms for a second of sound, 6.6 MB in the app |
+
+It works in dictation, live words, the keyboard, Refine's microphone and meetings. "Um", "hmm", "ha ha ha" and Whisper's "[coughing]" are taken out of every model's text. A recording in which no words were found now stays in History and can be heard again without the gate. Tests: 684 unit tests and 344 app tests on the emulator, 0 failures; live recording and 480 clips on the X200. Not tested: the K50i (battery empty), and real coughs into a real microphone.
+
 ## What 1.1.3 changed (used like a person on two phones)
 Both phones over wireless debugging: a Vivo X200 set up from nothing (first run, the Light set, a note, search, dictation, tasks, a meeting) and the Redmi K50i.
 

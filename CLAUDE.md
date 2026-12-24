@@ -8,7 +8,7 @@ Phone version of the Windows app in `D:\dev\personal\desktop\talkto`: voice-firs
 - Report measured numbers only. A milestone that misses its exit test is reported as failed.
 - Look up current API docs (Context7) before writing code that uses a library. Versions here postdate older knowledge.
 - Tests never touch real data: debug build is `app.talkto.debug`; only uninstall or clear `app.talkto*` packages on a device.
-- Never press Send in Messages or WhatsApp; type into drafts only. Models are downloaded in the app, never bundled.
+- Never press Send in Messages or WhatsApp; type into drafts only. Models are downloaded in the app, never bundled (one exception the user agreed to: the 6 MB sound recogniser of the voice gate).
 
 ## Toolchain (this PC)
 - SDK `D:\dev\android-sdk` (set `sdk.dir` in the git-ignored `local.properties`), AVDs in `D:\dev\android-avd` (`ANDROID_AVD_HOME`). Install or extend with `pwsh scripts\setup-android-sdk.ps1 -Packages 'a,b'` (comma string, not an array; `sdkmanager` is deprecated and uses `platforms/android-37.2` style ids).
@@ -167,6 +167,14 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, bubble, waves, tone
 - Files of a meeting are `meetings/<uid>.*` and nothing else (`Meeting.ownsAudio` refuses any other path in a backup); delete them only through `MeetingController.delete`/`wipe`, which also catch a meeting deleted while it is read. Debug pages that are exported need `android.permission.DUMP`.
 - A finished file gets its real name through `File.sealAs` (bytes on the disk first); never a bare `renameTo` for a model or a recording.
 - `libtalkto_diarize.so` comes from `pwsh scripts\build-diarize.ps1` (git-ignored like the other jniLibs).
+
+## Voice gate (1.1.4): laughs, coughs and noise never become words
+- Numbers and method: `docs/results/noise-eval.md`; scripts: `scripts/voice-gate/`. `VoiceGate` (core:model) judges every 256 ms block once from the second around it: `SoundTagger` (core:speech, CED-tiny from the assets) plus `SpeechDetector` (Silero v6 in Kotlin, same weight file as the desktop). `voice-weights.bin` was fitted on raw microphone levels: never apply `Gain` before the gate, always after it (`VoiceGate?.hear` does).
+- **Every path that hears a new recording goes through `gate.hear(...)`**: live looks (`look = true`, only what is sure), closed sentences, the second hearing after Stop, the keyboard (`follow` judges while you speak), Refine's microphone, meetings (`VoiceGate.MEETING`, looser). "Hear again" and "Try another model" do not: the user asked for that recording. A null gate hears everything (demo voice, tests that bring none).
+- Unsure scores ask the model and believe three different words, no less. Do not loosen it to save a single whispered word, and do not cut noise out of a sentence or silence it: both measured worse.
+- A recording without words stays in History (`VoiceController.kept`, status "failed"): a filter must never make a recording disappear.
+- `Fillers.drop` runs for every model in `RoutingSpeechEngine` ("um", "ha ha ha", "tik tik"); `Fillers.unlabel` only for Whisper's "[coughing]", because Kitten's tone tags look the same. The desktop has the same list in `Fillers.cs`.
+- Long tests on the X200 need talkto in front (`am start` the debug `MainActivity` right after `am instrument`), or OriginOS freezes them after some seconds.
 
 ## 1.1.3 rules worth keeping (found by using it on two phones)
 - A box between two text offsets can be narrower than nothing: the space that ends a wrapped line stands right of `getLineRight`. Never `coerceIn(0f, width)` on such a width. `VoiceInkTest.words_that_start_on_a_new_line_replace_their_ink`.

@@ -7,18 +7,19 @@ import app.talkto.model.DictationRecord
 import app.talkto.model.FileStore
 import app.talkto.model.Gain
 import app.talkto.model.UnsupportedLanguageException
+import app.talkto.model.VoiceGate
+import app.talkto.model.hear
 import app.talkto.model.Wav
 import app.talkto.model.WordList
 import app.talkto.speech.SpeechEngine
 import app.talkto.voice.Failure
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import app.talkto.voice.VoiceController
 import java.time.Instant
 
 /**
  * What the keyboard does with one recording: hear it with the model chosen when recording began, apply the word list, optionally tidy it,
  * and keep it in the history with its audio (never for password or no-history fields). The service only types the answer.
- * [tidy] returns the cleaned text, or null when cleanup is off or failed (the words are then typed as they were said).
+ * The gate followed the recording and keeps laughs and coughs from the model. [tidy] returns the cleaned text, or null when cleanup is off or failed (the words are then typed as they were said).
  */
 class KeyboardDictation(
     private val engine: SpeechEngine,
@@ -32,7 +33,7 @@ class KeyboardDictation(
         data class Failed(val kind: Failure) : Result
     }
 
-    suspend fun run(pcm: ByteArray, model: String, language: String, hidden: Boolean, target: String?): Result {
+    suspend fun run(pcm: ByteArray, model: String, language: String, hidden: Boolean, target: String?, gate: VoiceGate? = null): Result {
         val ms = Wav.durationMs(pcm.size)
         if (ms < 300) return Result.Failed(Failure.TooShort)
         if (AudioLevel.peak(pcm) < Gain.NOISE_PEAK) return Result.Failed(Failure.Silent)
@@ -40,15 +41,16 @@ class KeyboardDictation(
         // The recording is kept before the engine hears it, so a failure loses nothing.
         val audio = if (hidden) null else runCatching { files.dictationAudioPath().also { files.file(it).writeBytes(Wav.toWavBytes(pcm)) } }.getOrNull()
         val t0 = System.currentTimeMillis()
+        suspend fun keep(why: String) { if (!hidden) runCatching { dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), "", "", emptyList(), model, audio, 0, "failed", why, null, "keyboard")) } }
         val res = try {
-            engine.transcribe(Gain.apply(FloatArray(pcm.size / 2).also { a -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in a.indices) a[i] = b.getShort(i * 2) / 32768f }), model, language)
+            gate.hear(pcm) { engine.transcribe(it, model, language) }
         } catch (e: Exception) {
-            if (!hidden) runCatching { dictations.insert(DictationRecord(0, Instant.now(), ms.toLong(), "", "", emptyList(), model, audio, 0, "failed", e.message ?: "The speech model failed.", null, "keyboard")) }
+            keep(e.message ?: "The speech model failed.")
             return Result.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine)
         }
         val words = dictations.words()
-        val spoken = WordList.apply(res.text, words).trim()
-        if (spoken.isEmpty()) return Result.Failed(Failure.Empty)
+        val spoken = WordList.apply(res?.text.orEmpty(), words).trim()
+        if (res == null || spoken.isEmpty()) { keep(VoiceController.NO_WORDS); return Result.Failed(Failure.Empty) }
         val cleaned = if (hidden) null else tidy(spoken, target, words.map { it.replace })
         val out = cleaned ?: spoken
         val enrich = WordList.apply(res.enrichText, words)

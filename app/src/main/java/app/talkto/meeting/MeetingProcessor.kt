@@ -23,6 +23,7 @@ import app.talkto.model.Segmenter
 import app.talkto.model.SpeakerTurn
 import app.talkto.model.SummaryItem
 import app.talkto.model.WordList
+import app.talkto.model.hear
 import app.talkto.speech.AudioPack
 import app.talkto.speech.LanguageEar
 import app.talkto.speech.ModelStore
@@ -56,6 +57,7 @@ class MeetingWaits(val why: MeetingWait) : Exception(why.name)
 class MeetingProcessor @Inject constructor(
     private val repo: MeetingRepository, private val files: FileStore, private val store: ModelStore, private val engine: SpeechEngine, private val local: LocalCleanup,
     private val dictations: DictationRepository, private val settings: SettingsRepository, private val models: MeetingModels,
+    private val sounds: app.talkto.speech.SoundTagger? = null,
 ) {
     /** The language model; tests replace it. */
     internal var ask: suspend (CleanupModel, String, String, Int) -> String = { m, prompt, text, limit -> lite!!.ask(models.file(m), prompt, text, limit) }
@@ -157,8 +159,10 @@ class MeetingProcessor @Inject constructor(
                 currentCoroutineContext().ensureActive()
                 if (used == model) gate(m, 0) else room(m, need, gate)
                 used = model
-                val pcm = Gain.apply(withContext(Dispatchers.IO) { WavDisk.read(wav, l.startMs, l.endMs) })
-                val text = if (pcm.size < 1600) "" else WordList.apply(engine.transcribe(pcm, model, lang).text, list).trim()
+                val sound = withContext(Dispatchers.IO) { WavDisk.bytes(wav, l.startMs, l.endMs) }
+                // laughter and coughs are nobody's words
+                val heard = if (sound.size < 3200) null else sounds?.gate(app.talkto.model.VoiceGate.MEETING).hear(sound) { engine.transcribe(it, model, lang) }
+                val text = WordList.apply(heard?.text.orEmpty(), list).trim()
                 repo.setText(l.id, text, lang)
                 if (tries > 0) { tries = 0; repo.setProgress(m.id, MeetingStatus.Working, MeetingStep.Words, 1) }   // it gets on, so nothing is broken
                 onProgress(MeetingStep.Words, 1f - (repoLeft(m.id).toFloat() / total))

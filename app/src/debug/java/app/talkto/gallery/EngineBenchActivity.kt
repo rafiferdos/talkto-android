@@ -6,6 +6,7 @@ import android.util.Log
 import android.view.WindowManager
 import android.widget.TextView
 import app.talkto.model.Wav
+import app.talkto.model.hear
 import app.talkto.speech.ModelStore
 import app.talkto.speech.NativeSpeechEngine
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,7 @@ class EngineBenchActivity : Activity() {
         setContentView(view)
         val cleanupId = intent.getStringExtra("cleanup")
         if (cleanupId != null) { benchCleanup(view, cleanupId, intent.getStringExtra("tb64")?.let { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8) } ?: intent.getStringExtra("text"), intent.getStringExtra("lang") ?: "en", intent.getBooleanExtra("gpu", true)); return }
+        intent.getStringExtra("noise")?.let { benchNoise(view, it, intent.getStringExtra("model"), intent.getStringExtra("lang") ?: "en"); return }
         val model = intent.getStringExtra("model") ?: "kitten-asr-small-enhanced"
         val clip = intent.getStringExtra("clip") ?: "tts-10s"
         val runs = intent.getIntExtra("runs", 2)
@@ -91,6 +93,39 @@ class EngineBenchActivity : Activity() {
                     say("  in : $sample")
                     say("  out: ${reply?.let { app.talkto.model.CleanupGuard.tidy(it) }}")
                 }
+                say("DONE")
+            } catch (e: Throwable) { say("FAILED ${e::class.simpleName}: ${e.message}") }
+        }
+    }
+
+    /**
+     * Debug: every WAV in the app's external files folder [dir] through the voice gate, and with [model] also through that model, as it is and behind the gate.
+     * One line per file in <dir>.json there: the highest score, and what was written. See docs/results/noise-eval.md.
+     */
+    private fun benchNoise(view: TextView, dir: String, model: String?, lang: String) {
+        CoroutineScope(Dispatchers.Default).launch {
+            fun say(s: String) { Log.i("Bench", s); runOnUiThread { view.append("\n$s") } }
+            try {
+                val store = ModelStore(applicationContext); val sounds = app.talkto.speech.SoundTagger(applicationContext)
+                val engine = app.talkto.speech.RoutingSpeechEngine(NativeSpeechEngine(applicationContext, store), app.talkto.speech.SherpaSpeechEngine(applicationContext, store))
+                val out = JSONObject(); var ms = 0L; var audio = 0L
+                val files = File(getExternalFilesDir(null), dir).listFiles { f -> f.extension == "wav" }!!.sorted()
+                sounds.gate().best(ByteArray(64000) { (it % 7).toByte() })   // loads the recogniser
+                for ((n, f) in files.withIndex()) {
+                    val pcm = f.readBytes().let { it.copyOfRange(Wav.HEADER_SIZE, it.size - it.size % 2) }
+                    val gate = sounds.gate(); val t = System.nanoTime()
+                    val best = gate.best(pcm)
+                    ms += (System.nanoTime() - t) / 1_000_000; audio += Wav.durationMs(pcm.size)
+                    val row = JSONObject().put("best", best.toDouble())
+                    if (model != null) {
+                        suspend fun hear(g: app.talkto.model.VoiceGate?) = g.hear(pcm) { engine.transcribe(it, model, lang) }?.text.orEmpty()
+                        row.put("plain", hear(null)).put("gated", hear(gate))
+                    }
+                    out.put(f.name, row)
+                    if (n % 25 == 0) say("$n of ${files.size}")
+                }
+                File(getExternalFilesDir(null), "$dir.json").writeText(out.toString(1))
+                say("NOISE ${files.size} files, ${audio / 1000} s of sound judged in $ms ms")
                 say("DONE")
             } catch (e: Throwable) { say("FAILED ${e::class.simpleName}: ${e.message}") }
         }

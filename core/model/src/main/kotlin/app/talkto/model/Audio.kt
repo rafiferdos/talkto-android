@@ -54,6 +54,9 @@ object Wav {
 
     fun durationMs(pcmBytes: Int, sampleRate: Int = SAMPLE_RATE): Int = (pcmBytes * 1000L / (sampleRate * 2)).toInt()
 
+    /** 16-bit samples as the models take them, in -1..1. */
+    fun floats(pcm: ByteArray): FloatArray { val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); return FloatArray(pcm.size / 2) { b.getShort(it * 2) / 32768f } }
+
     /** A WAV file holding [wav] followed by the 16-bit [pcm] (both 16 kHz mono): a note's recording with a newly dictated clip added. */
     fun concat(wav: ByteArray, pcm: ByteArray): ByteArray = toWavBytes(pcmOf(wav) + pcm)
 

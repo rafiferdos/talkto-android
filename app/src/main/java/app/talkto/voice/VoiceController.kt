@@ -24,6 +24,8 @@ import app.talkto.model.Note
 import app.talkto.model.ModelCatalog
 import app.talkto.model.RichHtml
 import app.talkto.model.UnsupportedLanguageException
+import app.talkto.model.VoiceGate
+import app.talkto.model.hear
 import app.talkto.model.Wav
 import app.talkto.model.WordList
 import app.talkto.speech.DemoSource
@@ -45,8 +47,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -87,6 +87,7 @@ class VoiceController @Inject constructor(
     private val store: ModelStore,
     private val settings: app.talkto.ui.settings.SettingsRepository? = null,
     private val cleanup: app.talkto.cleanup.CleanupService? = null,
+    private val sounds: app.talkto.speech.SoundTagger? = null,
 ) {
     /** The words of the last saved note as they were stored (after the word list and AI cleanup): what the overlay copies. */
     @Volatile var lastText: String = ""
@@ -115,6 +116,9 @@ class VoiceController @Inject constructor(
     private var segmenter = Segmenter()
     private val lock = Any()
     @Volatile private var liveFailed = false
+    /** Keeps laughs, coughs and other noise of the current recording from the speech model. None for the demo voice (and in tests that bring none). */
+    @Volatile private var gate: VoiceGate? = null
+    private fun newGate() = sounds?.takeUnless { engine.isDemo(modelNow()) }?.gate()
     /** How much speech this phone has heard in this recording and how long it took: says whether hearing it all again is quick. */
     @Volatile private var heardMs = 0L
     @Volatile private var spentMs = 0L
@@ -245,10 +249,11 @@ class VoiceController @Inject constructor(
         val r = Recorder({ level = it }, ::onChunk, sourceFactory())
         try { r.start() } catch (e: Exception) { failMicrophone(); return }
         recorder = r
+        val g = newGate(); gate = g
         _state.value = VoiceState.Recording(0)
         val id = model; val lang = language
         scope.launch { warm(id, lang) }
-        worker = scope.launch { for (e in events) handle(r, e) }
+        worker = scope.launch { for (e in events) handle(r, g, e) }
         ticker = scope.launch {
             var n = 0
             while (true) {
@@ -267,14 +272,15 @@ class VoiceController @Inject constructor(
         for (sp in spans) { finalsPending.update { it + 1 }; events.trySend(Event.Final(sp)) }
     }
 
-    private suspend fun handle(r: Recorder, e: Event) {
+    private suspend fun handle(r: Recorder, gate: VoiceGate?, e: Event) {
         when (e) {
-            is Event.Final -> { val g = generation; try { commit(r, e.span) } finally { if (g == generation) finalsPending.update { it - 1 } } }   // a discarded recording's late sentence must not count against the next one
+            is Event.Final -> { val g = generation; try { commit(r, gate, e.span) } finally { if (g == generation) finalsPending.update { it - 1 } } }   // a discarded recording's late sentence must not count against the next one
             Event.Partial -> {
                 partialQueued.set(false)
                 val open = synchronized(lock) { segmenter.openSpan() } ?: return
                 if (open.end - open.start < MIN_PARTIAL_BYTES) return
-                val text = runCatching { engine.transcribe(toFloats(r.slice(open.start, open.end)), modelNow(), langNow(), partial = true).text }.onSuccess { heard(true) }.onFailure { if (it !is kotlinx.coroutines.CancellationException) heard(false) }.getOrNull()?.trim()
+                val text = runCatching { gate.hear(open.start, open.end, r.size, r::slice, look = true) { engine.transcribe(it, modelNow(), langNow(), partial = true) } }.onSuccess { heard(true) }.onFailure { if (it !is kotlinx.coroutines.CancellationException) heard(false) }.getOrElse { return }?.text?.trim()
+                if (text == null) { inkHeard(open.end - UNSURE_BYTES); return }   // a laugh or a cough so far: its ink goes while you still make it
                 // Only show it if that sentence is still the one being spoken.
                 if (!text.isNullOrEmpty() && synchronized(lock) { segmenter.openSpan()?.start } == open.start) { _live.update { it.copy(partial = text) }; inkHeard(open.end) }
             }
@@ -282,13 +288,14 @@ class VoiceController @Inject constructor(
         }
     }
 
-    private suspend fun commit(r: Recorder, span: Span) {
+    private suspend fun commit(r: Recorder, gate: VoiceGate?, span: Span) {
         val pcm = r.slice(span.start, span.end)
         if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < Gain.NOISE_PEAK) { _live.update { it.copy(partial = "") }; inkHeard(span.end); return }
         try {
             val started = android.os.SystemClock.elapsedRealtime()
-            val res = engine.transcribe(toFloats(pcm), modelNow(), langNow())
+            val res = gate.hear(span.start, span.end, r.size, r::slice) { engine.transcribe(it, modelNow(), langNow()) }
             heard(true); inkHeard(span.end)
+            if (res == null) { _live.update { it.copy(partial = "") }; return }   // nobody spoke
             heardMs += Wav.durationMs(pcm.size); spentMs += android.os.SystemClock.elapsedRealtime() - started
             val words = dictations.words()
             val text = WordList.apply(res.text, words).replace(Regex("""\s+"""), " ").trim()
@@ -357,7 +364,8 @@ class VoiceController @Inject constructor(
 
     /** The engine's answer for [pcm], or null when it holds no speech worth hearing (too short or too quiet). */
     private suspend fun hear(pcm: ByteArray): TranscriptionResult? =
-        if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < Gain.NOISE_PEAK) null else engine.transcribe(toFloats(pcm), modelNow(), langNow())
+        if (Wav.durationMs(pcm.size) < MIN_SENTENCE_MS || AudioLevel.peak(pcm) < Gain.NOISE_PEAK) null
+        else newGate().hear(pcm) { engine.transcribe(it, modelNow(), langNow()) }
 
     /** Stops without keeping anything: no note, no history, no audio. */
     fun discard() {
@@ -378,8 +386,11 @@ class VoiceController @Inject constructor(
             synchronized(lock) { segmenter.finish() }?.let { finalsPending.update { n -> n + 1 }; events.trySend(Event.Final(it)) }
             val done = CompletableDeferred<Unit>()
             events.trySend(Event.Finish(done)); done.await(); events.close()
-            val result = try { finishLive(pcm, audio, target, from) } catch (e: Exception) { failed(e, pcm, audio, target, from) }
-            forgetModel(); _ink.value = Ink()
+            val result = try {
+                // no filter and no model is always right about a whisper: a recording without words stays in History, where it can be heard again
+                finishLive(pcm, audio, target, from).let { if (it is VoiceState.Failed && it.kind == Failure.Empty) kept(Failure.Empty, NO_WORDS, pcm, audio, target, from) else it }
+            } catch (e: Exception) { failed(e, pcm, audio, target, from) }
+            forgetModel(); _ink.value = Ink(); gate = null
             appendTo = null   // after the note is saved and before the result is shown: nothing can start in between, so a quick restart keeps its own target
             _state.value = result
         }
@@ -389,20 +400,23 @@ class VoiceController @Inject constructor(
      * The engine failed: the recording stays as a history row (status "failed", empty text) so it can be heard again from History even when the
      * screen that would offer a retry is not in front (the bubble, the keyboard).
      */
-    private suspend fun failed(e: Exception, pcm: ByteArray, audio: String?, target: Long?, from: Origin): VoiceState {
+    private suspend fun failed(e: Exception, pcm: ByteArray, audio: String?, target: Long?, from: Origin) =
+        kept(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, e.message ?: "The speech model failed.", pcm, audio, target, from)
+
+    private suspend fun kept(kind: Failure, why: String, pcm: ByteArray, audio: String?, target: Long?, from: Origin): VoiceState {
         val id = if (audio == null) 0L else runCatching {
-            dictations.insert(DictationRecord(0, Instant.now(), Wav.durationMs(pcm.size).toLong(), "", "", emptyList(), modelNow(), audio, 0, "failed", e.message ?: "The speech model failed.", null, from.key))
+            dictations.insert(DictationRecord(0, Instant.now(), Wav.durationMs(pcm.size).toLong(), "", "", emptyList(), modelNow(), audio, 0, "failed", why, null, from.key))
         }.getOrDefault(0L)
-        return VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audio, target, id)
+        return VoiceState.Failed(kind, audio, target, id)
     }
 
-    /** Hears a recording that failed in the engine again with [modelId] and saves it the way a normal one is saved. */
+    /** Hears a recording that failed in the engine, or had no words, again with [modelId] and saves it the way a normal one is saved. Asked for by hand, so all of it is heard. */
     suspend fun retryWith(audioPath: String, modelId: String, noteId: Long? = null, failedDictationId: Long = 0): VoiceState {
         _state.value = VoiceState.Transcribing
         model = modelId
         // a recording made for the Tasks page is heard again for the Tasks page, not turned into a note
         val from = if (failedDictationId != 0L && dictations.get(failedDictationId)?.origin == Origin.Tasks.key) Origin.Tasks else Origin.App
-        val result = try { process(Wav.pcmOf(files.resolve(audioPath).readBytes()), audioPath, noteId, from).also { if (it is VoiceState.Done && failedDictationId != 0L) dictations.delete(failedDictationId) } }
+        val result = try { process(Wav.pcmOf(files.resolve(audioPath).readBytes()), audioPath, noteId, from, null).let { if (it is VoiceState.Done && failedDictationId != 0L) dictations.delete(failedDictationId); if (it is VoiceState.Failed) it.copy(audioPath = audioPath, noteId = noteId, dictationId = failedDictationId) else it } }
         catch (e: Exception) { VoiceState.Failed(if (e is UnsupportedLanguageException) Failure.Language else Failure.Engine, audioPath, noteId, failedDictationId) }
         forgetModel()
         _state.value = result
@@ -423,11 +437,11 @@ class VoiceController @Inject constructor(
         val t = _live.value
         val head = t.head
         if (head != null) return finishEdited(pcm, audio, target, from, t, head)
-        if (liveFailed || t.isEmpty) return process(pcm, audio, target, from)
+        if (liveFailed || t.isEmpty) return process(pcm, audio, target, from, gate)
         // Live type already typed the sentences into another app: changing them now would leave two versions.
         if (from != Origin.LiveType && FinalPass.worthIt(langNow(), ModelCatalog.find(modelNow())?.tones == true, Wav.durationMs(pcm.size), t.segments.size, heardMs, spentMs)) {
             val started = System.currentTimeMillis()
-            val whole = try { engine.transcribe(toFloats(pcm), modelNow(), langNow()) } catch (e: Exception) { null }   // the live text is complete, so a failure here costs nothing
+            val whole = try { gate.hear(pcm) { engine.transcribe(it, modelNow(), langNow()) } } catch (e: Exception) { null }   // the live text is complete, so a failure here costs nothing
             if (whole != null && FinalPass.believe(t.noteText(), whole.text)) return saveHeard(pcm, whole, started, audio, target, from)
         }
         return persist(pcm, t.segments.joinToString(" ") { it.raw }, t.noteText(), t.noteEnrich(), t.segments.flatMap { it.tags }.distinct(), System.currentTimeMillis() - spentMs, audio, target, from)   // the time the model worked on these words while you spoke
@@ -455,10 +469,11 @@ class VoiceController @Inject constructor(
         return persist(pcm, t.segments.take(head.coversSegments).joinToString(" ") { it.raw }.let { h -> listOf(h, raw).filter { it.isNotBlank() }.joinToString(" ") }, tail, tailEnrich, tags, System.currentTimeMillis() - spentMs, audio, target, from, head, lost)
     }
 
-    internal suspend fun process(pcm: ByteArray, audio: String? = null, target: Long? = appendTo, from: Origin = origin): VoiceState {
+    internal suspend fun process(pcm: ByteArray, audio: String? = null, target: Long? = appendTo, from: Origin = origin, gate: VoiceGate? = newGate()): VoiceState {
         precheck(pcm)?.let { return it }
         val started = System.currentTimeMillis()
-        return saveHeard(pcm, engine.transcribe(toFloats(pcm), modelNow(), langNow()), started, audio, target, from)
+        val heard = gate.hear(pcm) { engine.transcribe(it, modelNow(), langNow()) } ?: return VoiceState.Failed(Failure.Empty)
+        return saveHeard(pcm, heard, started, audio, target, from)
     }
 
     private suspend fun saveHeard(pcm: ByteArray, result: TranscriptionResult, started: Long, audio: String?, target: Long?, from: Origin): VoiceState {
@@ -526,10 +541,6 @@ class VoiceController @Inject constructor(
         else n.copy(body = (n.body.trimEnd() + "\n" + text).trimStart(), bodyHtml = n.bodyHtml?.let { RichHtml.appendPlain(it, text) }, enrichText = enriched, tone = anchored)
     }
 
-    /** The samples as floats, with a quiet voice brought up first (see [Gain]): the saved recording itself is not changed. */
-    private fun toFloats(pcm: ByteArray): FloatArray =
-        Gain.apply(FloatArray(pcm.size / 2).also { f -> val b = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN); for (i in f.indices) f[i] = b.getShort(i * 2) / 32768f })
-
     companion object {
         /** Why a recording with [pick] cannot start, or null when it can. The keyboard asks the same question. */
         fun whyNot(pick: ModelStore.Pick, engine: SpeechEngine, store: ModelStore): VoiceState? = when {
@@ -544,6 +555,8 @@ class VoiceController @Inject constructor(
         private const val PARTIAL_EVERY = 16            // x 50 ms: a look at the open sentence every 0.8 s
         private const val MIN_PARTIAL_BYTES = Wav.BYTES_PER_SECOND * 6 / 10
         private const val MIN_SENTENCE_MS = 250
+        private const val UNSURE_BYTES = Wav.BYTES_PER_SECOND * 3 / 4   // of the newest sound the gate has not heard enough yet
+        internal const val NO_WORDS = "No words were heard. If you did speak, hear it again with another model."
         private const val LOST_TAIL = "The words after your edit could not be heard. The recording is kept."
     }
 }

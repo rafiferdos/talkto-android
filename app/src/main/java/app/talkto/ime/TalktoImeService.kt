@@ -101,6 +101,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var cleanup: app.talkto.cleanup.CleanupService
     @Inject lateinit var voice: app.talkto.voice.VoiceController
+    @Inject lateinit var sounds: app.talkto.speech.SoundTagger
 
     private val registry = LifecycleRegistry(this)
     private val saved = SavedStateRegistryController.create(this)
@@ -112,7 +113,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         /** Outlives this service: another keyboard is chosen while the last words are still being heard, and they belong in History all the same. */
         private val hearing = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
-    private var recorder: Recorder? = null
+    @Volatile private var recorder: Recorder? = null
     @Volatile private var level = 0f
 
     private enum class Phase { Idle, Listening, Transcribing, Done, Error }
@@ -196,10 +197,14 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         started = session
         try { r.start() } catch (e: Exception) { phase = Phase.Error; message = getString(R.string.voice_error_mic); return }
         recorder = r; pinned = pick.id; phase = Phase.Listening; message = ""
+        val g = if (engine.isDemo(pick.id)) null else sounds.gate()
+        gate = g
+        if (g != null) hearing.launch { while (recorder === r) { g.follow(r.size, r::slice); kotlinx.coroutines.delay(300) } }   // judged while you speak: nothing to wait for after Stop
     }
 
     @Volatile private var started = 0
     @Volatile private var pinned = ""
+    @Volatile private var gate: app.talkto.model.VoiceGate? = null
     /** The last result with each tone's colour behind its words, when the setting is on and the words were not rewritten; fields that keep no styling show plain text. */
     @Volatile private var typed: CharSequence? = null
     @Volatile private var lastRuns: List<app.talkto.model.ToneRun> = emptyList()
@@ -223,7 +228,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
 
     private fun stopAndType() {
         val r = recorder ?: return
-        val mine = started; val model = pinned.ifEmpty { store.active(settings.language) }   // the model chosen when recording started
+        val mine = started; val g = gate; val model = pinned.ifEmpty { store.active(settings.language) }   // the model chosen when recording started
         val hidden = inPassword || noHistory
         val target = currentInputEditorInfo?.packageName   // where the words are going, for the Smart cleanup style
         recorder = null
@@ -234,7 +239,7 @@ class TalktoImeService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 if (hidden || !cleanup.enabled) null
                 else cleanup.clean(spoken, app.talkto.model.CleanupStyles.kindOf(to), voiceNote = false, vocabulary = vocab).takeIf { it.error == null }?.text
             }
-            val done = dictation.run(pcm, model, settings.language, hidden, target)
+            val done = dictation.run(pcm, model, settings.language, hidden, target, g)
             val typedResult = when (done) {
                 is KeyboardDictation.Result.Failed -> {
                     fail(mine, done.kind.message())

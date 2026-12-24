@@ -4,6 +4,12 @@ Voice-first notes with fully local speech-to-text that also hears how you said i
 
 **Install:** download the APK from the latest GitHub release and open it on an ARM64 Android 10+ phone (allow "install unknown apps" for your browser). Take a set of models when talkto asks (Light is 0.5 GB, Everyday about 3.3 GB), then use the mic button. Speech needs a phone with ARMv8.2 dot-product and FP16 (most phones from 2019 on).
 
+## 1.1.4: laughs and coughs are not words
+- **Noise stays out while you record.** Laughs, coughs, sneezes, sighs and other sounds no longer turn into words, whichever speech model you use: in dictation, the voice keyboard and the Notetaker. Of 299 real ones, Parakeet v2 used to write words for 46 and now does for 12; Whisper Tiny went from 299 to 16.
+- **Whispers, quiet voices and slow speech are still heard.** How it was measured, and its limits: `docs/results/noise-eval.md`.
+- "Um", "hmm" and "ha ha ha" are left out of the text.
+- A recording in which no words were found stays in History, where it can be heard again.
+
 ## 1.1.3: safer dictation
 - **The app no longer closes while you talk.** In 1.1.0 to 1.1.2 this could happen when new words started on a new line, and the recording was lost.
 - **"Remind me" always sets a reminder** when you also say when; the writing model could lose it. Times written as words ("tomorrow at five PM") are understood. Noise no longer fills a note with "no, no, no".

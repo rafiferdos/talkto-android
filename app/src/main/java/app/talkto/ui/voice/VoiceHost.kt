@@ -131,11 +131,11 @@ fun VoiceHost(onOpenNote: (Long) -> Unit, onOpenModels: () -> Unit, modifier: Mo
             )
             is VoiceState.Failed -> {
                 var pick by remember { mutableStateOf(false) }
-                val retryable = s.kind == Failure.Engine && s.audioPath != null
+                val retryable = (s.kind == Failure.Engine || s.kind == Failure.Empty) && s.audioPath != null
                 Message(
                     stringResource(s.kind.message()),
                     stringResource(if (retryable) R.string.voice_try_model else if (s.kind == Failure.Language) R.string.voice_no_model_action else R.string.voice_dismiss),
-                    if (retryable) ({ pick = true }) else if (s.kind == Failure.Language) ({ vm.acknowledge(); onOpenModels() }) else vm::acknowledge, vm::acknowledge, autoDismiss = !retryable,
+                    if (retryable) ({ pick = true }) else if (s.kind == Failure.Language) ({ vm.acknowledge(); onOpenModels() }) else vm::acknowledge, vm::acknowledge, autoDismiss = !(retryable && (pick || s.kind == Failure.Engine)),
                 )
                 if (pick && s.audioPath != null) ModelPicker(vm.models(), { pick = false }) { vm.retry(s.audioPath, it, s.noteId, s.dictationId); pick = false }
             }
@@ -159,7 +159,7 @@ private fun ModelPicker(models: List<app.talkto.model.ModelInfo>, onDismiss: () 
 
 @Composable
 private fun Message(text: String, action: String, onAction: () -> Unit, onDismiss: () -> Unit, autoDismiss: Boolean = true) {
-    LaunchedEffect(text) { if (autoDismiss) { delay(6_000); onDismiss() } }
+    LaunchedEffect(text, autoDismiss) { if (autoDismiss) { delay(6_000); onDismiss() } }
     Surface(Modifier.fillMaxWidth().testTag("voice-message"), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.inverseSurface) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyMedium)

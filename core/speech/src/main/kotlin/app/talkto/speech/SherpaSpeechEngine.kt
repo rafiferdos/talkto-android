@@ -3,6 +3,7 @@ package app.talkto.speech
 import android.content.Context
 import app.talkto.model.HanText
 import app.talkto.model.EngineException
+import app.talkto.model.Fillers
 import app.talkto.model.ModelCatalog
 import app.talkto.model.Stuck
 import app.talkto.model.TranscriptionResult
@@ -127,7 +128,7 @@ class SherpaSpeechEngine(private val context: Context, private val store: ModelS
             stream.acceptWaveform(pcm, 16000)
             rec.decode(stream)
             val r = rec.getResult(stream)
-            val text = Stuck.cut(HanText.join(r.text.trim()))
+            val text = Stuck.cut(HanText.join(r.text.trim()).let { if (family == SherpaFamily.Whisper) Fillers.unlabel(it) else it })
             // SenseVoice is the one model here that also names the mood ("<|HAPPY|>"): it becomes the same [Tag] text Kitten writes.
             val tone = if (family == SherpaFamily.SenseVoice) senseVoiceTone(r.emotion) else null
             val enrich = if (tone != null && text.isNotEmpty()) "[$tone]$text[/$tone]" else text
@@ -253,7 +254,7 @@ class RoutingSpeechEngine(private val kitten: SpeechEngine, private val sherpa: 
     override suspend fun transcribe(pcm: FloatArray, modelId: String, language: String?, partial: Boolean): TranscriptionResult {
         // Kitten has no Bangla: say so, instead of quietly hearing English.
         if (language == "bn" && ModelCatalog.find(modelId)?.runner != "sherpa") throw UnsupportedLanguageException(modelId, language)
-        return route(modelId).transcribe(pcm, modelId, language, partial)
+        return Fillers.drop(route(modelId).transcribe(pcm, modelId, language, partial), ModelCatalog.find(modelId)?.takeIf { it.languageCount == 1 }?.langs ?: language)
     }
     override suspend fun prepare(modelId: String, language: String?) { if (language != "bn" || ModelCatalog.find(modelId)?.runner == "sherpa") route(modelId).prepare(modelId, language) }
     override fun isDemo(modelId: String) = engineFor(modelId).isDemo(modelId)

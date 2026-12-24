@@ -16,6 +16,7 @@ import app.talkto.model.ModelCatalog
 import app.talkto.model.ModelInfo
 import app.talkto.model.Wav
 import app.talkto.model.WordList
+import app.talkto.model.hear
 import app.talkto.speech.MicDevices
 import app.talkto.speech.MicSource
 import app.talkto.speech.ModelStore
@@ -46,6 +47,7 @@ class Refiner @Inject constructor(
     val cleanup: CleanupService,
     private val settings: SettingsRepository,
     @ApplicationContext private val context: Context,
+    private val sounds: app.talkto.speech.SoundTagger? = null,
 ) {
     /** The microphone for dictating an instruction; tests swap in a pretend one. */
     var micSource: () -> PcmSource = { MicSource(MicDevices.find(context, settings.micDeviceId), settings.micBoost) }
@@ -108,8 +110,9 @@ class Refiner @Inject constructor(
         val pick = store.resolve(settings.language)
         // the demo engine (emulator) needs no model; anywhere else nothing chosen, a deleted pick or a language no downloaded model hears is an error
         val model = pick.id.ifEmpty { if (engine.isDemo("")) "" else error(if ((pick as? app.talkto.speech.ModelStore.Pick.None)?.reason == app.talkto.speech.ModelStore.Pick.Reason.Language) "No downloaded speech model hears this language." else "No speech model is chosen. Pick one on the Models page.") }
-        val samples = Wav.parse(Wav.toWavBytes(pcm)).samples
-        val text = WordList.apply(engine.transcribe(Gain.apply(samples), model, settings.language).text, dictations.words()).replace(Regex("""\s+"""), " ").trim()
+        val gate = sounds?.takeUnless { engine.isDemo(model) }?.gate()
+        val heard = checkNotNull(gate.hear(pcm) { engine.transcribe(it, model, settings.language) }) { "Nothing was heard." }
+        val text = WordList.apply(heard.text, dictations.words()).replace(Regex("""\s+"""), " ").trim()
         check(text.isNotEmpty()) { "Nothing was heard." }
         text
     }

@@ -38,9 +38,11 @@ class RealModelTest {
 
     @After fun putBack() { store.selected = selected; store.autoProfile = profile; settings.language = language; fx.close() }
 
-    /** The clips one after another at the speed of a voice, a second of quiet after each, then quiet. */
-    private inner class Clips(names: List<String>) : PcmSource {
-        private val pcm = names.map { fx.context.assets.open("fixtures/$it.wav").use { s -> s.readBytes() }.drop(Wav.HEADER_SIZE).toByteArray() + ByteArray(Wav.BYTES_PER_SECOND) }.reduce { a, b -> a + b }
+    /** The clips one after another, a second of quiet after each. */
+    private fun clips(names: List<String>) = names.map { fx.context.assets.open("fixtures/$it.wav").use { s -> s.readBytes() }.drop(Wav.HEADER_SIZE).toByteArray() + ByteArray(Wav.BYTES_PER_SECOND) }.reduce { a, b -> a + b }
+
+    /** [pcm] at the speed of a voice, then quiet. */
+    private class Clips(private val pcm: ByteArray) : PcmSource {
         @Volatile private var at = 0
         val done get() = at >= pcm.size
         override fun start() { at = 0 }
@@ -53,7 +55,7 @@ class RealModelTest {
         override fun stop() = Unit
     }
 
-    private fun hear(model: String, lang: String, clips: List<String>, engine: SpeechEngine, twice: Boolean): String = runBlocking {
+    private fun hear(model: String, lang: String, names: List<String>, engine: SpeechEngine, twice: Boolean): String = runBlocking {
         assumeTrue("$model is not downloaded here", store.isInstalled(model))
         store.choose(model, bangla = lang == "bn"); settings.language = lang
         var last = 0
@@ -63,7 +65,7 @@ class RealModelTest {
                 return engine.transcribe(pcm, modelId, language, partial).also { if (!partial) last = pcm.size }
             }
         }
-        val source = Clips(clips)
+        val source = Clips(clips(names))
         val c = VoiceController(fx.context, fx.repo, dict, fx.files, spy, store, settings).also { it.sourceFactory = { source } }
         c.beginRecording()
         withTimeout(60_000) { while (!source.done) delay(50) }
@@ -86,6 +88,28 @@ class RealModelTest {
     @Test fun parakeet_hears_the_whole_clip_again_after_stop() {
         val text = hear("parakeet-v2", "en", listOf("tts-10s", "tts-10s"), SherpaSpeechEngine(fx.context, store), twice = true)
         assertTrue(text, text.split(" ").size > 20)
+    }
+
+    /**
+     * A recording of your own with laughs and coughs in it (live.wav in the app's external files folder), spoken into the app with and without the voice gate. What was on
+     * screen while it ran is in the log; words without the gate and none with it are noise.
+     */
+    @Test fun a_recording_with_noises_is_written_without_them() = runBlocking {
+        val file = java.io.File(fx.context.getExternalFilesDir(null), "live.wav")
+        assumeTrue(file.canRead() && store.isInstalled("parakeet-v2"))
+        store.choose("parakeet-v2", bangla = false); settings.language = "en"
+        val engine = SherpaSpeechEngine(fx.context, store)
+        for (sounds in listOf(null, app.talkto.speech.SoundTagger(fx.context))) {
+            val source = Clips(file.readBytes().drop(Wav.HEADER_SIZE).toByteArray())
+            val c = VoiceController(fx.context, fx.repo, dict, fx.files, engine, store, settings, sounds = sounds).also { it.sourceFactory = { source } }
+            c.beginRecording()
+            val seen = LinkedHashSet<String>(); val t = System.currentTimeMillis()
+            while (!source.done) { c.live.value.let { (it.noteText() + " | " + it.partial).trim() }.takeIf { it != "|" && it !in seen }?.let { seen += it; Log.i("RealModel", "gate ${sounds != null} ${System.currentTimeMillis() - t} ms: ...${it.takeLast(110)}") }; delay(40) }
+            val stop = System.currentTimeMillis(); c.stop()
+            withTimeout(30_000) { c.state.first { it is VoiceState.Done || it is VoiceState.Failed } }
+            Log.i("RealModel", "gate ${sounds != null} SAVED after ${System.currentTimeMillis() - stop} ms: ${c.lastText}")
+        }
+        engine.unload()
     }
 
     @Test fun the_keyboard_writes_with_the_real_model_too() = runBlocking {

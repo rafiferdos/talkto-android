@@ -26,6 +26,8 @@ object SpeechModule {
 
     @Provides @Singleton fun modelStore(@ApplicationContext c: Context) = ModelStore(c)
 
+    @Provides @Singleton fun sounds(@ApplicationContext c: Context) = app.talkto.speech.SoundTagger(c)
+
     @Provides @Singleton fun measuring(@ApplicationContext c: Context, store: ModelStore, engine: SpeechEngine) = app.talkto.speech.ModelMeasuring(c, store, engine)
 
     /**

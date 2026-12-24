@@ -5,8 +5,6 @@ import app.talkto.model.Wav
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * Records hours of 16 kHz mono sound straight into a WAV file, on its own thread. What was read is in the file at once, so an app that dies loses
@@ -76,12 +74,12 @@ object WavDisk {
     private fun at(ms: Long) = Wav.HEADER_SIZE + ms * Wav.SAMPLE_RATE / 1000 * 2
 
     /** The samples from [fromMs] to [toMs], as far as the file goes. */
-    fun read(file: File, fromMs: Long, toMs: Long): FloatArray = RandomAccessFile(file, "r").use { f ->
+    fun read(file: File, fromMs: Long, toMs: Long): FloatArray = Wav.floats(bytes(file, fromMs, toMs))
+
+    /** The same as the file holds them. */
+    fun bytes(file: File, fromMs: Long, toMs: Long): ByteArray = RandomAccessFile(file, "r").use { f ->
         val from = at(fromMs).coerceAtMost(f.length()); val n = ((minOf(at(toMs), f.length()) - from) / 2).toInt().coerceAtLeast(0)
-        val raw = ByteArray(n * 2)
-        f.seek(from); f.readFully(raw)
-        val b = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
-        FloatArray(n) { b.getShort(it * 2) / 32768f }
+        ByteArray(n * 2).also { f.seek(from); f.readFully(it) }
     }
 
     /** How loud each tenth of a second is. */
