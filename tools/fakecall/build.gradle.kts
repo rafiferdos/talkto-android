@@ -1,5 +1,5 @@
 // Test tool only, never shipped: a second app that behaves like WhatsApp during a call, so meeting detection and recording can be tested without a real call.
-plugins { alias(libs.plugins.android.application) }
+plugins { alias(libs.plugins.android.application); alias(libs.plugins.kotlin.android) }
 
 kotlin { jvmToolchain(17) }
 
