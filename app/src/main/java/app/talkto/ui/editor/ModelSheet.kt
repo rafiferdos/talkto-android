@@ -77,7 +77,7 @@ internal fun MiniSpine(modifier: Modifier = Modifier) {
 @Composable
 internal fun ModelChip(modelId: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val info = ModelCatalog.find(modelId)
-    val label = info?.name ?: modelId ?: stringResource(R.string.editor_model_unknown)
+    val label = info?.name ?: modelId?.ifEmpty { null } ?: stringResource(R.string.editor_model_unknown)
     val change = stringResource(R.string.editor_model_change)
     Box(modifier.defaultMinSize(minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = change, onClick = onClick).testTag("editor-model-chip"), contentAlignment = Alignment.CenterStart) {
         Row(
