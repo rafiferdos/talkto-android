@@ -32,7 +32,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 1.6 Colours, type, words, motion | done | |
 | 1.7 Ways into the app | done; tap-to-recording against 1.1.4 is measured in 1.14 (perf builds) | |
 | 1.8 The old pages in the new window | done | |
-| 1.9 The Home bridge | | |
+| 1.9 The Home bridge | done; the 500-note timing is taken in 1.11, when a page listens | |
 | 1.10 The orb and the transitions | | |
 | 1.11 Home | | |
 | 1.12 The recording card | | |
@@ -103,6 +103,8 @@ Nothing yet.
 - Task 8: added `Voice.current()` (a page that listens late would miss a recording begun by the tile), first run uses `router.replace`, home uses `dismissTo`, and Back from a page with nothing under it closes the app. Cost if wrong: small.
 - Task 8, a bug found: an old page was composed again after `dispose()` and its Back handler then took every later Back. `ComposePart.dispose` empties the content first; `OldPagesRnTest.back_still_works_after_several_old_pages` failed without the fix and passes with it.
 - The placeholder Home has a button per page (`go-*`, `new-text`) until task 11 replaces it. Cost if wrong: none.
+- Task 9: the time from `page()` to the JavaScript listener is measured with the real Home in task 11; nothing listens before that. Cost if wrong: a slow page is found two tasks later.
+- Security review after tasks 7 and 8, both fixed with a test that failed first: an intent replayed from Recents is ignored, and `+native-intent.ts` sends every outside link to Home. Cost if wrong: none.
 
 ## Log
 

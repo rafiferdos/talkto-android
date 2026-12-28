@@ -111,9 +111,16 @@ class HomeViewModel @Inject constructor(
 
     private fun selectedNotes(): List<Note> = state.value.let { s -> (s.pinned + s.others).filter { it.id in s.selected } }
 
+    private fun only(id: Long) = state.value.let { s -> (s.pinned + s.others).filter { it.id == id } }
+    /** A swipe on one card: the same actions, without selecting it first. */
+    fun pin(id: Long) = pin(only(id))
+    fun archive(id: Long) = archive(only(id))
+    fun trash(id: Long) = trash(only(id))
+
     /** Pins them all, or unpins them all when every one is already pinned. */
-    fun pinSelected() = launch {
-        val sel = selectedNotes()
+    fun pinSelected() = pin(selectedNotes())
+
+    private fun pin(sel: List<Note>) = launch {
         val pin = !sel.all { it.pinned }
         sel.forEach { notes.setPinned(it.id, pin) }
         clearSelection()
@@ -125,8 +132,9 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Archives them (or unarchives, in the Archive view). Undoable. */
-    fun archiveSelected() = launch {
-        val sel = selectedNotes()
+    fun archiveSelected() = archive(selectedNotes())
+
+    private fun archive(sel: List<Note>) = launch {
         val unarchive = state.value.section == Section.Archive
         val before = sel.map { Prev(it.id, it.pinned, it.archived) }
         sel.forEach { notes.setArchived(it.id, !unarchive) }
@@ -135,8 +143,9 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Moves them to the trash. Undoable: a pinned or archived note comes back pinned or archived. */
-    fun trashSelected() = launch {
-        val sel = selectedNotes()
+    fun trashSelected() = trash(selectedNotes())
+
+    private fun trash(sel: List<Note>) = launch {
         val before = sel.map { Prev(it.id, it.pinned, it.archived) }
         sel.forEach { notes.trash(it.id) }
         clearSelection()

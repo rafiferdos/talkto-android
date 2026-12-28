@@ -10,6 +10,6 @@ export type Snack = { id: number; kind: 'Archived' | 'Unarchived' | 'Trashed' | 
 export type Act = 'none' | 'all' | 'pin' | 'archive' | 'trash' | 'restore' | 'forever' | 'copy' | 'duplicate' | 'emptyTrash';
 declare class HomeNative extends NativeModule<{ state(p: HomePage): void; snack(s: Snack): void }> {
   open(): Promise<void>; section(s: HomePage['section']): Promise<void>; label(name: string): Promise<void>; compact(): Promise<void>;
-  select(id: number): Promise<void>; act(what: Act): Promise<void>; colour(name: string): Promise<void>; undo(id: number): Promise<void>; clip(path: string): Promise<{ bars: number[]; seconds: number } | null>;
+  select(id: number): Promise<void>; one(id: number, what: 'pin' | 'archive' | 'trash'): Promise<void>; act(what: Act): Promise<void>; colour(name: string): Promise<void>; undo(id: number): Promise<void>; clip(path: string): Promise<{ bars: number[]; seconds: number } | null>;
 }
 export const Home = requireNativeModule<HomeNative>('TalktoHome');
