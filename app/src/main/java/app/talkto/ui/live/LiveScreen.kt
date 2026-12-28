@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -34,22 +33,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import app.talkto.design.LocalReducedMotion
 import app.talkto.model.ToneAnchor
-import app.talkto.model.ToneSpan
-import app.talkto.ui.editor.paintEmoji
-import app.talkto.ui.editor.paintTone
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -98,6 +87,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
+import app.talkto.rn.EditField
+import app.talkto.rn.ToneHint
+import app.talkto.rn.fadeEdges
 import app.talkto.design.GradientWaves
 import app.talkto.design.TalktoOrb
 import app.talkto.design.ToneSentences
@@ -318,46 +310,12 @@ fun LiveContent(
     )
 }
 
-/** The finished text as an editable field, with each tone as an underlay (a caret on a solid block would lose its contrast). */
-@Composable
-private fun EditField(state: TextFieldState, spans: List<ToneSpan>, textSp: Float, modifier: Modifier) {
-    var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    val px = with(androidx.compose.ui.platform.LocalDensity.current) { textSp.sp.toPx() }
-    Box(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
-        BasicTextField(
-            state,
-            Modifier.fillMaxWidth().focusRequester(focus).testTag("live-edit-field").drawWithContent {
-                val l = layout?.invoke()
-                if (l != null && spans.isNotEmpty()) paintTone(l, spans, 1f, px)
-                drawContent()
-                if (l != null && spans.isNotEmpty()) paintEmoji(l, spans, 1f, px, measurer)
-            },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Paper, fontSize = textSp.sp, lineHeight = (textSp * 1.42f).sp, fontWeight = FontWeight.Medium),
-            cursorBrush = SolidColor(Paper),
-            onTextLayout = { get -> layout = get },
-        )
-    }
-}
-
 @Composable
 private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(
         onClick, Modifier.size(56.dp).testTag(tag), enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White.copy(alpha = 0.10f), contentColor = Paper, disabledContainerColor = Color.White.copy(alpha = 0.05f), disabledContentColor = Paper.copy(alpha = 0.35f)),
     ) { Icon(icon, label) }
-}
-
-@Composable
-private fun ToneHint(onModels: () -> Unit) {
-    Surface(Modifier.padding(top = 20.dp), shape = MaterialTheme.shapes.medium, color = Color.White.copy(alpha = 0.10f)) {
-        Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.live_tone_hint), Modifier.weight(1f, fill = false).padding(vertical = 8.dp), color = Paper.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-            TextButton(onModels) { Text(stringResource(R.string.live_tone_action), color = Color(0xFF8FD3FF)) }
-        }
-    }
 }
 
 /** The page is always dark: its status bar icons must be light whatever the app theme is. */
@@ -374,16 +332,6 @@ private fun LightIconsOnDarkPage() {
         onDispose { if (before != null) controller.isAppearanceLightStatusBars = before; view.keepScreenOn = false }
     }
 }
-
-/** Fades the top and bottom edge of a scrolling area to transparent, so text does not end in a hard line. */
-private fun Modifier.fadeEdges(height: androidx.compose.ui.unit.Dp): Modifier = this
-    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val h = height.toPx().coerceAtMost(size.height / 2)
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = h), size = androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-    }
 
 private fun nextSize(now: Float): Float = listOf(32f, 44f, 56f, 64f).firstOrNull { it > now + 1f } ?: 32f
 

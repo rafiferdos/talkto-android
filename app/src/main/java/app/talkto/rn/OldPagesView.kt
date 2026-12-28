@@ -5,6 +5,8 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import android.content.Context
 import app.talkto.voice.VoiceController
+import app.talkto.speech.SpeechEngine
+import app.talkto.design.ThemeMode
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,17 +38,17 @@ import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 
 @EntryPoint @InstallIn(SingletonComponent::class)
-interface ComposeDeps { fun settings(): SettingsRepository; fun files(): FileStore; fun voice(): VoiceController }
+interface ComposeDeps { fun settings(): SettingsRepository; fun files(): FileStore; fun voice(): VoiceController; fun engine(): SpeechEngine }
 
 internal fun ComposePart.deps() = EntryPointAccessors.fromApplication(context.applicationContext, ComposeDeps::class.java)
 
 /** The theme, fonts and settings the Compose pages had around them, for a Compose view that stands alone in a React Native page. */
 @Composable
-internal fun ComposePart.Dressed(content: @Composable () -> Unit) {
+internal fun ComposePart.Dressed(dark: Boolean = false, content: @Composable () -> Unit) {
     val deps = remember { deps() }; val s = deps.settings()
     val theme by s.theme.collectAsStateWithLifecycle(); val orb by s.orb.collectAsStateWithLifecycle(); val style by s.orbStyle.collectAsStateWithLifecycle()
     val palette by s.palette.collectAsStateWithLifecycle(); val tones by s.toneTheme.collectAsStateWithLifecycle()
-    TalktoTheme(theme) {
+    TalktoTheme(if (dark) theme.copy(mode = ThemeMode.Dark) else theme) {
         CompositionLocalProvider(LocalFileStore provides deps.files(), LocalOrbPrefs provides orb, LocalOrbStyle provides style, LocalOrbPalette provides OrbLook.paletteOf(palette), LocalToneTheme provides tones, content = content)
     }
 }
