@@ -10,6 +10,7 @@ import { Home, type HomePage, type Row } from '../bridge/home';
 import { useLook } from '../design/look';
 import { move, useReduced } from '../design/motion';
 import { radius, space } from '../design/tokens';
+import { Shell } from '../bridge/shell';
 import { open, routes } from '../nav';
 import { fmt, P, plural, S } from '../strings';
 import { Dock } from '../ui/Dock';
@@ -39,6 +40,9 @@ export default function HomeScreen() {
     Home.open();
     return () => s.remove();
   }, []);
+
+  const empty = !!page?.loaded && !page.sections.length;
+  useEffect(() => { if (empty) void Shell.fullyDrawn(); }, [empty]);   // a list with nothing in it never says it has loaded
 
   const drawer = useRef<DrawerLayoutMethods>(null); const [drawn, setDrawn] = useState(false);
   const closeDrawer = () => { drawer.current?.closeDrawer(); setDrawn(false); };
@@ -104,7 +108,7 @@ export default function HomeScreen() {
                 </View>}
             </View>
             {page?.loaded && <View testID="notes-grid" collapsable={false} style={{ flex: 1 }}>
-              <FlashList ref={list} data={items} keyExtractor={(i) => ('row' in i ? String(i.row.id) : i.key)} getItemType={(i) => ('row' in i ? 'row' : 'head')} stickyHeaderIndices={heads}
+              <FlashList ref={list} onLoad={() => void Shell.fullyDrawn()} data={items} keyExtractor={(i) => ('row' in i ? String(i.row.id) : i.key)} getItemType={(i) => ('row' in i ? 'row' : 'head')} stickyHeaderIndices={heads}
                 maintainVisibleContentPosition={{ disabled: true }} onScroll={scrolled} scrollEventThrottle={16} extraData={`${page.selected.join()} ${page.compact}`}
                 contentContainerStyle={{ paddingBottom: (docked ? dock : insets.bottom) + space.xl }}
                 ListHeaderComponent={<View style={{ paddingHorizontal: space.xxl, paddingBottom: space.s }}>

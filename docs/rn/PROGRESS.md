@@ -2,12 +2,12 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 1 running (the user said yes on 2026-12-28). **Next:** the first task below without a tick.
+**Now:** phase 1 closed on 2026-12-29 with three items failed (see its report below); phase 2 next, as the user asked.
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
 | Plan | `main` | written 2026-12-28, approved 2026-12-28 | |
-| 1 Foundation | `rn/phase-1` | running | |
+| 1 Foundation | `rn/phase-1` | built and tested on the emulator; failed: no phone test, start time, memory | `v2.0.0-p1` |
 | 2 Core flows | `rn/phase-2` | not started | |
 | 3 The rest | `rn/phase-3` | not started | |
 
@@ -37,7 +37,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 1.11 Home | done; the screenshots are with the user ("is this the direction?"), the answer goes under "What the user said" and is done before 1.14 | The new Home |
 | 1.12 The recording card | done | What a recording is doing, on every new page |
 | 1.13 Reanimated 4.9? | no: it does not build | Reanimated 4.9: measured, and the decision |
-| 1.14 Close phase 1 | | |
+| 1.14 Close phase 1 | done, but step 6 (phone) not run and two targets of step 7 missed; no answer about the look yet | see the report |
 | 2.1 Live words | | |
 | 2.2 The recording page | | |
 | 2.3 Nothing is lost | | |
@@ -111,10 +111,40 @@ Filled in while the pages are ported. An old screen test is deleted only when ev
 | HomeBarTest | the toolbar has room for everything on any screen | `the_dock_has_room_for_everything_on_a_small_and_a_wide_screen` |
 | HomeBarTest | the badge counts what the tasks page shows for today | `the_badge_counts_what_the_tasks_page_shows_for_today` |
 
+## Phase 1 report (2026-12-29)
+
+| | Result |
+|---|---|
+| Build (debug, release), APK size | both build; release 164.6 MiB (172.6 MB) against 156 MB for 1.1.4, arm64 only, signed with the same key |
+| JVM tests, jest tests, app tests: passed / failed / skipped | JVM: core:model and core:designsystem pass; jest 169 / 0 / 0; app 396 / 0 (393 together, `WithoutReactTest` 3 alone; the React Native classes run again after the last change); types and strings check pass |
+| Upgrade test: emulator debug, emulator release, phone | debug: seed, remember, install, compare ok, and the way back to 1.1.4 ok; release (both signed, by hand): three notes, Plum theme, reminder alarm and tasks widget kept; phone: not run |
+| Installed on (device, Android version) | emulator API 36 (x86_64) only |
+| Numbers against 1.1.4 | table below |
+| **Works** (seen running on the emulator) | Home (cards, sections, drawer, selection, Undo), the orb to the live page, the recording card and its messages, a note growing from its card, every old page from the drawer and the dock, update from 1.1.4 |
+| **Failed** | list on screen 2.1 times 1.1.4 (target 1.3); memory on Home 214 MB more (target 200); no phone test: the K50i was not visible over USB |
+| **Not tested** (and why) | any phone: real speech model, keyboard in another app, floating orb, tile on a lock screen, share, meeting with the best writing model, frames and memory on a real GPU |
+
+Emulator, API 36, 128 notes, both release builds measured on 2026-12-29 one after the other (`measurements.jsonl`: `1.1.4-b`, `p1`):
+
+| | 1.1.4 | 2.0.0-p1 | Target | Result |
+|---|---|---|---|---|
+| First frame, cold | 416 ms | 274 ms | | |
+| List on screen, cold | 505 ms (338 the day before) | 1045 ms | at most 1.3 times | **missed** |
+| Memory on Home (PSS) | 45 MB | 259 MB | at most 200 MB more | **missed** (214 more) |
+| Late frames scrolling | 2.29 % | 0.45 % | at most 1 point more | met |
+| Median frame time | 17 ms | 23 ms | | slower |
+| Orb tap to recording (8 runs) | 30 ms (29..34) | 34 ms (32..49) | not slower | 4 ms slower |
+| Recording to first words, demo voice | 1121 ms | 1124 ms | not slower | met |
+| Tile tap to recording (8 runs) | 375 ms | 183 ms | not slower | met |
+
+Why the list is late: of about 1.2 s from process start to list in one timed run, loading the JavaScript took 0.4 s after React Native was ready, waiting for the notes 0.2 s, drawing the list 0.35 s. One try: without the HeroUI provider (no page uses it yet) the list came at 1289 ms, so it is not the cause; the provider stays.
+
+Old pages still in use after this phase: search, live page, editor, labels, tasks, settings, models, dictations, word list, Notetaker, first run. The app is complete with them.
+
 ## Open
 
 - Baseline on a phone: not measured. The X200 had the measuring build installed but the user was using the phone.
-- For the user: is about 190 MB more memory with the window open acceptable (`PLAN.md` section 8)? To be decided with the phone numbers of phase 1.
+- For the user: is about 210 MB more memory with the window open, and a list about half a second later at a cold start, acceptable (`PLAN.md` section 8)? Phone numbers still missing.
 
 ## What the user said about the look
 
@@ -153,6 +183,7 @@ Nothing yet.
 
 ## Log
 
+- 2026-12-29: phase 1 closed; the phone step and two speed/memory targets failed, see its report. Release builds had carried x86_64 libraries (fixed in `build.ps1`, which now fails if it happens), and Home never called `reportFullyDrawn` (added).
 - 2026-12-28: plan written. Trial build in a throwaway copy outside the repo; results in `PLAN.md`, section 3. On the emulator: speech with the demo voice, the native editor, an old page, and an update from 1.1.4 with all data equal. Measured there: list on screen 857 ms against 658 ms, memory on Home about 240 MB against 50 MB.
 - 2026-12-28: tasks 0 to 5. 684 JVM tests pass on Gradle 9.6.1. On the emulator the button records, words arrive, Stop saves a note. Real model on a phone: not tested yet.
 - 2026-12-28: tasks 6 to 8. On the emulator: LaunchRnTest 6, WithoutReactTest 3, OldPagesRnTest 2 pass; the quick tile, every old page, a dialog, the picture picker, a live theme change and a true first start checked by hand.

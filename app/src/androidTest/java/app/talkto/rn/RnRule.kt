@@ -31,6 +31,7 @@ class RnRule : ExternalResource() {
         Configurator.getInstance().waitForIdleTimeout = 0   // a moving orb is never idle, and every look would wait ten seconds for it
         device.executeShellCommand("settings put global hide_error_dialogs 1")   // the emulator's own services crash now and then, and their dialog would cover the app
         for (p in listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)) device.executeShellCommand("pm grant ${app.packageName} $p")
+        deps.settings().onboarded = true   // on a fresh install the first-run page would stand in front of everything
     }
 
     fun open(intent: Intent = Intent(app, MainActivity::class.java)) { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); see("home", 30_000) }
