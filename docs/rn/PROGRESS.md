@@ -2,12 +2,12 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** plan written, nothing started. **Next:** phase 1, task 0.
+**Now:** phase 1 running (the user said yes on 2026-12-28). **Next:** the first task below without a tick.
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
-| Plan | `main` | written 2026-12-28, waits for the user's yes | |
-| 1 Foundation | `rn/phase-1` | not started | |
+| Plan | `main` | written 2026-12-28, approved 2026-12-28 | |
+| 1 Foundation | `rn/phase-1` | running | |
 | 2 Core flows | `rn/phase-2` | not started | |
 | 3 The rest | `rn/phase-3` | not started | |
 
@@ -23,7 +23,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 
 | Task | State | Commit |
 |---|---|---|
-| 1.0 Branch and safety copies | | |
+| 1.0 Branch and safety copies | done | 5ae0905 |
 | 1.1 Measure the old app | | |
 | 1.2 The upgrade test | | |
 | 1.3 The older build tools | | |
@@ -65,12 +65,13 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 
 ## Baseline (1.1.4)
 
-Not measured yet (phase 1, task 1).
+Taken 2026-12-28 with `scripts/rn/measure.ps1` (raw lines in `measurements.jsonl`), release-like build (`-Pperf -PminifyDebug`), 10 cold starts, middle value.
 
 | Device | First frame | List on screen | Memory on Home | Only the orb | Within 8 ms | Late | Orb to recording | Recording to words | Words to screen | Tile to recording |
 |---|---|---|---|---|---|---|---|---|---|---|
+| Emulator API 36, 128 notes | 290 ms | 338 ms | 47 MB | not measured (emulator has no orb permission) | 0 % (p50 17 ms, p95 31 ms) | 1.39 % | not measured (demo voice) | not measured (demo voice) | not measured (demo voice) | not measured (demo voice) |
 
-Release certificate SHA-256 of 1.1.4:
+Release certificate SHA-256 of 1.1.4: `9f45026b530d213e53177f4856b1db218e61c958ef4d62a2aab60c8edc107fc0`
 
 ## Old tests and their new ones
 
@@ -86,6 +87,13 @@ Filled in while the pages are ported. An old screen test is deleted only when ev
 ## What the user said about the look
 
 Nothing yet.
+
+## Rulings made while running
+
+- This file is the progress ledger of the executing-plans skill (no second ledger under `.superpowers/`). Cost if wrong: none.
+- `docs/rn/` was untracked on `main`; it is committed first on `rn/phase-1`. Cost if wrong: the plan is on the branch, not on `main`, until merged.
+- Upgrade test, task 2 step 4: with the same APK `compare` stops at the version check, so `version.txt` was set to 1 for the proof. It then named the changed file. Cost if wrong: none.
+- Task 2 `seed` run four times stops at the word list in runs 2 to 4, after it has written the notes: 128 notes, tasks and meeting once. Cost if wrong: none for measuring.
 
 ## Log
 
