@@ -66,7 +66,7 @@ internal fun applyFormat(s: RichTextState, what: String, value: Any?) {
         "code" -> s.toggleCodeSpan()
         "bullets" -> s.toggleUnorderedList()
         "numbers" -> s.toggleOrderedList()
-        "link" -> applyLink(s, value as String)
+        "link" -> if (value is String) applyLink(s, value) else s.removeLink()
         "clear" -> clearAll(s)
         else -> error(what)
     }

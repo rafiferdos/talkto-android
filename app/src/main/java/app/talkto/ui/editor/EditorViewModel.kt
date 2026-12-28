@@ -207,6 +207,14 @@ class EditorViewModel @Inject constructor(
         s.copy(items = rest + item.copy(checked = !item.checked))
     }
 
+    /** An open item dragged to [to], its place among the open ones; the completed ones keep their order after them. */
+    fun moveItem(key: Long, to: Int) = change { s ->
+        val item = s.items.firstOrNull { it.key == key && !it.checked } ?: return@change s
+        val open = s.items.filter { !it.checked && it.key != key }.toMutableList()
+        open.add(to.coerceIn(0, open.size), item)
+        s.copy(items = open + s.items.filter { it.checked })
+    }
+
     /** Enter in a row: a new empty row right after it, which takes the focus. */
     fun addItemAfter(key: Long?) = change { s ->
         val k = nextKey++

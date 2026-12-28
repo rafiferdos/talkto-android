@@ -53,7 +53,7 @@ internal fun Color.hex() = if (this == Color.Unspecified) null else "#%06X".form
 @OptIn(ExperimentalComposeUiApi::class)
 class NoteBodyView(context: Context, appContext: AppContext) : ComposePart(context, appContext) {
     var html by mutableStateOf<String?>(null); var body by mutableStateOf(""); var rev by mutableStateOf(0); var enrich by mutableStateOf<String?>(null)
-    var lens by mutableStateOf(false); var readOnly by mutableStateOf(false); var hint by mutableStateOf(""); var top by mutableStateOf(0f)
+    var lens by mutableStateOf(false); var readOnly by mutableStateOf(false); var hint by mutableStateOf(""); var clear by mutableStateOf(0f)
     /** Set once the page has given the words: before that the editor must not take an empty text for the note's. */
     var loaded by mutableStateOf(false)
     val onWords by EventDispatcher()
@@ -78,7 +78,7 @@ class NoteBodyView(context: Context, appContext: AppContext) : ComposePart(conte
                 LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { onScroll(mapOf("y" to with(density) { it.toDp().value })) } }
                 // a tap under the last word puts the cursor at the end
                 Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.pointerInput(Unit) { detectTapGestures { focusEnd() } }.verticalScroll(scroll)) {
-                    RichBody(state, hint, scheme.onSurface, scheme.onSurfaceVariant, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = top.dp).heightIn(min = 160.dp), readOnly = readOnly, spans = spans, lens = lens, focus = focus)
+                    RichBody(state, hint, scheme.onSurface, scheme.onSurfaceVariant, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = clear.dp).heightIn(min = 160.dp), readOnly = readOnly, spans = spans, lens = lens, focus = focus)
                 }
             }
         }
@@ -103,7 +103,7 @@ class NoteBodyView(context: Context, appContext: AppContext) : ComposePart(conte
     private fun formatOf(s: RichTextState): Map<String, Any?> {
         val c = s.currentSpanStyle
         return mapOf(
-            "undo" to s.history.canUndo, "redo" to s.history.canRedo,
+            "selected" to !s.selection.collapsed, "undo" to s.history.canUndo, "redo" to s.history.canRedo,
             "bold" to (c.fontWeight == FontWeight.Bold), "italic" to (c.fontStyle == FontStyle.Italic),
             "underline" to (c.textDecoration?.contains(TextDecoration.Underline) == true), "strike" to (c.textDecoration?.contains(TextDecoration.LineThrough) == true),
             "heading" to when (s.currentHeadingStyle) { HeadingStyle.H1 -> 1; HeadingStyle.H2 -> 2; HeadingStyle.H3 -> 3; else -> 0 },

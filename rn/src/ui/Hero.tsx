@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ComponentRef, type ReactNode } from 'react';
 import { BackHandler, Pressable, useWindowDimensions, View, type PressableProps } from 'react-native';
+import { Gesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, interpolateColor, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { go, grow, useReduced } from '../design/motion';
@@ -8,6 +9,15 @@ import { go, grow, useReduced } from '../design/motion';
 type Rect = { x: number; y: number; w: number; h: number; r: number; color: string };
 type Hero = { from: SharedValue<Rect>; p: SharedValue<number>; sink: SharedValue<number> };
 const Ctx = createContext<Hero | null>(null);
+const Leave = createContext<() => void>(() => {});
+/** A drag down on the top of a page puts it back into its card: the page follows the finger, and letting go low or fast closes it. It can be caught on the way. */
+export function useHeroDrag() {
+  const { p } = useHero(); const close = useContext(Leave); const { height } = useWindowDimensions(); const reduced = useReduced(); const start = useSharedValue(1);
+  return useMemo(() => Gesture.Pan().activeOffsetY(12).failOffsetX([-24, 24])
+    .onStart(() => { start.value = p.value; p.value = start.value; })
+    .onUpdate((e) => { p.value = Math.min(1, Math.max(0.4, start.value - (e.translationY / height) * 0.9)); })
+    .onEnd((e) => { if ((e.translationY > 140 && e.velocityY > -200) || e.velocityY > 900) scheduleOnRN(close); else p.value = go(1, grow, reduced); }), [close, height, reduced]);
+}
 const useHero = () => useContext(Ctx)!;
 export function HeroProvider({ children }: { children: ReactNode }) {
   const from = useSharedValue<Rect>({ x: 0, y: 0, w: 1, h: 1, r: 28, color: '#171A21' }), p = useSharedValue(0), sink = useSharedValue(0);
@@ -50,5 +60,5 @@ export function HeroPage({ color, children }: { color: string; children: (close:
   useFocusEffect(useCallback(() => { const b = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; }); return () => b.remove(); }, [close]));
   const box = useAnimatedStyle(() => { const f = from.value, t = Math.min(Math.max(p.value, 0), 1); return { opacity: interpolate(t, [0, 0.12], [0, 1], 'clamp'), backgroundColor: interpolateColor(t, [0, 0.5], [f.color, color]), left: interpolate(t, [0, 1], [f.x, 0]), top: interpolate(t, [0, 1], [f.y, 0]), width: interpolate(t, [0, 1], [f.w, width]), height: interpolate(t, [0, 1], [f.h, height]), borderRadius: interpolate(t, [0, 1], [f.r, 0]) }; }, [color]);
   const inside = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.15, 0.6], [0, 1], 'clamp') }));
-  return <Animated.View style={[{ position: 'absolute', overflow: 'hidden' }, box]}><Animated.View style={[{ width, height }, inside]}>{children(close)}</Animated.View></Animated.View>;
+  return <Animated.View style={[{ position: 'absolute', overflow: 'hidden' }, box]}><Animated.View style={[{ width, height }, inside]}><Leave.Provider value={close}>{children(close)}</Leave.Provider></Animated.View></Animated.View>;
 }

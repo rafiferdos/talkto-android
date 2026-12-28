@@ -5,6 +5,7 @@ import type { Launch } from './bridge/shell';
 const ported: Record<string, (rest: string) => string> = {
   home: (rest) => '/' + rest,
   live: () => '/live',
+  note: (rest) => `/note/${rest}`,
 };
 export function open(route: string) {
   const [path = '', query = ''] = route.split('?'); const [name = '', rest = ''] = path.split(/\/(.*)/);

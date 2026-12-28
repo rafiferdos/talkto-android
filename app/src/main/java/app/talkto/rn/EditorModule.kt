@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.os.bundleOf
+import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.FileStore
 import app.talkto.model.ModelCatalog
 import app.talkto.model.NoteKind
@@ -60,7 +61,7 @@ class EditorModule : Module() {
         AsyncFunction("title") { key: String, t: String -> vm(key)?.setTitle(t); Unit }.runOnQueue(Queues.MAIN)
         AsyncFunction("words") { key: String, body: String, html: String -> vm(key)?.setRichBody(body, html); Unit }.runOnQueue(Queues.MAIN)
         AsyncFunction("item") { key: String, what: String, row: Long, text: String? ->
-            vm(key)?.run { when (what) { "text" -> setItemText(row, text.orEmpty()); "toggle" -> toggleItem(row); "after" -> addItemAfter(row.takeIf { it >= 0 }); "remove" -> removeItem(row); "focused" -> focusHandled(); else -> error(what) } }; Unit
+            vm(key)?.run { when (what) { "text" -> setItemText(row, text.orEmpty()); "toggle" -> toggleItem(row); "after" -> addItemAfter(row.takeIf { it >= 0 }); "remove" -> removeItem(row); "focused" -> focusHandled(); "move" -> moveItem(row, text!!.toInt()); else -> error(what) } }; Unit
         }.runOnQueue(Queues.MAIN)
         AsyncFunction("set") { key: String, what: String, value: String? ->
             vm(key)?.run { when (what) { "colour" -> setColor(value!!); "label" -> toggleLabel(value!!); "pin" -> togglePin(); "archive" -> toggleArchive(); "kind" -> toggleKind(); "removeImage" -> removeImage(value!!); else -> error(what) } }; Unit
@@ -111,7 +112,7 @@ class EditorModule : Module() {
             Prop("lens") { v: NoteBodyView, x: Boolean -> v.lens = x }
             Prop("readOnly") { v: NoteBodyView, x: Boolean -> v.readOnly = x }
             Prop("hint") { v: NoteBodyView, x: String -> v.hint = x }
-            Prop("top") { v: NoteBodyView, x: Float -> v.top = x }
+            Prop("clear") { v: NoteBodyView, x: Float -> v.clear = x }
             OnViewDidUpdateProps { v: NoteBodyView -> v.loaded = true }
             AsyncFunction("format") { v: NoteBodyView, what: String, value: Any? -> v.format(what, value) }
             AsyncFunction("focusEnd") { v: NoteBodyView -> v.focusEnd() }
@@ -126,7 +127,7 @@ class EditorModule : Module() {
             "items" to s.items.map { mapOf("key" to it.key, "text" to it.text, "checked" to it.checked) }, "focus" to s.focusKey,
             "color" to s.color, "labels" to s.labels, "allLabels" to s.allLabels,
             "images" to s.images.map { mapOf("path" to it, "uri" to Uri.fromFile(deps.files().file(it)).toString()) },
-            "pinned" to s.pinned, "archived" to s.archived, "audio" to s.audioPath, "model" to model, "language" to s.language,
+            "pinned" to s.pinned, "archived" to s.archived, "audio" to s.audioPath, "model" to model, "accent" to s.enrichText?.let { AnnotatedTranscript.parse(it).accent }, "language" to s.language,
             "recording" to s.recording, "modelUndo" to modelUndo,
         )
     }

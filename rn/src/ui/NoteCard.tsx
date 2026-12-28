@@ -5,8 +5,8 @@ import Swipeable, { SwipeDirection, type SwipeableMethods } from 'react-native-g
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Home, type HomePage, type Row } from '../bridge/home';
-import { useLook } from '../design/look';
-import { radius, space } from '../design/tokens';
+import { mix, useLook } from '../design/look';
+import { radius, space, tint } from '../design/tokens';
 import { cardFill } from '../design/tint';
 import { cards } from '../live/arrive';
 import { Marked } from '../home/marks';
@@ -57,7 +57,7 @@ export const NoteCard = memo(function NoteCard({ row, section, selected, selecti
       renderRightActions={(_, drag) => <Under side="left" near={left} far={far} drag={drag} onChoice={choose} />}
       onSwipeableWillOpen={(d) => { done.current = true; const a = d === SwipeDirection.RIGHT ? right : choice.current; buzz('light'); a.run(row.id, onDelete); swipe.current?.close(); }}
       onSwipeableClose={() => { done.current = false; choice.current = left; }}>
-      <HeroCard seen={seen} testID={`note-${row.id}`} href={`/note?route=${encodeURIComponent(`note/${row.id}`)}`} color={fill.color}
+      <HeroCard seen={seen} testID={`note-${row.id}`} href={`/note/${row.id}?tint=${encodeURIComponent(fill.gradient && tone ? mix(colors.card, tone.bg, look.dark ? tint.dark : tint.light) : fill.color)}`} color={fill.color}
         onPress={selecting ? () => Home.select(row.id) : undefined} onLongPress={() => { buzz('medium'); Home.select(row.id); }}
         accessibilityState={{ selected }} accessibilityActions={[right, left, far].map((a) => ({ name: a.name, label: a.name }))} onAccessibilityAction={(e) => [right, left, far].find((a) => a.name === e.nativeEvent.actionName)?.run(row.id, onDelete)}
         style={{ borderRadius: radius.card, overflow: 'hidden', padding: space.xl, backgroundColor: selected ? colors.chosen : fill.color, experimental_backgroundImage: selected ? undefined : fill.gradient, flexDirection: 'row', gap: space.m }}>

@@ -42,7 +42,7 @@ const over = { presentation: 'transparentModal', animation: 'none', contentStyle
 /** The pages, on the theme's ground: a transition never shows another colour. */
 function Pages() {
   const ground = { backgroundColor: useLook().colors.background };
-  return <HeroProvider><OrbProvider><Stack screenOptions={{ headerShown: false, contentStyle: ground }}><Stack.Screen name="note" options={over} /><Stack.Screen name="live" options={over} /></Stack><Arrivals /><VoiceCard /></OrbProvider></HeroProvider>;
+  return <HeroProvider><OrbProvider><Stack screenOptions={{ headerShown: false, contentStyle: ground }}><Stack.Screen name="note/[id]" options={over} /><Stack.Screen name="live" options={over} /></Stack><Arrivals /><VoiceCard /></OrbProvider></HeroProvider>;
 }
 
 export default function Root() {

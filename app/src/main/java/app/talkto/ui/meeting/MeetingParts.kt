@@ -125,6 +125,7 @@ class MeetingPlayer(private val file: File, private val lines: () -> List<Meetin
     var playing by mutableStateOf(false); private set
     private val at = mutableLongStateOf(0)
     val positionMs: Long get() = at.longValue
+    val lengthMs: Int get() = if (ready) p?.duration ?: 0 else 0
     var speed by mutableFloatStateOf(1f); private set
     var skipSilence by mutableStateOf(false)
 

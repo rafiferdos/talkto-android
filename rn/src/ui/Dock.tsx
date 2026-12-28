@@ -1,5 +1,5 @@
 import { ListTodo, NotebookPen, Plus, Search } from 'lucide-react-native';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { go, move, useReduced } from '../design/motion';
 import { ORB, radius, space } from '../design/tokens';
 import { OrbSpot } from '../orb/OrbLayer';
 import { P, plural, S } from '../strings';
+import { useGrowFrom } from './Hero';
 import { Press } from './Press';
 import { T } from './T';
 
@@ -36,6 +37,9 @@ function Side({ folded, towards, children }: { folded: boolean; towards: 1 | -1;
 export function Dock({ folded, today, shown, onMeetings, onTasks, onNew, onSearch, onHeight }: { folded: boolean; today: number; shown: boolean; onMeetings(): void; onTasks(): void; onNew(): void; onSearch(): void; onHeight(h: number): void }) {
   const { colors } = useLook(); const insets = useSafeAreaInsets(); const { width, height, fontScale } = useWindowDimensions();
   const start = async () => { if (await askVoice()) Voice.start(null); };
+  // a new note grows out of its button
+  const grown = useGrowFrom(); const write = useRef<ComponentRef<typeof View>>(null);
+  const writeNew = () => write.current?.measureInWindow((x, y, w, h) => { grown({ x, y, w, h, r: radius.picture, color: colors.card }); onNew(); });
   return (
     <View testID="home-toolbar" collapsable={false} onLayout={(e) => onHeight(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: space.huge, paddingBottom: insets.bottom + space.s, paddingHorizontal: space.s, flexDirection: 'row', alignItems: 'flex-end', experimental_backgroundImage: folded ? undefined : `linear-gradient(180deg, ${colors.background}00 0%, ${colors.background} 30%)` }}>
       <Side folded={folded} towards={1}>
@@ -47,7 +51,7 @@ export function Dock({ folded, today, shown, onMeetings, onTasks, onNew, onSearc
         <T kind="small" tone="quiet" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>{S.new_voice}</T>
       </View>
       <Side folded={folded} towards={-1}>
-        <Item id="new-text" icon={Plus} name={S.new_note_text} spoken={S.new_note} onPress={onNew} />
+        <View ref={write} collapsable={false} style={{ flex: 1, flexDirection: 'row' }}><Item id="new-text" icon={Plus} name={S.new_note_text} spoken={S.new_note} onPress={writeNew} /></View>
         <Item id="home-search" icon={Search} name={S.home_search} onPress={onSearch} />
       </Side>
     </View>

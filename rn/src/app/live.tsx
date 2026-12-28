@@ -57,7 +57,7 @@ export default function LivePage() {
   /** The end: the note's card is found on Home under this page, the orb flies to it, and the note grows out of it. */
   const arrive = async (noteId: number, appended: boolean) => {
     if (gone.current) return; gone.current = true;
-    const note = `/note?route=${encodeURIComponent(`note/${noteId}`)}`;
+    const note = `/note/${noteId}`;
     buzz('medium'); Voice.acknowledge();
     if (appended) { router.dismissTo('/'); router.push(note as never); return; }   // the editor that was open is stale: a fresh one
     // Home has to come out first: a covered page has its effects torn down, so it knows neither the new note nor where its cards are.
