@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    id("com.facebook.react")
 }
 
 kotlin {
@@ -17,6 +18,7 @@ val keystoreProps = Properties().apply { rootProject.file("keystore.properties")
 
 android {
     namespace = "app.talkto"
+    ndkVersion = "27.3.13750724"
     // Current AndroidX (Compose UI 1.13, core-ktx 1.19) requires compileSdk 37.1+; targetSdk stays 36 so runtime behaviour changes are opt-in later.
     compileSdk {
         version = release(37) {
@@ -30,6 +32,8 @@ android {
         targetSdk = 36
         versionCode = 19
         versionName = "1.1.4"
+        buildConfigField("String", "REACT_NATIVE_RELEASE_LEVEL", "\"stable\"")
+        buildConfigField("boolean", "METRO", project.hasProperty("metro").toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The speech engine is arm64-only (plan section 1); the x86_64 emulator image runs the app with a fake engine,
         // so debug keeps x86_64 and release is arm64-only.
@@ -59,6 +63,8 @@ android {
             // The speech engine only exists for arm64; every phone this app targets is arm64.
             // -PemulatorAbis keeps x86_64 so a minified build can be run on the emulator (never for a published APK).
             if (!project.hasProperty("emulatorAbis")) ndk { abiFilters += "arm64-v8a" }
+            // -Pperf: the build people get, but as the test app, so it can be measured on a phone without touching the real one.
+            if (project.hasProperty("perf")) { applicationIdSuffix = ".debug"; signingConfig = signingConfigs.getByName("debug") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -67,11 +73,31 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+}
+
+extra["REACT_NATIVE_NODE_MODULES_DIR"] = rootProject.extra["REACT_NATIVE_NODE_MODULES_DIR"]
+
+// JavaScript: bundled by the Expo CLI from rn/ into every APK.
+val rnDir = rootDir.resolve("rn")
+fun node(script: String) = providers.exec { workingDir(rnDir); commandLine("node", "--print", script) }.standardOutput.asText.get().trim()
+fun npm(pkg: String, from: String) = File(node("require.resolve('$pkg/package.json', { paths: [require.resolve('$from/package.json')] })")).parentFile
+react {
+    root = rnDir
+    entryFile = File(providers.exec { workingDir(rnDir); commandLine("node", "-e", "require('expo/scripts/resolveAppEntry')", rnDir.absolutePath, "android", "absolute") }.standardOutput.asText.get().trim())
+    reactNativeDir = File(node("require.resolve('react-native/package.json')")).parentFile
+    codegenDir = npm("@react-native/codegen", "react-native")
+    hermesCommand = npm("hermes-compiler", "react-native").absolutePath + "/hermesc/%OS-BIN%/hermesc"
+    cliFile = File(node("require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })"))
+    debuggableVariants = emptyList()   // every build carries its JavaScript, a -Metro build too
+    bundleCommand = "export:embed"
+    enableBundleCompression = false
+    autolinkLibrariesWithApp()
 }
 
 // Hilt 2.61 bundles kotlin-metadata-jvm 2.4.x and fails on Kotlin 2.5 class metadata ("maximum supported version is 2.4.0").
@@ -83,6 +109,9 @@ configurations.configureEach {
 }
 
 dependencies {
+    implementation("com.facebook.react:react-android")
+    implementation("com.facebook.react:hermes-android")
+    implementation("androidx.appcompat:appcompat:1.7.1")   // ReactActivity is an AppCompat activity
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))
     implementation(project(":core:speech"))

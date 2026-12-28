@@ -1,0 +1,1 @@
+{ "expo": { "name": "talkto", "slug": "talkto", "scheme": "talkto", "version": "1.2.0", "platforms": ["android"], "userInterfaceStyle": "automatic", "android": { "package": "app.talkto" }, "plugins": [["expo-router", { "root": "src/app" }]], "experiments": { "typedRoutes": true } } }

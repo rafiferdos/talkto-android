@@ -1,0 +1,5 @@
+packages:
+  - rn
+nodeLinker: hoisted
+allowBuilds:
+  '@parcel/watcher': false
