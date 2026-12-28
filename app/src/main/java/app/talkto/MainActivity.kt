@@ -68,6 +68,8 @@ class MainActivity : ReactActivity() {
 
     /** The tile, a share, a notification. A recording begins here, in Kotlin, the moment the window may use the microphone; JavaScript only shows it. */
     private fun take(intent: Intent?) {
+        // opened from Recents, Android hands the old intent over again: a tile tap must not switch the microphone on a second time
+        if (intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         when (val r = LaunchRequest.from(this, intent)) {
             null -> Unit
             LaunchRequest.StartVoice -> startWhenSeen = true

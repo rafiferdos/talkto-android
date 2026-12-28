@@ -88,4 +88,18 @@ class LaunchRnTest {
             assertEquals("the old tile tap recorded again", 0, watch(3_000).first)
         }
     }
+
+    /** Android gives the old intent again when the app is opened from Recents after its window was closed. */
+    @Test fun a_tile_tap_replayed_from_recents_records_nothing() {
+        app.startActivity(tile(LaunchRequest.token(app)).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        rn.see("home", 30_000)
+        assertEquals(0, watch(3_000).first)
+    }
+
+    /** The launcher activity is exported: a link from another app must not choose the page. */
+    @Test fun a_link_from_outside_opens_nothing_but_home() {
+        app.startActivity(ask { action = Intent.ACTION_VIEW; data = android.net.Uri.parse("talkto:///old?route=settings") })
+        Thread.sleep(8_000)
+        rn.see("home"); rn.gone("settings-search", 500)
+    }
 }
