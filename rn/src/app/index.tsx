@@ -19,6 +19,7 @@ import { NoteCard } from '../ui/NoteCard';
 import { Press } from '../ui/Press';
 import { SelectionBar, SelectionMenu, type Menu } from '../ui/SelectionBar';
 import { Snack } from '../ui/Snack';
+import { lift } from '../ui/VoiceCard';
 import { T } from '../ui/T';
 
 type Item = { head: string; key: string } | { row: Row; at: number };
@@ -85,6 +86,7 @@ export default function HomeScreen() {
   const title = !page ? '' : page.label ?? { Notes: S.drawer_notes, Archive: S.drawer_archive, Trash: S.drawer_trash }[page.section];
   const docked = !!page && page.section === 'Notes' && !selecting;
   const search = () => open('home?search=1');
+  useEffect(() => { lift.value = docked ? dock : 0; return () => { lift.value = 0; }; }, [docked, dock]);   // the recording card stands on the dock
 
   return (
     <HeroStage>

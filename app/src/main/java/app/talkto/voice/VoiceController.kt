@@ -204,6 +204,9 @@ class VoiceController @Inject constructor(
     }
 
     /** The system refused the microphone service: report it instead of crashing. */
+    /** For the window's tests: a result the demo voice cannot produce by itself. */
+    internal fun show(s: VoiceState) { _state.value = s }
+
     internal fun failMicrophone() { appendTo = null; forgetModel(); _state.value = VoiceState.Failed(Failure.Microphone) }
 
     /** Takes back what a recording just made (the overlay's Undo): a note goes to the trash, a history-only dictation is deleted with its audio. */

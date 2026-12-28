@@ -10,6 +10,7 @@ import { LookProvider, useLook } from '../design/look';
 import { launch, open, routes } from '../nav';
 import { OrbProvider } from '../orb/OrbLayer';
 import { HeroProvider } from '../ui/Hero';
+import { VoiceCard } from '../ui/VoiceCard';
 
 /** What brought the app to the front, and a recording that began somewhere else (tile, notification, the floating orb). */
 function Arrivals() {
@@ -41,7 +42,7 @@ const over = { presentation: 'transparentModal', animation: 'none', contentStyle
 /** The pages, on the theme's ground: a transition never shows another colour. */
 function Pages() {
   const ground = { backgroundColor: useLook().colors.background };
-  return <HeroProvider><OrbProvider><Stack screenOptions={{ headerShown: false, contentStyle: ground }}><Stack.Screen name="note" options={over} /></Stack><Arrivals /></OrbProvider></HeroProvider>;
+  return <HeroProvider><OrbProvider><Stack screenOptions={{ headerShown: false, contentStyle: ground }}><Stack.Screen name="note" options={over} /></Stack><Arrivals /><VoiceCard /></OrbProvider></HeroProvider>;
 }
 
 export default function Root() {
