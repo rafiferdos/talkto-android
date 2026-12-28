@@ -208,7 +208,7 @@ class HomeRnTest {
     @Test fun picking_a_tone_in_the_search_keeps_only_notes_that_sounded_that_way_and_leaving_returns_home() {
         val plain = note("Plain note", "nothing special")
         note("Furious", "I am so angry") { copy(audioPath = "audio/a.wav", tone = "Angry", enrichText = "[Angry]I am so angry[/Angry]") }
-        rn.open(); rn.tap("home-search"); rn.tap("find-tone-Angry")
+        rn.open(); card(plain); rn.tap("home-search"); rn.tap("find-tone-Angry")
         rn.gone("note-${plain.id}"); rn.text("Furious")
         rn.tap("search-close"); rn.see("home"); card(plain)
     }

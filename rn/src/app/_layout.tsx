@@ -21,7 +21,7 @@ function Arrivals() {
     let recording = false;
     const heard = (s: VoiceState & { forTasks?: boolean }) => {
       const began = s.kind === 'recording' && !recording; recording = s.kind === 'recording';
-      if (began && !s.forTasks && path.current !== '/old') open(routes.live);   // the old pages take themselves there
+      if (began && !s.forTasks && path.current !== '/old' && path.current !== '/live') open(routes.live);   // the old pages take themselves there
     };
     const take = async () => {
       const l = Shell.takeLaunch(); if (!l) return;
@@ -42,7 +42,7 @@ const over = { presentation: 'transparentModal', animation: 'none', contentStyle
 /** The pages, on the theme's ground: a transition never shows another colour. */
 function Pages() {
   const ground = { backgroundColor: useLook().colors.background };
-  return <HeroProvider><OrbProvider><Stack screenOptions={{ headerShown: false, contentStyle: ground }}><Stack.Screen name="note" options={over} /></Stack><Arrivals /><VoiceCard /></OrbProvider></HeroProvider>;
+  return <HeroProvider><OrbProvider><Stack screenOptions={{ headerShown: false, contentStyle: ground }}><Stack.Screen name="note" options={over} /><Stack.Screen name="live" options={over} /></Stack><Arrivals /><VoiceCard /></OrbProvider></HeroProvider>;
 }
 
 export default function Root() {

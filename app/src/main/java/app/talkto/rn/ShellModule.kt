@@ -25,14 +25,11 @@ import dagger.hilt.components.SingletonComponent
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
 
 /** What the window was asked to open (a notification, a share, a tile without the microphone permission), until JavaScript takes it. */
 object Launches {
@@ -48,24 +45,31 @@ class ShellModule : Module() {
 
     private val context: Context get() = checkNotNull(appContext.reactContext)
     private val settings by lazy { EntryPointAccessors.fromApplication(context.applicationContext, Deps::class.java).settings() }
-    private var scope: CoroutineScope? = null
+    private val feeds = Feeds()
+    private var lightBars = false
 
     override fun definition() = ModuleDefinition {
         Name("TalktoShell")
         Events("launch", "look")
-        OnStartObserving {
-            scope?.cancel()
-            val s = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scope = it }
-            s.launch { Launches.waiting.filterNotNull().collect { sendEvent("launch", emptyMap<String, Any>()) } }
-            s.launch { combine(settings.theme, settings.toneTheme, settings.palette, settings.orbStyle, settings.orb) { _, _, _, _, _ -> look() }.collect { sendEvent("look", it) } }
+        with(feeds) {
+            feed("launch") { Launches.waiting.filterNotNull().collect { sendEvent("launch", emptyMap<String, Any>()) } }
+            feed("look") { combine(settings.theme, settings.toneTheme, settings.palette, settings.orbStyle, settings.orb) { _, _, _, _, _ -> look() }.collect { sendEvent("look", it) } }
         }
-        OnStopObserving { scope?.cancel(); scope = null }
-        OnDestroy { scope?.cancel() }
+        OnDestroy { feeds.close() }
 
         /** The request, once: a second call gets null. */
         Function("takeLaunch") { Launches.asked = true; Launches.waiting.value?.let { r -> Launches.waiting.value = null; map(r) } }
         Function("look") { look() }
         Property("onboarded") { settings.onboarded }
+        /** The recording page is in front: the screen stays on, and the status icons are light on its dark ground. */
+        AsyncFunction("stage") { on: Boolean ->
+            appContext.currentActivity?.window?.let { w ->
+                val bars = WindowCompat.getInsetsController(w, w.decorView)
+                if (on) { lightBars = bars.isAppearanceLightStatusBars; bars.isAppearanceLightStatusBars = false; w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+                else { bars.isAppearanceLightStatusBars = lightBars; w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            }
+            Unit
+        }.runOnQueue(Queues.MAIN)
         /** Tells Android that the first page is complete (what `measure.ps1` waits for). */
         AsyncFunction("fullyDrawn") { appContext.currentActivity?.reportFullyDrawn(); Unit }.runOnQueue(Queues.MAIN)
 

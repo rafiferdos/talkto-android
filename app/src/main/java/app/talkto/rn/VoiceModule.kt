@@ -16,13 +16,8 @@ import dagger.hilt.components.SingletonComponent
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 
 /** The one [VoiceController] for React Native: what it is doing, the words so far, and how loud it is. No sound ever crosses. */
 class VoiceModule : Module() {
@@ -31,21 +26,18 @@ class VoiceModule : Module() {
 
     private val deps by lazy { EntryPointAccessors.fromApplication(checkNotNull(appContext.reactContext).applicationContext, Deps::class.java) }
     private val voice get() = deps.voice()
-    private var scope: CoroutineScope? = null
+    private val feeds = Feeds()
 
     override fun definition() = ModuleDefinition {
         Name("TalktoVoice")
         Events("state", "live", "level")
-        OnStartObserving {
-            scope?.cancel()
-            val s = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scope = it }
-            s.launch { combine(voice.state, voice.pendingCount, voice.modelNote) { v, _, _ -> map(v) }.distinctUntilChanged().collect { sendEvent("state", it) } }
-            s.launch { voice.live.collect { l -> sendEvent("live", mapOf("text" to l.noteText(), "partial" to l.partial, "sentences" to l.segments.size, "tone" to l.segments.lastOrNull()?.tone)) } }
+        with(feeds) {
+            feed("state") { combine(voice.state, voice.pendingCount, voice.modelNote) { v, _, _ -> map(v) }.distinctUntilChanged().collect { sendEvent("state", it) } }
+            feed("live") { voice.live.collect { l -> sendEvent("live", mapOf("text" to l.noteText(), "partial" to l.partial, "sentences" to l.segments.size, "tone" to l.segments.lastOrNull()?.tone)) } }
             // the loudness, 30 times a second and only while it listens
-            s.launch { voice.state.collectLatest { v -> if (v is VoiceState.Recording && !v.paused) while (true) { sendEvent("level", mapOf("v" to voice.micLevel())); delay(33) } else sendEvent("level", mapOf("v" to 0f)) } }
+            feed("level") { voice.state.collectLatest { v -> if (v is VoiceState.Recording && !v.paused) while (true) { sendEvent("level", mapOf("v" to voice.micLevel())); delay(33) } else sendEvent("level", mapOf("v" to 0f)) } }
         }
-        OnStopObserving { scope?.cancel(); scope = null }
-        OnDestroy { scope?.cancel() }
+        OnDestroy { feeds.close() }
 
         /** What the last "state" event said: a page that starts listening late asks once. */
         Function("current") { map(voice.state.value) }
@@ -63,6 +55,7 @@ class VoiceModule : Module() {
         Function("copyLive") { checkNotNull(appContext.reactContext).getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("talkto", voice.live.value.noteText())) }
         Function("textSize") { deps.settings().liveTextSp }
         Function("setTextSize") { sp: Float -> deps.settings().liveTextSp = sp.coerceIn(28f, 64f) }
+        View(WavesView::class) { OnViewDestroys { v: WavesView -> v.dispose() } }
         View(LiveWordsView::class) {
             Events("onSize", "onModels")
             Prop("size") { v: LiveWordsView, sp: Float -> v.textSize(sp) }

@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.talkto.R
+import app.talkto.design.GradientWaves
+import app.talkto.model.ToneColors
 import app.talkto.design.ToneSentences
 import app.talkto.model.ModelCatalog
 import app.talkto.model.ToneSpan
@@ -54,6 +56,23 @@ import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 
 private val Paper = Color(0xFFF2F4F8)
+private val Night = Color(0xFF0B0D12)
+
+/** The waves behind the words. A view, not a shader in JavaScript: it is the same picture, and it reads the microphone where it draws. */
+class WavesView(context: Context, appContext: AppContext) : ComposePart(context, appContext) {
+    // a property, not a local of init: the Compose compiler cannot lift a lambda that captures such a local
+    private val voice = deps().voice()
+
+    init {
+        val shade = Brush.verticalGradient(0f to Night.copy(alpha = 0.94f), 0.55f to Night.copy(alpha = 0.84f), 1f to Night.copy(alpha = 0.62f))
+        show {
+            Dressed(dark = true) {
+                val live by voice.live.collectAsStateWithLifecycle()
+                GradientWaves({ voice.micLevel() }, Modifier.fillMaxSize(), tint = ToneColors.rgb(live.segments.lastOrNull()?.tone), shade = shade)
+            }
+        }
+    }
+}
 
 /** The words being spoken, for the recording page. It reads the controller itself, so a word is on screen without a detour through JavaScript. */
 class LiveWordsView(context: Context, appContext: AppContext) : ComposePart(context, appContext) {

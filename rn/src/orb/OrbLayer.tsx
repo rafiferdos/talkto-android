@@ -11,16 +11,17 @@ import { rest, step, uniforms, type OrbMode, type Palette, type Rgb } from './dy
 
 /** The canvas has one size and is scaled, so growing never makes a new surface. */
 const FULL = 320;
-type Orb = { x: SharedValue<number>; y: SharedValue<number>; size: SharedValue<number>; level: SharedValue<number>; squeeze: SharedValue<number>; show(id: number, x: number, y: number, size: number, mode: OrbMode, tone: Rgb | null): void; leave(id: number): void };
+type Orb = { x: SharedValue<number>; y: SharedValue<number>; size: SharedValue<number>; level: SharedValue<number>; squeeze: SharedValue<number>; pulses: SharedValue<number>; show(id: number, x: number, y: number, size: number, mode: OrbMode, tone: Rgb | null): void; leave(id: number): void };
 const Ctx = createContext<Orb | null>(null);
 export const useOrb = () => useContext(Ctx)!;
 
 export function OrbProvider({ children }: { children: ReactNode }) {
-  const x = useSharedValue(0), y = useSharedValue(0), size = useSharedValue(0), level = useSharedValue(0), squeeze = useSharedValue(1), seen = useSharedValue(0);
+  const x = useSharedValue(0), y = useSharedValue(0), size = useSharedValue(0), level = useSharedValue(0), squeeze = useSharedValue(1), pulses = useSharedValue(0), seen = useSharedValue(0);
   const reduced = useReduced(); const [mode, setMode] = useState<OrbMode>('idle'); const tone = useSharedValue<Rgb | null>(null); const holder = useRef(0); const placed = useRef(false);
   const orb = useMemo<Orb>(() => ({
-    x, y, size, level, squeeze,
+    x, y, size, level, squeeze, pulses,
     show(id, cx, cy, s, m, t) {
+      if (holder.current < 0 && id > 0) return;   // in flight to a new card: the page it flies over has an orb of its own, which waits
       holder.current = id; tone.value = t; setMode(m);
       if (!placed.current) { placed.current = true; x.value = cx; y.value = cy; size.value = s; } else { x.value = go(cx, grow, reduced); y.value = go(cy, grow, reduced); size.value = go(s, grow, reduced); }
       seen.value = withTiming(1, { duration: FADE });
@@ -32,24 +33,24 @@ export function OrbProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={orb}>
       {children}
-      <Animated.View pointerEvents="none" style={[styles.layer, box]}><Drawn mode={mode} level={level} tone={tone} still={reduced} /></Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.layer, box]}><Drawn mode={mode} level={level} tone={tone} pulses={pulses} still={reduced} /></Animated.View>
     </Ctx.Provider>
   );
 }
 
 /** Our shaders are drawn here. The Mirage looks have none, and without Vulkan Skia draws nothing: Compose draws those. */
-function Drawn(props: { mode: OrbMode; level: SharedValue<number>; tone: SharedValue<Rgb | null>; still: boolean }) {
+function Drawn(props: { mode: OrbMode; level: SharedValue<number>; tone: SharedValue<Rgb | null>; pulses: SharedValue<number>; still: boolean }) {
   const { orb, tones } = useLook();
   if (Skia.gpu.isAvailable !== false && Voice.orbShader(orb.style) != null) return <Picture {...props} />;
   const t = props.tone.value;
   return <NativeOrb style={{ width: FULL, height: FULL }} mode={props.mode} tone={t && (Object.keys(tones).find((n) => tones[n]!.orb.join() === t.join()) ?? null)} />;
 }
 
-function Picture({ mode, level, tone, still }: { mode: OrbMode; level: SharedValue<number>; tone: SharedValue<Rgb | null>; still: boolean }) {
+function Picture({ mode, level, tone, pulses, still }: { mode: OrbMode; level: SharedValue<number>; tone: SharedValue<Rgb | null>; pulses: SharedValue<number>; still: boolean }) {
   const { palette, speed, glow, style } = useLook().orb; const colours: Palette = palette;
   const effect = useMemo(() => Skia.RuntimeEffect.Make(Voice.orbShader(style)!)!, [style]);
-  const state = useSharedValue(rest()); const u = useSharedValue(uniforms(rest(), FULL, colours, glow));
-  const frame = useFrameCallback((f) => { const s = step(state.value, (f.timeSincePreviousFrame ?? 0) / 1000, mode, level.value, tone.value, speed); state.value = s; u.value = uniforms(s, FULL, colours, glow); }, false);
+  const state = useSharedValue(rest()); const pulsed = useSharedValue(pulses.value); const u = useSharedValue(uniforms(rest(), FULL, colours, glow));
+  const frame = useFrameCallback((f) => { const s = step(state.value, (f.timeSincePreviousFrame ?? 0) / 1000, mode, level.value, tone.value, speed); if (pulsed.value !== pulses.value) { pulsed.value = pulses.value; s.surge = 1; } state.value = s; u.value = uniforms(s, FULL, colours, glow); }, false);
   useEffect(() => { frame.setActive(!still && mode !== 'idle'); return () => frame.setActive(false); }, [still, mode]);   // at rest it is a still picture and costs nothing
   useEffect(() => { u.value = uniforms(state.value, FULL, colours, glow); }, [palette, glow]);
   return <Canvas style={{ width: FULL, height: FULL }}><Fill><Shader source={effect} uniforms={u} /></Fill></Canvas>;
@@ -62,7 +63,7 @@ export function OrbSpot({ size, mode = 'idle', tone = null, onPress, testID, lab
   const place = useCallback(() => ref.current?.measureInWindow((x, y, w, h) => { if (w > 0) orb.show(id, x + w / 2, y + h / 2, size, mode, tone); }), [orb, size, mode, tone]);
   useEffect(() => { if (focused) place(); else orb.leave(id); }, [focused, place]);
   useEffect(() => () => orb.leave(id), []);
-  return <Pressable ref={ref} testID={testID} accessibilityRole="button" accessibilityLabel={label} onLayout={() => focused && place()} onPress={onPress} style={[{ width: size, height: size, borderRadius: size / 2 }, style]}
+  return <Pressable ref={ref} testID={testID} disabled={!onPress} accessibilityRole="button" accessibilityLabel={label} onLayout={() => focused && place()} onPress={onPress} style={[{ width: size, height: size, borderRadius: size / 2 }, style]}
     onPressIn={() => { orb.squeeze.value = go(0.92, press, reduced); }} onPressOut={() => { orb.squeeze.value = go(1, press, reduced); }} />;
 }
 const styles = StyleSheet.create({ layer: { position: 'absolute', left: 0, top: 0, width: FULL, height: FULL } });

@@ -6,21 +6,34 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { go, grow, useReduced } from '../design/motion';
 
 type Rect = { x: number; y: number; w: number; h: number; r: number; color: string };
-type Hero = { from: SharedValue<Rect>; p: SharedValue<number> };
+type Hero = { from: SharedValue<Rect>; p: SharedValue<number>; sink: SharedValue<number> };
 const Ctx = createContext<Hero | null>(null);
 const useHero = () => useContext(Ctx)!;
 export function HeroProvider({ children }: { children: ReactNode }) {
-  const from = useSharedValue<Rect>({ x: 0, y: 0, w: 1, h: 1, r: 28, color: '#171A21' }), p = useSharedValue(0);
-  return <Ctx.Provider value={useMemo(() => ({ from, p }), [])}>{children}</Ctx.Provider>;
+  const from = useSharedValue<Rect>({ x: 0, y: 0, w: 1, h: 1, r: 28, color: '#171A21' }), p = useSharedValue(0), sink = useSharedValue(0);
+  return <Ctx.Provider value={useMemo(() => ({ from, p, sink }), [])}>{children}</Ctx.Provider>;
 }
 /** The page behind: sinks back while something grows out of it. */
 export function HeroStage({ children }: { children: ReactNode }) {
-  const { p } = useHero(); const s = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(p.value, [0, 1], [1, 0.94]) }], opacity: interpolate(p.value, [0, 1], [1, 0.45]) }));
+  const { p, sink } = useHero(); const s = useAnimatedStyle(() => { const t = Math.max(p.value, sink.value); return { transform: [{ scale: interpolate(t, [0, 1], [1, 0.94]) }], opacity: interpolate(t, [0, 1], [1, 0.45]) }; });
   return <Animated.View style={[{ flex: 1 }, s]}>{children}</Animated.View>;
 }
+/** The page behind sinks too while a page without a card stands over it (the recording page). */
+export function useSink() {
+  const { sink } = useHero(); const reduced = useReduced();
+  const surface = useCallback(() => { sink.value = go(0, grow, reduced); }, [reduced]);
+  useEffect(() => { sink.value = go(1, grow, reduced); return surface; }, []);
+  return surface;
+}
+/** The next page to grow out of a card grows from here. */
+export function useGrowFrom() {
+  const { from } = useHero();
+  return useCallback((r: Rect) => { from.value = r; }, []);
+}
 /** A card that can become a page. */
-export function HeroCard({ href, color, radius = 28, children, onPress, ...rest }: PressableProps & { href: string; color: string; radius?: number; children: ReactNode }) {
+export function HeroCard({ href, color, radius = 28, children, onPress, seen, ...rest }: PressableProps & { href: string; color: string; radius?: number; children: ReactNode; seen?(view: ComponentRef<typeof View>): () => void }) {
   const { from } = useHero(); const ref = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => (ref.current ? seen?.(ref.current) : undefined), [seen]);
   return <Pressable ref={ref} {...rest} onPress={onPress ?? (() => ref.current?.measureInWindow((x, y, w, h) => { from.value = { x, y, w, h, r: radius, color }; router.push(href as never); }))}>{children}</Pressable>;
 }
 /** The page that grew out of the card. Its route is a transparent modal without an animation of its own. */

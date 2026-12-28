@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Check, Pin, Square, SquareCheck, Trash2 } from 'lucide-react-native';
-import { memo, useRef } from 'react';
+import { memo, useCallback, useRef, type ComponentRef } from 'react';
 import { Image, useWindowDimensions, View } from 'react-native';
 import Swipeable, { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
@@ -8,6 +8,7 @@ import { Home, type HomePage, type Row } from '../bridge/home';
 import { useLook } from '../design/look';
 import { radius, space } from '../design/tokens';
 import { cardFill } from '../design/tint';
+import { cards } from '../live/arrive';
 import { fmt, P, plural, S } from '../strings';
 import { HeroCard } from './Hero';
 import { buzz } from './Press';
@@ -44,6 +45,7 @@ function Under({ side, near, far, drag, onChoice }: { side: 'right' | 'left'; ne
 
 export const NoteCard = memo(function NoteCard({ row, section, selected, selecting, compact, onDelete }: Props) {
   const look = useLook(); const { colors, tones } = look; const fill = cardFill(row.mood, look);
+  const seen = useCallback((view: ComponentRef<typeof View>) => { const spot = { view, color: fill.color }; cards.set(row.id, spot); return () => { if (cards.get(row.id) === spot) cards.delete(row.id); }; }, [row.id, fill.color]);
   const swipe = useRef<SwipeableMethods>(null); const [right, left, far] = actions(section, row.pinned); const choice = useRef(left); const done = useRef(false);
   const choose = (a: Act) => { if (done.current || choice.current === a) return; choice.current = a; buzz('light'); };
   const tone = row.tone ? tones[row.tone] : undefined; const toned = row.mood != null;
@@ -54,7 +56,7 @@ export const NoteCard = memo(function NoteCard({ row, section, selected, selecti
       renderRightActions={(_, drag) => <Under side="left" near={left} far={far} drag={drag} onChoice={choose} />}
       onSwipeableWillOpen={(d) => { done.current = true; const a = d === SwipeDirection.RIGHT ? right : choice.current; buzz('light'); a.run(row.id, onDelete); swipe.current?.close(); }}
       onSwipeableClose={() => { done.current = false; choice.current = left; }}>
-      <HeroCard testID={`note-${row.id}`} href={`/note?route=${encodeURIComponent(`note/${row.id}`)}`} color={fill.color}
+      <HeroCard seen={seen} testID={`note-${row.id}`} href={`/note?route=${encodeURIComponent(`note/${row.id}`)}`} color={fill.color}
         onPress={selecting ? () => Home.select(row.id) : undefined} onLongPress={() => { buzz('medium'); Home.select(row.id); }}
         accessibilityState={{ selected }} accessibilityActions={[right, left, far].map((a) => ({ name: a.name, label: a.name }))} onAccessibilityAction={(e) => [right, left, far].find((a) => a.name === e.nativeEvent.actionName)?.run(row.id, onDelete)}
         style={{ borderRadius: radius.card, overflow: 'hidden', padding: space.xl, backgroundColor: selected ? colors.chosen : fill.color, experimental_backgroundImage: selected ? undefined : fill.gradient, flexDirection: 'row', gap: space.m }}>

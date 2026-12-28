@@ -16,6 +16,7 @@ import { fmt, P, plural, S } from '../strings';
 import { Dock } from '../ui/Dock';
 import { Drawer } from '../ui/Drawer';
 import { HeroStage } from '../ui/Hero';
+import { onReveal } from '../live/arrive';
 import { NoteCard } from '../ui/NoteCard';
 import { Press } from '../ui/Press';
 import { SelectionBar, SelectionMenu, type Menu } from '../ui/SelectionBar';
@@ -41,6 +42,8 @@ export default function HomeScreen() {
     return () => s.remove();
   }, []);
 
+  const itemsNow = useRef<Item[]>([]);
+  useEffect(() => { onReveal((id) => { const at = itemsNow.current.findIndex((i) => 'row' in i && i.row.id === id); if (at >= 0) void list.current?.scrollToIndex({ index: at, animated: false, viewPosition: 0.3 }); }); return () => onReveal(null); }, []);
   const empty = !!page?.loaded && !page.sections.length;
   useEffect(() => { if (empty) void Shell.fullyDrawn(); }, [empty]);   // a list with nothing in it never says it has loaded
 
@@ -80,6 +83,7 @@ export default function HomeScreen() {
   const deleteOne = useCallback((id: number) => forever(1, () => { Home.select(id); Home.act('forever'); }), []);
 
   const items = useMemo(() => { let at = 0; return (page?.sections ?? []).flatMap((s): Item[] => [{ head: s.title, key: s.key }, ...s.rows.map((row) => ({ row, at: at++ }))]); }, [page?.sections]);
+  itemsNow.current = items;
   const heads = useMemo(() => items.flatMap((i, n) => ('head' in i ? [n] : [])), [items]);
   const chosen = useMemo(() => new Set(page?.selected), [page?.selected]);
   const count = page?.sections.reduce((n, s) => n + s.rows.length, 0) ?? 0;

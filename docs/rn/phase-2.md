@@ -150,7 +150,7 @@ Each has a test in the task that owns it (1: Tasks 3 and 6, 2 and 3: Task 5, 4: 
 
 **Interfaces:** Consumes `VoiceController.live`, `.ink`, `ToneSentences(live, size, color, modifier, fadeTop, ink)`, `ComposePart` from phase 1. Produces native view `LiveWords { size: number, editing: boolean, onSize(e), onEdit(e) }`.
 
-- [ ] **Step 1:** the view reads the controller itself, so a word is on screen without a detour through JavaScript:
+- [x] **Step 1:** the view reads the controller itself, so a word is on screen without a detour through JavaScript:
 
 ```kotlin
 class LiveWordsView(context: Context, appContext: AppContext) : ComposePart(context, appContext) {
@@ -171,9 +171,9 @@ class LiveWordsView(context: Context, appContext: AppContext) : ComposePart(cont
 
 Move `EditField`, `fadeEdges` and the pinch handling from `ui/live/LiveScreen.kt` into this file unchanged (pinch reports `onSize`). `editing` shows `EditField`, whose every change calls `voice.editHead(text)`.
 
-- [ ] **Step 2:** `VoiceModule`: `View(LiveWordsView::class)` with the props above and `OnViewDestroys`; new functions `beginEdit` (`Coroutine`, returns Boolean), `copyLive`, `textSize` (get) and `setTextSize`, and in the `state` event for a recording also `pending` (from `pendingCount`), `model` (from `modelNote`: `{ used, wanted, language, demo, only, failing } | null`) and `sensesTone` (the expression of `LiveViewModel.sensesTone`).
-- [ ] **Step 3: check:** `VoiceInkTest` and `LiveEditTest` still pass. On the emulator the view shows the demo words and the ink inside a bare React Native page.
-- [ ] **Step 4:** commit: "The words you speak, as a native view for the new page".
+- [x] **Step 2:** `VoiceModule`: `View(LiveWordsView::class)` with the props above and `OnViewDestroys`; new functions `beginEdit` (`Coroutine`, returns Boolean), `copyLive`, `textSize` (get) and `setTextSize`, and in the `state` event for a recording also `pending` (from `pendingCount`), `model` (from `modelNote`: `{ used, wanted, language, demo, only, failing } | null`) and `sensesTone` (the expression of `LiveViewModel.sensesTone`).
+- [x] **Step 3: check:** `VoiceInkTest` and `LiveEditTest` still pass. On the emulator the view shows the demo words and the ink inside a bare React Native page.
+- [x] **Step 4:** commit: "The words you speak, as a native view for the new page".
 
 ### Task 2: The page
 
@@ -195,11 +195,11 @@ What the page is:
 
 **When it is done:** state `transcribing` turns the orb to `thinking`. On `done` the page does not simply close: the orb shrinks to 40 dp and flies to the top of the list on Home, the new card grows out of it, and the note opens from that card (`HeroCard` rectangle = the card's place). For an appended note it goes straight back to that note. With reduced motion: fade, then the note. On `failed` or `noModel` the page closes and `VoiceCard` shows the message.
 
-- [ ] **Step 1:** `Waves.tsx`, then the page, then the arrival (`arrive.ts`: `arrive(noteId)` waits until Home's state holds the note, at most 600 ms, measures its card, runs the flight, opens the note). Pinned notes stand above the new one, so its card is often below the screen: Home scrolls to it first, without animation, while the recording page still covers it. If there is still no place for it after 600 ms, the note opens out of the orb itself.
-- [ ] **Step 2:** keep the screen on and the status icons light while the page is in front (`ShellModule.stage(on: Boolean)`: `FLAG_KEEP_SCREEN_ON` and `isAppearanceLightStatusBars = false`, undone when it closes).
-- [ ] **Step 3:** `Ported`: add `"live"`. `nav.ts`: `live: () => '/live'`. The old pages now open the new live page.
-- [ ] **Step 4: tests** (`LiveRnTest`, emulator, demo voice): every case of `LiveScreenTest`, `LiveEditTest` (the page part) and `LiveRecordingTest`, listed old to new in `PROGRESS.md`. Plus `minimised_it_goes_on_and_the_card_leads_back`, `discard_asks_and_keeps_nothing`, `a_recording_started_by_the_tile_shows_here`.
-- [ ] **Step 5:** `node rn/scripts/tags.mjs ui/live` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new recording page".
+- [x] **Step 1:** `Waves.tsx`, then the page, then the arrival (`arrive.ts`: `arrive(noteId)` waits until Home's state holds the note, at most 600 ms, measures its card, runs the flight, opens the note). Pinned notes stand above the new one, so its card is often below the screen: Home scrolls to it first, without animation, while the recording page still covers it. If there is still no place for it after 600 ms, the note opens out of the orb itself.
+- [x] **Step 2:** keep the screen on and the status icons light while the page is in front (`ShellModule.stage(on: Boolean)`: `FLAG_KEEP_SCREEN_ON` and `isAppearanceLightStatusBars = false`, undone when it closes).
+- [x] **Step 3:** `Ported`: add `"live"`. `nav.ts`: `live: () => '/live'`. The old pages now open the new live page.
+- [x] **Step 4: tests** (`LiveRnTest`, emulator, demo voice): every case of `LiveScreenTest`, `LiveEditTest` (the page part) and `LiveRecordingTest`, listed old to new in `PROGRESS.md`. Plus `minimised_it_goes_on_and_the_card_leads_back`, `discard_asks_and_keeps_nothing`, `a_recording_started_by_the_tile_shows_here`.
+- [x] **Step 5:** `node rn/scripts/tags.mjs ui/live` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new recording page".
 
 ### Task 3: Nothing said or typed is lost
 

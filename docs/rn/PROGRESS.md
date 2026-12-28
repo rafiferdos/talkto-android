@@ -2,13 +2,13 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 1 closed on 2026-12-29 with three items failed (see its report below); phase 2 next, as the user asked.
+**Now:** phase 2 running, next task 2.3. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
 | Plan | `main` | written 2026-12-28, approved 2026-12-28 | |
 | 1 Foundation | `rn/phase-1` | built and tested on the emulator; failed: no phone test, start time, memory | `v2.0.0-p1` |
-| 2 Core flows | `rn/phase-2` | not started | |
+| 2 Core flows | `rn/phase-2` | running | |
 | 3 The rest | `rn/phase-3` | not started | |
 
 ## How to go on after /clear
@@ -38,8 +38,8 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 1.12 The recording card | done | What a recording is doing, on every new page |
 | 1.13 Reanimated 4.9? | no: it does not build | Reanimated 4.9: measured, and the decision |
 | 1.14 Close phase 1 | done, but step 6 (phone) not run and two targets of step 7 missed; no answer about the look yet | see the report |
-| 2.1 Live words | | |
-| 2.2 The recording page | | |
+| 2.1 Live words | done | The words you speak, as a native view for the new page |
+| 2.2 The recording page | done on the emulator, demo voice | The new recording page |
 | 2.3 Nothing is lost | | |
 | 2.4 Search | | |
 | 2.5 The note's words and bridge | | |
@@ -111,6 +111,10 @@ Filled in while the pages are ported. An old screen test is deleted only when ev
 | HomeBarTest | the toolbar has room for everything on any screen | `the_dock_has_room_for_everything_on_a_small_and_a_wide_screen` |
 | HomeBarTest | the badge counts what the tasks page shows for today | `the_badge_counts_what_the_tasks_page_shows_for_today` |
 
+### The recording page (phase 2, task 2)
+
+`LiveScreenTest` and `LiveEditTest` to `LiveRnTest`: empty page to `an_empty_page_invites_you_to_speak`; words and highlighting are the same `ToneSentences` (old component tests, and `the_words_show_and_done_saves_the_note_and_opens_it`); buttons to `pause_stops_and_resumes`, `the_words_show...`, `discard_asks_and_keeps_nothing`; transcribing to `nothing_can_be_pressed_while_transcribing`; pencil only when paused to `an_empty_page...`; pencil opens the field and Done goes back to `the_field_holds_the_text_so_far...`; pending sentences to `while_sentences_are_pending_the_pencil_waits`; resume after an edit to `a_recording_edited_in_the_middle...`. The tone hint stays in `LiveScreenTest` (same composable; the demo voice senses tone). A refused edit is the controller's behaviour, not tested again in React Native. `LiveRecordingTest` is about the notification and is unchanged.
+
 ## Phase 1 report (2026-12-29)
 
 | | Result |
@@ -181,8 +185,15 @@ Nothing yet.
 - Task 13: Reanimated 4.9.0 with worklets 0.15.0 does not build: `expo-modules-core` 58 stops at `worklets/Compat/StableApi.h:14: "Define WORKLETS_STABLE_API_TARGET as a SemVer string in your native build settings to use the Worklets C++ API."` So nothing was measured and we stay on 4.7.1, as the plan says. Cost if wrong: none; look again with the next Expo.
 - Task 14 step 1: the minified `-Perf -Emulator` build was walked through page by page (Home, drawer and its seven pages, Notetaker, Tasks, search, new note, a demo recording to a saved note, the note opened from its card, selection, Undo): no crash, so no new keep rule. Found on the way: an empty model chip on a note the demo voice made (`modelId` ""), as in 1.1.4; fixed. Cost if wrong: none.
 
+- Task 2.1: no `onEdit` and no `sensesTone` in the event: the native view calls `editHead` itself and shows the tone hint itself. Cost if wrong: none.
+- Task 2.2: the waves are a native view (`WavesView`, the same `GradientWaves`), not a Skia copy of the shader: same picture, less code, no JavaScript work per frame. Cost if wrong: none.
+- Task 2.2: the arrival leaves the page first and then flies: expo-router tears down the effects of a covered page, so under the recording page Home cannot say where its cards are. Cost if wrong: none; the recording page's ground fades before the flight.
+- Task 2.2, two bugs found and fixed: opening a ported page that is not Home used `dismissTo`, which put the recording page in Home's place; and both native modules stopped all their events when the last listener of any one event left (`Feeds.kt`), so the card stayed "Listening" after Stop. `VoiceRnTest.a_finished_recording_says_so_and_opens_the_note` failed without the second fix.
+- Task 2.2: `HomeRnTest`'s tone search tapped Search before the list was on screen (one failure in three runs); it waits for a card now.
+
 ## Log
 
+- 2026-12-29: phase 2, tasks 1 and 2. On the emulator: LiveRnTest 10, HomeRnTest 34 (three runs), VoiceRnTest, OldPagesRnTest, LaunchRnTest, LiveScreenTest and LiveEditTest pass; jest 169. The arrival (orb to the new card, note from the card) seen in a screen recording.
 - 2026-12-29: phase 1 closed; the phone step and two speed/memory targets failed, see its report. Release builds had carried x86_64 libraries (fixed in `build.ps1`, which now fails if it happens), and Home never called `reportFullyDrawn` (added).
 - 2026-12-28: plan written. Trial build in a throwaway copy outside the repo; results in `PLAN.md`, section 3. On the emulator: speech with the demo voice, the native editor, an old page, and an update from 1.1.4 with all data equal. Measured there: list on screen 857 ms against 658 ms, memory on Home about 240 MB against 50 MB.
 - 2026-12-28: tasks 0 to 5. 684 JVM tests pass on Gradle 9.6.1. On the emulator the button records, words arrive, Stop saves a note. Real model on a phone: not tested yet.

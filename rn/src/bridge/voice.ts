@@ -20,4 +20,5 @@ declare class VoiceNative extends NativeModule<Events> {
   beginEdit(): Promise<boolean>; copyLive(): void; textSize(): number; setTextSize(sp: number): void;
 }
 export const Voice = requireNativeModule<VoiceNative>('TalktoVoice');
+export const Waves = requireNativeView<{ style?: StyleProp<ViewStyle> }>('TalktoVoice', 'WavesView');
 export const LiveWords = requireNativeView<{ size: number; editing: boolean; onSize(e: { nativeEvent: { size: number } }): void; onModels(): void; style?: StyleProp<ViewStyle> }>('TalktoVoice', 'LiveWordsView');
