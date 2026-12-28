@@ -1,10 +1,15 @@
+import '../global.css';
 import { router, Stack, usePathname, useRootNavigationState } from 'expo-router';
+import { HeroUINativeProvider } from 'heroui-native';
 import { useEffect, useRef } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { askVoice } from '../ask';
 import { Shell } from '../bridge/shell';
 import { Voice, type VoiceState } from '../bridge/voice';
-import { LookProvider } from '../design/look';
+import { LookProvider, useLook } from '../design/look';
 import { launch, open, routes } from '../nav';
+import { OrbProvider } from '../orb/OrbLayer';
+import { HeroProvider } from '../ui/Hero';
 
 /** What brought the app to the front, and a recording that began somewhere else (tile, notification, the floating orb). */
 function Arrivals() {
@@ -19,7 +24,7 @@ function Arrivals() {
     };
     const take = async () => {
       const l = Shell.takeLaunch(); if (!l) return;
-      if (l.kind !== 'start') return launch(l, !!(Voice.current() as { forTasks?: boolean }).forTasks);
+      if (l.kind !== 'start') return launch(l, !!Voice.current().forTasks);
       if (await askVoice()) Voice.start(null);
     };
     if (!Shell.onboarded) router.replace({ pathname: '/old', params: { route: routes.onboarding } });
@@ -30,6 +35,15 @@ function Arrivals() {
   return null;
 }
 
+/** A page that grows out of a card draws itself over the page behind (ui/Hero.tsx). */
+const over = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
+
+/** The pages, on the theme's ground: a transition never shows another colour. */
+function Pages() {
+  const ground = { backgroundColor: useLook().colors.background };
+  return <HeroProvider><OrbProvider><Stack screenOptions={{ headerShown: false, contentStyle: ground }}><Stack.Screen name="note" options={over} /></Stack><Arrivals /></OrbProvider></HeroProvider>;
+}
+
 export default function Root() {
-  return <LookProvider><Stack screenOptions={{ headerShown: false }} /><Arrivals /></LookProvider>;
+  return <GestureHandlerRootView style={{ flex: 1 }}><LookProvider><HeroUINativeProvider><Pages /></HeroUINativeProvider></LookProvider></GestureHandlerRootView>;
 }

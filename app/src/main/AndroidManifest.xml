@@ -34,6 +34,9 @@
         </intent>
     </queries>
 
+    <!-- Skia asks for Vulkan and the Play Store would then hide the app from phones without it; those draw the orb in Compose -->
+    <uses-feature android:name="android.hardware.vulkan.version" tools:node="remove" />
+
     <application
         android:name=".TalktoApp"
         android:networkSecurityConfig="@xml/network_security_config"

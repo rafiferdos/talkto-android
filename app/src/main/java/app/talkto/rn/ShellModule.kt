@@ -10,6 +10,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import app.talkto.LaunchRequest
+import app.talkto.model.OrbMode
 import app.talkto.design.colorSchemeFor
 import app.talkto.design.isDark
 import app.talkto.model.OrbLook
@@ -67,6 +68,13 @@ class ShellModule : Module() {
         Property("onboarded") { settings.onboarded }
         /** Tells Android that the first page is complete (what `measure.ps1` waits for). */
         AsyncFunction("fullyDrawn") { appContext.currentActivity?.reportFullyDrawn(); Unit }.runOnQueue(Queues.MAIN)
+
+        /** The orb in Compose: the looks we have no shader for, and phones without Vulkan. */
+        View(OrbView::class) {
+            Prop("mode") { v: OrbView, m: String -> v.mode = OrbMode.valueOf(m.replaceFirstChar { it.uppercase() }) }
+            Prop("tone") { v: OrbView, t: String? -> v.tone = t }
+            OnViewDestroys { v: OrbView -> v.dispose() }
+        }
 
         View(OldPagesView::class) {
             Events("onLeave", "onElsewhere")

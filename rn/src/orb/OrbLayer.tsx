@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Canvas, Fill, Shader, Skia } from 'react-native-skia';
+import { NativeOrb } from '../bridge/shell';
 import { Voice } from '../bridge/voice';
 import { useLook } from '../design/look';
 import { FADE, go, grow, press, useReduced } from '../design/motion';
@@ -31,14 +32,22 @@ export function OrbProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={orb}>
       {children}
-      <Animated.View pointerEvents="none" style={[styles.layer, box]}><Picture mode={mode} level={level} tone={tone} still={reduced} /></Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.layer, box]}><Drawn mode={mode} level={level} tone={tone} still={reduced} /></Animated.View>
     </Ctx.Provider>
   );
 }
 
+/** Our shaders are drawn here. The Mirage looks have none, and without Vulkan Skia draws nothing: Compose draws those. */
+function Drawn(props: { mode: OrbMode; level: SharedValue<number>; tone: SharedValue<Rgb | null>; still: boolean }) {
+  const { orb, tones } = useLook();
+  if (Skia.gpu.isAvailable !== false && Voice.orbShader(orb.style) != null) return <Picture {...props} />;
+  const t = props.tone.value;
+  return <NativeOrb style={{ width: FULL, height: FULL }} mode={props.mode} tone={t && (Object.keys(tones).find((n) => tones[n]!.orb.join() === t.join()) ?? null)} />;
+}
+
 function Picture({ mode, level, tone, still }: { mode: OrbMode; level: SharedValue<number>; tone: SharedValue<Rgb | null>; still: boolean }) {
   const { palette, speed, glow, style } = useLook().orb; const colours: Palette = palette;
-  const effect = useMemo(() => Skia.RuntimeEffect.Make(Voice.orbShader(style) ?? Voice.orbShader('pearl')!)!, [style]);
+  const effect = useMemo(() => Skia.RuntimeEffect.Make(Voice.orbShader(style)!)!, [style]);
   const state = useSharedValue(rest()); const u = useSharedValue(uniforms(rest(), FULL, colours, glow));
   const frame = useFrameCallback((f) => { const s = step(state.value, (f.timeSincePreviousFrame ?? 0) / 1000, mode, level.value, tone.value, speed); state.value = s; u.value = uniforms(s, FULL, colours, glow); }, false);
   useEffect(() => { frame.setActive(!still && mode !== 'idle'); return () => frame.setActive(false); }, [still, mode]);   // at rest it is a still picture and costs nothing
