@@ -62,6 +62,7 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // The speech engine only exists for arm64; every phone this app targets is arm64.
             // -PemulatorAbis keeps x86_64 so a minified build can be run on the emulator (never for a published APK).
+            // React Native adds its own architectures on top of this filter, so build.ps1 also passes -PreactNativeArchitectures=arm64-v8a.
             if (!project.hasProperty("emulatorAbis")) ndk { abiFilters += "arm64-v8a" }
             // -Pperf: the build people get, but as the test app, so it can be measured on a phone without touching the real one.
             if (project.hasProperty("perf")) { applicationIdSuffix = ".debug"; signingConfig = signingConfigs.getByName("debug") }
