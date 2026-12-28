@@ -36,7 +36,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 1.10 The orb and the transitions | done | 2aeb3e8 |
 | 1.11 Home | done; the screenshots are with the user ("is this the direction?"), the answer goes under "What the user said" and is done before 1.14 | The new Home |
 | 1.12 The recording card | done | What a recording is doing, on every new page |
-| 1.13 Reanimated 4.9? | | |
+| 1.13 Reanimated 4.9? | no: it does not build | Reanimated 4.9: measured, and the decision |
 | 1.14 Close phase 1 | | |
 | 2.1 Live words | | |
 | 2.2 The recording page | | |
@@ -148,6 +148,7 @@ Nothing yet.
 - Task 11, not explained: about once in forty runs a fast Back left an empty page at card size over Home. Two timers in `Hero.tsx` remove it. Cost if wrong: it can still happen and last up to 1.2 s.
 - Task 11, 500 notes on the emulator, debug build: the page is built in 95 to 133 ms off the main thread, reaches JavaScript about 150 ms later, and is drawn about 0.4 s after that.
 - Task 12: the card stands on Home's dock (`lift`), the picture picker of models opens inside the message, not in a dialog; `VoiceController.show` is a test seam (the demo voice cannot fail); a fourth test for the message that goes by itself. Cost if wrong: small.
+- Task 13: Reanimated 4.9.0 with worklets 0.15.0 does not build: `expo-modules-core` 58 stops at `worklets/Compat/StableApi.h:14: "Define WORKLETS_STABLE_API_TARGET as a SemVer string in your native build settings to use the Worklets C++ API."` So nothing was measured and we stay on 4.7.1, as the plan says. Cost if wrong: none; look again with the next Expo.
 
 ## Log
 
