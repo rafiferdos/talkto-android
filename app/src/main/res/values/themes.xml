@@ -8,6 +8,13 @@
         <item name="android:enforceStatusBarContrast">false</item>
     </style>
 
+    <!-- The React Native window: ReactActivity is an AppCompat activity. The ink ground shows until the first frame. -->
+    <style name="Theme.Talkto.React" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">#0C0D12</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+
     <!-- A window with nothing in it that blurs what is behind it (the overlay panel's blur bands). -->
     <style name="Animation.Talkto.Card" parent="android:Animation">
         <item name="android:windowEnterAnimation">@anim/card_in</item>

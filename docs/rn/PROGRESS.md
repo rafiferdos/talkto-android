@@ -24,11 +24,11 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | Task | State | Commit |
 |---|---|---|
 | 1.0 Branch and safety copies | done | 5ae0905 |
-| 1.1 Measure the old app | | |
-| 1.2 The upgrade test | | |
-| 1.3 The older build tools | | |
-| 1.4 Expo in the build | | |
-| 1.5 The spike (go or no-go) | | |
+| 1.1 Measure the old app | done | 6d096f9 |
+| 1.2 The upgrade test | done | 2eebc47 |
+| 1.3 The older build tools | done | d963101 |
+| 1.4 Expo in the build | done | 681931f |
+| 1.5 The spike (go or no-go) | passed with the demo voice; real model on a phone not yet tried | |
 | 1.6 Colours, type, words, motion | | |
 | 1.7 Ways into the app | | |
 | 1.8 The old pages in the new window | | |
@@ -82,6 +82,7 @@ Filled in while the pages are ported. An old screen test is deleted only when ev
 
 ## Open
 
+- Baseline on a phone: not measured. The X200 had the measuring build installed but the user was using the phone.
 - For the user: is about 190 MB more memory with the window open acceptable (`PLAN.md` section 8)? To be decided with the phone numbers of phase 1.
 
 ## What the user said about the look
@@ -98,3 +99,4 @@ Nothing yet.
 ## Log
 
 - 2026-12-28: plan written. Trial build in a throwaway copy outside the repo; results in `PLAN.md`, section 3. On the emulator: speech with the demo voice, the native editor, an old page, and an update from 1.1.4 with all data equal. Measured there: list on screen 857 ms against 658 ms, memory on Home about 240 MB against 50 MB.
+- 2026-12-28: tasks 0 to 5. 684 JVM tests pass on Gradle 9.6.1. On the emulator the button records, words arrive, Stop saves a note. Real model on a phone: not tested yet.

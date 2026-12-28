@@ -8,7 +8,10 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class TalktoApp : Application() {
+class TalktoApp : Application(), com.facebook.react.ReactApplication {
+    /** Only a window asks for it: the keyboard, the floating orb and the receivers never load React Native. */
+    override val reactHost: com.facebook.react.ReactHost by lazy { app.talkto.rn.ReactRuntime.host(this) }
+
     override fun onCreate() {
         super.onCreate(); Shortcuts.publish(this)
         downloads.keepAlive = { app.talkto.ui.models.DownloadKeeper.start(this) }
