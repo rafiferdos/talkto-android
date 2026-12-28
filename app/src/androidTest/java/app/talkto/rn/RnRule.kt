@@ -34,13 +34,17 @@ class RnRule : ExternalResource() {
     }
 
     fun open(intent: Intent = Intent(app, MainActivity::class.java)) { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); see("home", 30_000) }
-    fun see(id: String, ms: Long = 8_000): UiObject2 = checkNotNull(device.wait(Until.findObject(By.res(id)), ms)) { "no view with the id $id" }
+    fun see(id: String, ms: Long = 8_000): UiObject2 = checkNotNull(device.wait(Until.findObject(By.res(id)), ms)) { device.takeScreenshot(java.io.File(app.getExternalFilesDir(null), "missing-$id.png")); "no view with the id $id" }
     fun gone(id: String, ms: Long = 8_000) = check(device.wait(Until.gone(By.res(id)), ms) == true) { "$id is still there" }
     fun text(words: String, ms: Long = 8_000): UiObject2 = checkNotNull(device.wait(Until.findObject(By.textContains(words)), ms)) { "nobody says $words" }
     fun tap(id: String) = see(id).click()
     /** For a row further down: pinned notes come first, and only what is on the screen can be found. */
     fun scrollTo(id: String): UiObject2 { repeat(12) { device.findObject(By.res(id))?.let { return it }; device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight * 2 / 5, 24); device.waitForWindowUpdate(null, 400) }; return see(id, 500) }
     /** Types with the hardware keyboard, then puts the screen keyboard away. */
-    fun type(words: String) { device.executeShellCommand("input text ${words.replace(" ", "%s")}"); if (keyboardOpen()) device.pressBack() }
+    fun type(words: String) { device.executeShellCommand("input text ${words.replace(" ", "%s")}"); // the keyboard may still be on its way up
+        val end = System.currentTimeMillis() + 2_000; while (!keyboardOpen() && System.currentTimeMillis() < end) Thread.sleep(100)
+        if (keyboardOpen()) device.pressBack() }
+    /** Back out of a page: the first Back only puts the keyboard away when it is up. */
+    fun leave() { if (keyboardOpen()) device.pressBack(); device.pressBack() }
     private fun keyboardOpen() = "mInputShown=true" in device.executeShellCommand("dumpsys input_method")
 }

@@ -136,8 +136,10 @@ fun AppNav(
         },
     ) {
         composable(Routes.ONBOARDING) { app.talkto.ui.onboarding.OnboardingScreen(onDone = { go(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } } }) }
-        composable(Routes.HOME) {
+        composable("${Routes.HOME}?search={search}", listOf(androidx.navigation.navArgument("search") { defaultValue = "" })) { entry ->
             HomeRoute(
+                searching = entry.arguments?.getString("search") == "1",
+                onSearchClosed = { back() },
                 onOpenNote = { go(Routes.note(it)) },
                 onNewNote = { kind, label -> go(Routes.newNote(kind.name, label)) },
                 onEditLabels = { go(Routes.LABELS) },

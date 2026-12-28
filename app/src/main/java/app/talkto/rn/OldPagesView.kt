@@ -1,8 +1,10 @@
 package app.talkto.rn
 
+import androidx.compose.runtime.remember
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import android.content.Context
 import app.talkto.voice.VoiceController
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +55,8 @@ internal fun ComposePart.Dressed(content: @Composable () -> Unit) {
 @OptIn(ExperimentalComposeUiApi::class)
 class OldPagesView(context: Context, appContext: AppContext) : ComposePart(context, appContext) {
     var route by mutableStateOf<String?>(null)
+    /** False while another React Native page is over this one: its Back handlers must sleep, or they take that page's Back. */
+    var front by mutableStateOf(true)
     /** The old navigation is at its first page and Back was asked for. */
     val onLeave by EventDispatcher()
     /** A page was wanted that lives in React Native now. */
@@ -61,7 +65,12 @@ class OldPagesView(context: Context, appContext: AppContext) : ComposePart(conte
     init {
         show {
             Dressed {
-                route?.let { r -> key(r) { Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { AppNav(start = r, onExit = { onLeave(emptyMap<String, Any>()) }, elsewhere = { to -> Ported.has(to).also { if (it) onElsewhere(mapOf("route" to to)) } }) } } }
+                // Under another page only the Back handlers sleep, its lifecycle stays. Nothing is provided while it is on top: a provided owner would reach into its sheets,
+                // which are windows of their own and must hear their own Back.
+                val asleep = rememberNavigationEventDispatcherOwner(enabled = false, parent = checkNotNull(LocalNavigationEventDispatcherOwner.current))
+                CompositionLocalProvider(*if (front) emptyArray() else arrayOf(LocalNavigationEventDispatcherOwner provides asleep)) {
+                    route?.let { r -> key(r) { Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { AppNav(start = r, onExit = { onLeave(emptyMap<String, Any>()) }, elsewhere = { to -> Ported.has(to).also { if (it) onElsewhere(mapOf("route" to to)) } }) } } }
+                }
             }
         }
     }
@@ -70,5 +79,6 @@ class OldPagesView(context: Context, appContext: AppContext) : ComposePart(conte
 /** Routes of the old navigation that are React Native pages now. One name is added here when a page is ported. */
 object Ported {
     private val names = setOf("home")
-    fun has(route: String) = route.substringBefore('?').substringBefore('/') in names
+    /** Home's search is still the old page. */
+    fun has(route: String) = route != "home?search=1" && route.substringBefore('?').substringBefore('/') in names
 }

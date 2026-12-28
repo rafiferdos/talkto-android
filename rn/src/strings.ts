@@ -882,7 +882,8 @@ export const S = {
   "download_mobile_text": "You are not on Wi-Fi. This downloads %1$s.",
   "download_mobile_ok": "Download anyway",
   "meeting_other_models": "Choose other models",
-  "meeting_no_summary": "The words are written down. For a summary talkto needs a writing model."
+  "meeting_no_summary": "The words are written down. For a summary talkto needs a writing model.",
+  "home_search": "Search"
 } as const;
 export const P = {
   "search_found": {
@@ -940,6 +941,14 @@ export const P = {
   "tasks_added": {
     "one": "Added %d task",
     "other": "Added %d tasks"
+  },
+  "home_notes": {
+    "one": "%d note",
+    "other": "%d notes"
+  },
+  "home_tasks_today": {
+    "one": "%d task today",
+    "other": "%d tasks today"
   }
 } as const;
 /** fmt(S.voice_saved_tone, 'Happy') */

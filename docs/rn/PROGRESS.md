@@ -32,9 +32,9 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 1.6 Colours, type, words, motion | done | |
 | 1.7 Ways into the app | done; tap-to-recording against 1.1.4 is measured in 1.14 (perf builds) | |
 | 1.8 The old pages in the new window | done | |
-| 1.9 The Home bridge | done; the 500-note timing is taken in 1.11, when a page listens | |
-| 1.10 The orb and the transitions | | |
-| 1.11 Home | | |
+| 1.9 The Home bridge | done | |
+| 1.10 The orb and the transitions | done | 2aeb3e8 |
+| 1.11 Home | done; the screenshots are with the user ("is this the direction?"), the answer goes under "What the user said" and is done before 1.14 | The new Home |
 | 1.12 The recording card | | |
 | 1.13 Reanimated 4.9? | | |
 | 1.14 Close phase 1 | | |
@@ -79,6 +79,37 @@ Filled in while the pages are ported. An old screen test is deleted only when ev
 
 | Old test | Case | New test |
 |---|---|---|
+| HomeNotesTest | an empty home says where notes will appear | `an_empty_home_says_where_notes_will_appear` |
+| HomeNotesTest | notes and checklists show as cards with their text and open work | `notes_and_checklists_show_as_cards_and_a_tap_opens_one` |
+| HomeNotesTest | pinned notes get their own section above the others | `pinned_notes_get_their_own_section_above_the_others` |
+| HomeNotesTest | without pinned notes there are no section headers | without_pinned_notes_there_is_no_pinned_section (the new page always heads a group with its day) |
+| HomeNotesTest | the view toggle switches between grid and list | `the_view_switch_makes_the_cards_compact_and_back` |
+| HomeNotesTest | the new note button offers a note or a list | `a_new_note_and_a_new_list_can_be_made` |
+| HomeNotesTest | the dock s right button opens the tasks page | `the_dock_opens_tasks_and_the_notetaker` |
+| HomeNotesTest | a note made inside a label view carries that label | `a_note_made_inside_a_label_view_carries_that_label` |
+| HomeNotesTest | archive and trash views have their own empty messages | `archive_and_trash_have_their_own_empty_messages` |
+| HomeSelectionTest | a long press selects a card and more taps add to the selection | `a_long_press_selects_a_card_and_more_taps_add_to_the_selection` |
+| HomeSelectionTest | select all selects every visible note | `select_all_selects_every_visible_note` |
+| HomeSelectionTest | pinning the selection moves it into the pinned section | `pinning_the_selection_moves_it_into_the_pinned_section` |
+| HomeSelectionTest | archiving shows an undo and undo brings the note back pinned as before | `archiving_shows_an_undo_and_undo_brings_the_note_back_pinned_as_before` |
+| HomeSelectionTest | trashing two notes says so in the plural and undo restores both | `trashing_two_notes_says_so_in_the_plural_and_undo_restores_both` |
+| HomeSelectionTest | a new message replaces the pending undo | `a_new_message_replaces_the_pending_undo` |
+| HomeSelectionTest | in the trash the bar offers only restore and delete forever | `in_the_trash_the_bar_offers_only_restore_and_delete_forever` |
+| HomeSelectionTest | delete forever asks first in the singular and then removes the note | `delete_forever_asks_first_in_the_singular_and_then_removes_the_note` |
+| HomeSelectionTest | empty trash asks first then clears everything | `empty_trash_asks_first_then_clears_everything` |
+| HomeSelectionTest | colouring the selection changes the note colour | `colouring_the_selection_changes_the_note_colour` |
+| HomeSelectionTest | duplicate makes a copy titled with copy and no recording | `duplicate_makes_a_copy_and_copy_text_formats_a_checklist` |
+| HomeSelectionTest | copy text formats a checklist with ticked and open boxes | `duplicate_makes_a_copy_and_copy_text_formats_a_checklist` |
+| HomeToneTest | picking a tone keeps only voice notes that sounded that way | `picking_a_tone_in_the_search_keeps_only_notes_that_sounded_that_way_and_leaving_returns_home` |
+| HomeToneTest | a toned voice note shows its mood strip and a plain note does not | `a_toned_voice_note_shows_its_mood_strip_and_a_plain_note_does_not` |
+| HomeBarTest | the search offers only what the notes have | stays with the old search page until phase 2 |
+| HomeBarTest | leaving the search leaves no words and no filter behind | stays with the old search page until phase 2 |
+| HomeBarTest | a found note shows the words even from deep in its text | stays with the old search page until phase 2 |
+| HomeBarTest | back closes the menu and then the search | `back_closes_the_menu_then_the_section_and_then_the_search` |
+| HomeBarTest | selecting does not move the notes | `selecting_does_not_move_the_notes` |
+| HomeBarTest | reading on folds the toolbar into the orb and going back up opens it | `reading_on_folds_the_dock_into_the_orb_and_the_orb_does_not_move` |
+| HomeBarTest | the toolbar has room for everything on any screen | `the_dock_has_room_for_everything_on_a_small_and_a_wide_screen` |
+| HomeBarTest | the badge counts what the tasks page shows for today | `the_badge_counts_what_the_tasks_page_shows_for_today` |
 
 ## Open
 
@@ -88,6 +119,11 @@ Filled in while the pages are ported. An old screen test is deleted only when ev
 ## What the user said about the look
 
 Nothing yet.
+
+## Asked by the user while phase 1 ran (2026-12-28)
+
+- After phase 1 is complete, start phase 2 (`phase-2.md`). Not before.
+- Use the Redmi K50i (USB) for tests where possible, else the emulator. On 2026-12-28 it did not show up on USB at all (no Android device listed by Windows), so the emulator was used. Check again at the phone steps of task 14.
 
 ## Rulings made while running
 
@@ -105,9 +141,16 @@ Nothing yet.
 - The placeholder Home has a button per page (`go-*`, `new-text`) until task 11 replaces it. Cost if wrong: none.
 - Task 9: the time from `page()` to the JavaScript listener is measured with the real Home in task 11; nothing listens before that. Cost if wrong: a slow page is found two tasks later.
 - Security review after tasks 7 and 8, both fixed with a test that failed first: an intent replayed from Recents is ignored, and `+native-intent.ts` sends every outside link to Home. Cost if wrong: none.
+- Task 10 files: `rn/src/app/note.tsx` was added; only `note` is a transparent modal, `live` comes in phase 2. The page ground is the theme's, not the fixed colour of the plan. Cost if wrong: none.
+- Task 11: the big title scrolls away and a small one fades in (no shrinking bar); in Archive and Trash the swipes are unarchive or restore and trash; search opens the old page. Cost if wrong: looks only.
+- Task 11 additions: three strings (`home_search`, `home_notes`, `home_tasks_today`), `lucide-react-native`, the dock keeps the id `home-toolbar`. Of `tags.mjs ui/home` only the search page's and the label page's ids are missing. Cost if wrong: none.
+- Task 11, bugs found and fixed, each in old pages hosted in the new window: an old page's view name was missing (every old page showed a giant orb); a page above a note closed the note on Back (`front` prop); words typed after coming back to a note were not saved (each hosted page now keeps its own view models); bottom sheets ignored Back (my first `front` fix did that); Reanimated `entering` inside FlashList left the first card 427 px low (`Arrive`); the closing card stayed blank and the orb hidden about 0.7 s after Back (clamped spring, box fades at the end). Cost if wrong: these have tests or were seen on screen; the last one only in a recording.
+- Task 11, not explained: about once in forty runs a fast Back left an empty page at card size over Home. Two timers in `Hero.tsx` remove it. Cost if wrong: it can still happen and last up to 1.2 s.
+- Task 11, 500 notes on the emulator, debug build: the page is built in 95 to 133 ms off the main thread, reaches JavaScript about 150 ms later, and is drawn about 0.4 s after that.
 
 ## Log
 
 - 2026-12-28: plan written. Trial build in a throwaway copy outside the repo; results in `PLAN.md`, section 3. On the emulator: speech with the demo voice, the native editor, an old page, and an update from 1.1.4 with all data equal. Measured there: list on screen 857 ms against 658 ms, memory on Home about 240 MB against 50 MB.
 - 2026-12-28: tasks 0 to 5. 684 JVM tests pass on Gradle 9.6.1. On the emulator the button records, words arrive, Stop saves a note. Real model on a phone: not tested yet.
 - 2026-12-28: tasks 6 to 8. On the emulator: LaunchRnTest 6, WithoutReactTest 3, OldPagesRnTest 2 pass; the quick tile, every old page, a dialog, the picture picker, a live theme change and a true first start checked by hand.
+- 2026-12-29: tasks 9 to 11. On the emulator: HomeRnTest, OldPagesRnTest, LaunchRnTest and WithoutReactTest (run alone) pass, old Home and editor tests 62 pass, jest 169. Looked at dark, light, Moss, 0, 3, 6 and 500 notes, Bangla titles, compact, animations off. `docs/screenshots/2.0-p1/`.

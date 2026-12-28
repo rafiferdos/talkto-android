@@ -72,6 +72,8 @@ class HomeModule : Module() {
         AsyncFunction("undo") Coroutine { id: Int -> undos.remove(id)?.invoke(); Unit }
         /** The shape and length of a recording, for the small waveform. Null when the file is gone. */
         AsyncFunction("clip") Coroutine { path: String -> withContext(Dispatchers.IO) { runCatching { WavPeaks.read(files.resolve(path), 28) }.getOrNull()?.let { mapOf("bars" to it.bars.map { b -> b.toFloat() }, "seconds" to it.seconds) } } }
+        // as in the old app: a window that is gone takes the section and the selection with it
+        OnActivityDestroys { watching?.cancel(); vm = null; undos.clear(); vms.clear() }
         OnDestroy { appContext.mainQueue.launch { vms.clear() } }
     }
 

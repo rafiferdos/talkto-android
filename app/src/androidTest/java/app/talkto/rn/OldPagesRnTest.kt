@@ -25,8 +25,8 @@ class OldPagesRnTest {
     /** A closed page that stayed composed took every later Back for itself. */
     @Test fun back_still_works_after_several_old_pages() {
         rn.open()
-        for ((button, shows) in listOf("go-settings" to "settings-search", "go-notetaker" to "old-page", "go-models" to "models-front", "go-history" to "history-search")) {
-            rn.tap(button); rn.see(shows); Thread.sleep(1_000)
+        for ((button, shows) in listOf("drawer-settings" to "settings-search", "open-meetings" to "old-page", "drawer-models" to "models-front", "drawer-history" to "history-search")) {
+            if (button.startsWith("drawer-")) { rn.see("notes-grid"); rn.tap("home-menu") }; rn.tap(button); rn.see(shows); Thread.sleep(1_000)
             rn.device.pressBack(); rn.see("home")
         }
     }

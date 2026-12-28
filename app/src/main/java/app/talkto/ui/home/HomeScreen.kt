@@ -163,7 +163,9 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel(),
     onTasks: (() -> Unit)? = null,
     onMeetings: (() -> Unit)? = null,
-) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels, onSettings, onHistory, onWords, onTasks, onMeetings)
+    searching: Boolean = false,
+    onSearchClosed: () -> Unit = {},
+) = HomeScreen(viewModel, onOpenNote, onNewNote, onEditLabels, onVoice, onModels, onSettings, onHistory, onWords, onTasks, onMeetings, searching, onSearchClosed)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -179,6 +181,9 @@ fun HomeScreen(
     onWords: (() -> Unit)? = null,
     onTasks: (() -> Unit)? = null,
     onMeetings: (() -> Unit)? = null,
+    /** Opened for its search (from the React Native Home): closing the search leaves the page. */
+    searchOnly: Boolean = false,
+    onSearchClosed: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -216,11 +221,11 @@ fun HomeScreen(
         val density = LocalDensity.current
         var headerPx by remember { mutableIntStateOf(0) }
         // The search: its words live here, not in the flow (fed back from there they come late and the cursor jumps).
-        var open by rememberSaveable { mutableStateOf(false) }
+        var open by rememberSaveable { mutableStateOf(searchOnly) }
         var text by rememberSaveable { mutableStateOf(state.search) }
         val searching = open || state.narrowed || text.isNotEmpty()
         val focus = LocalFocusManager.current
-        fun endSearch() { open = false; text = ""; vm.endSearch(); focus.clearFocus() }
+        fun endSearch() { open = false; text = ""; vm.endSearch(); focus.clearFocus(); if (searchOnly) onSearchClosed() }
         BackHandler(enabled = searching && !state.selecting) { endSearch() }
         BackHandler(enabled = drawer.targetValue == DrawerValue.Open) { scope.launch { drawer.close() } }   // the last one asked wins: the open menu goes first
         LaunchedEffect(Unit) { if (text != state.search) vm.setSearch(text) }   // Android closed the app in the middle of a search: the words are kept here, not there

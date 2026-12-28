@@ -79,6 +79,7 @@ class ShellModule : Module() {
         View(OldPagesView::class) {
             Events("onLeave", "onElsewhere")
             Prop("route") { v: OldPagesView, r: String? -> v.route = r }
+            Prop("front") { v: OldPagesView, f: Boolean? -> v.front = f != false }
             OnViewDestroys { v: OldPagesView -> v.dispose() }
         }
     }

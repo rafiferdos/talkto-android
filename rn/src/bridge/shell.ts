@@ -10,4 +10,4 @@ export const Shell = requireNativeModule<ShellNative>('TalktoShell');
 /** The orb in Compose, for the looks without a shader and phones without Vulkan. Takes no touches. */
 export const NativeOrb = requireNativeView<ViewProps & { mode: 'idle' | 'listening' | 'thinking'; tone: string | null }>('TalktoShell', 'OrbView');
 /** The old Compose pages, started on one route of nav/AppNav.kt. Goes away in phase 3. */
-export const OldPages = requireNativeView<ViewProps & { route: string; onLeave(): void; onElsewhere(e: { nativeEvent: { route: string } }): void }>('TalktoShell');
+export const OldPages = requireNativeView<ViewProps & { route: string; front?: boolean; onLeave(): void; onElsewhere(e: { nativeEvent: { route: string } }): void }>('TalktoShell', 'OldPagesView');

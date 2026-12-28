@@ -981,4 +981,13 @@
     <string name="download_mobile_ok">Download anyway</string>
     <string name="meeting_other_models">Choose other models</string>
     <string name="meeting_no_summary">The words are written down. For a summary talkto needs a writing model.</string>
+    <string name="home_search">Search</string>
+    <plurals name="home_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="home_tasks_today">
+        <item quantity="one">%d task today</item>
+        <item quantity="other">%d tasks today</item>
+    </plurals>
 </resources>
