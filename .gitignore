@@ -31,3 +31,9 @@ app/build/
 # Tool caches
 .serena/
 __pycache__/
+
+# React Native
+node_modules/
+rn/.expo/
+rn/dist/
+rn-baseline/
