@@ -149,6 +149,7 @@ Nothing yet.
 - Task 11, 500 notes on the emulator, debug build: the page is built in 95 to 133 ms off the main thread, reaches JavaScript about 150 ms later, and is drawn about 0.4 s after that.
 - Task 12: the card stands on Home's dock (`lift`), the picture picker of models opens inside the message, not in a dialog; `VoiceController.show` is a test seam (the demo voice cannot fail); a fourth test for the message that goes by itself. Cost if wrong: small.
 - Task 13: Reanimated 4.9.0 with worklets 0.15.0 does not build: `expo-modules-core` 58 stops at `worklets/Compat/StableApi.h:14: "Define WORKLETS_STABLE_API_TARGET as a SemVer string in your native build settings to use the Worklets C++ API."` So nothing was measured and we stay on 4.7.1, as the plan says. Cost if wrong: none; look again with the next Expo.
+- Task 14 step 1: the minified `-Perf -Emulator` build was walked through page by page (Home, drawer and its seven pages, Notetaker, Tasks, search, new note, a demo recording to a saved note, the note opened from its card, selection, Undo): no crash, so no new keep rule. Found on the way: an empty model chip on a note the demo voice made (`modelId` ""), as in 1.1.4; fixed. Cost if wrong: none.
 
 ## Log
 
