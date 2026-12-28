@@ -29,9 +29,9 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 1.3 The older build tools | done | d963101 |
 | 1.4 Expo in the build | done | 681931f |
 | 1.5 The spike (go or no-go) | passed with the demo voice; real model on a phone not yet tried | |
-| 1.6 Colours, type, words, motion | done; live theme change is checked with task 1.8 | |
-| 1.7 Ways into the app | | |
-| 1.8 The old pages in the new window | | |
+| 1.6 Colours, type, words, motion | done | |
+| 1.7 Ways into the app | done; tap-to-recording against 1.1.4 is measured in 1.14 (perf builds) | |
+| 1.8 The old pages in the new window | done | |
 | 1.9 The Home bridge | | |
 | 1.10 The orb and the transitions | | |
 | 1.11 Home | | |
@@ -97,7 +97,15 @@ Nothing yet.
 - Upgrade test, task 2 step 4: with the same APK `compare` stops at the version check, so `version.txt` was set to 1 for the proof. It then named the changed file. Cost if wrong: none.
 - Task 2 `seed` run four times stops at the word list in runs 2 to 4, after it has written the notes: 128 notes, tasks and meeting once. Cost if wrong: none for measuring.
 
+- Tasks 7 and 8 are one commit: the reminder, note and meeting tests need the old pages. Cost if wrong: none.
+- Task 7: "before JavaScript" is measured as "before JavaScript first asked for a launch" (`Launches.asked`): the JavaScript context object exists before any code runs in it. Debug build, emulator, real tile: recording service about 0.7 s after the tap, JavaScript 0.9 s later. Cost if wrong: the order is checked a little more loosely than the plan asked.
+- Task 7: the reminder test reads the sheet's own words: a bottom sheet is its own window, where test ids are not resource ids. Cost if wrong: none.
+- Task 8: added `Voice.current()` (a page that listens late would miss a recording begun by the tile), first run uses `router.replace`, home uses `dismissTo`, and Back from a page with nothing under it closes the app. Cost if wrong: small.
+- Task 8, a bug found: an old page was composed again after `dispose()` and its Back handler then took every later Back. `ComposePart.dispose` empties the content first; `OldPagesRnTest.back_still_works_after_several_old_pages` failed without the fix and passes with it.
+- The placeholder Home has a button per page (`go-*`, `new-text`) until task 11 replaces it. Cost if wrong: none.
+
 ## Log
 
 - 2026-12-28: plan written. Trial build in a throwaway copy outside the repo; results in `PLAN.md`, section 3. On the emulator: speech with the demo voice, the native editor, an old page, and an update from 1.1.4 with all data equal. Measured there: list on screen 857 ms against 658 ms, memory on Home about 240 MB against 50 MB.
 - 2026-12-28: tasks 0 to 5. 684 JVM tests pass on Gradle 9.6.1. On the emulator the button records, words arrive, Stop saves a note. Real model on a phone: not tested yet.
+- 2026-12-28: tasks 6 to 8. On the emulator: LaunchRnTest 6, WithoutReactTest 3, OldPagesRnTest 2 pass; the quick tile, every old page, a dialog, the picture picker, a live theme change and a true first start checked by hand.

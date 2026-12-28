@@ -1,6 +1,8 @@
 package app.talkto
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -13,7 +15,10 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import app.talkto.design.colorSchemeFor
 import app.talkto.design.isDark
+import app.talkto.rn.Launches
 import app.talkto.rn.ReactRuntime
+import app.talkto.voice.VoiceController
+import app.talkto.voice.VoiceState
 import app.talkto.ui.settings.SettingsRepository
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -26,6 +31,8 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MainActivity : ReactActivity() {
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var voice: VoiceController
+    private var startWhenSeen = false
 
     override fun getMainComponentName() = "main"
 
@@ -36,6 +43,7 @@ class MainActivity : ReactActivity() {
         ReactRuntime.ensure(application)   // the keyboard, the orb and the services never pay for React Native: it loads with the first window
         enableEdgeToEdge()
         super.onCreate(null)
+        if (savedInstanceState == null) take(intent)   // a restart by Android must not record again
         // the parts outside React Native follow the theme: the bars' icons and what shows behind the pages
         lifecycleScope.launch {
             settings.theme.collect { t ->
@@ -56,5 +64,25 @@ class MainActivity : ReactActivity() {
 
     override fun onStop() { AppVisibility.foreground.value = false; super.onStop() }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); take(intent) }
+
+    /** The tile, a share, a notification. A recording begins here, in Kotlin, the moment the window may use the microphone; JavaScript only shows it. */
+    private fun take(intent: Intent?) {
+        when (val r = LaunchRequest.from(this, intent)) {
+            null -> Unit
+            LaunchRequest.StartVoice -> startWhenSeen = true
+            else -> Launches.waiting.value = r
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!startWhenSeen) return
+        startWhenSeen = false
+        when {
+            voice.state.value is VoiceState.Recording || voice.state.value is VoiceState.Transcribing -> Launches.waiting.value = LaunchRequest.ShowLive
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> voice.requestStart()
+            else -> Launches.waiting.value = LaunchRequest.StartVoice   // JavaScript asks for the microphone, then starts
+        }
+    }
 }

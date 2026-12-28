@@ -42,6 +42,8 @@ class VoiceModule : Module() {
         OnStopObserving { scope?.cancel(); scope = null }
         OnDestroy { scope?.cancel() }
 
+        /** What the last "state" event said: a page that starts listening late asks once. */
+        Function("current") { map(voice.state.value) }
         Function("start") { appendTo: Long? -> voice.requestStart(appendTo) }
         Function("stop") { voice.stop() }
         Function("pause") { voice.pause() }

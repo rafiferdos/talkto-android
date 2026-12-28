@@ -34,7 +34,11 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /** What the window was asked to open (a notification, a share, a tile without the microphone permission), until JavaScript takes it. */
-object Launches { val waiting = MutableStateFlow<LaunchRequest?>(null) }
+object Launches {
+    val waiting = MutableStateFlow<LaunchRequest?>(null)
+    /** JavaScript has run far enough to ask. A test reads it: recording must not have waited for this. */
+    @Volatile var asked = false
+}
 
 /** The app around the pages: what to open, the colours, and the old pages. */
 class ShellModule : Module() {
@@ -58,11 +62,17 @@ class ShellModule : Module() {
         OnDestroy { scope?.cancel() }
 
         /** The request, once: a second call gets null. */
-        Function("takeLaunch") { Launches.waiting.value?.let { r -> Launches.waiting.value = null; map(r) } }
+        Function("takeLaunch") { Launches.asked = true; Launches.waiting.value?.let { r -> Launches.waiting.value = null; map(r) } }
         Function("look") { look() }
         Property("onboarded") { settings.onboarded }
         /** Tells Android that the first page is complete (what `measure.ps1` waits for). */
         AsyncFunction("fullyDrawn") { appContext.currentActivity?.reportFullyDrawn(); Unit }.runOnQueue(Queues.MAIN)
+
+        View(OldPagesView::class) {
+            Events("onLeave", "onElsewhere")
+            Prop("route") { v: OldPagesView, r: String? -> v.route = r }
+            OnViewDestroys { v: OldPagesView -> v.dispose() }
+        }
     }
 
     private fun map(r: LaunchRequest) = when (r) {

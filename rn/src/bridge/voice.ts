@@ -7,6 +7,7 @@ export type VoiceState =
 export type Live = { text: string; partial: string; sentences: number; tone: string | null };
 type Events = { state(s: VoiceState & { forTasks?: boolean }): void; live(l: Live): void; level(l: { v: number }): void };
 declare class VoiceNative extends NativeModule<Events> {
+  current(): VoiceState & { forTasks?: boolean };
   /** False when it cannot start; the reason then comes as a state. */
   start(appendTo: number | null): boolean; stop(): void; pause(): void; resume(): void; discard(): void; acknowledge(): void;
   /** A finger is on the orb: gets the model ready. */
