@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.4. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.5. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -41,7 +41,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.1 Live words | done | The words you speak, as a native view for the new page |
 | 2.2 The recording page | done on the emulator, demo voice | The new recording page |
 | 2.3 Nothing is lost | done on the emulator; phone timing not measured (no phone connected) | What was said stays, whatever closes the page |
-| 2.4 Search | | |
+| 2.4 Search | done on the emulator | Search on the new Home |
 | 2.5 The note's words and bridge | | |
 | 2.6 The editor | | |
 | 2.7 Refine, hear again, labels | | |
@@ -114,6 +114,10 @@ Filled in while the pages are ported. An old screen test is deleted only when ev
 ### The recording page (phase 2, task 2)
 
 `LiveScreenTest` and `LiveEditTest` to `LiveRnTest`: empty page to `an_empty_page_invites_you_to_speak`; words and highlighting are the same `ToneSentences` (old component tests, and `the_words_show_and_done_saves_the_note_and_opens_it`); buttons to `pause_stops_and_resumes`, `the_words_show...`, `discard_asks_and_keeps_nothing`; transcribing to `nothing_can_be_pressed_while_transcribing`; pencil only when paused to `an_empty_page...`; pencil opens the field and Done goes back to `the_field_holds_the_text_so_far...`; pending sentences to `while_sentences_are_pending_the_pencil_waits`; resume after an edit to `a_recording_edited_in_the_middle...`. The tone hint stays in `LiveScreenTest` (same composable; the demo voice senses tone). A refused edit is the controller's behaviour, not tested again in React Native. `LiveRecordingTest` is about the notification and is unchanged.
+
+### Search (phase 2, task 4)
+
+`HomeSearchTest` to `SearchRnTest`, the same six names for the same six cases. Added: `a_bangla_word_is_found_and_marked_whole`, `typing_fast_never_loses_a_letter`, `there_is_no_hidden_filter_after_leaving`. `HomeSearchTest` is deleted.
 
 ## Phase 1 report (2026-12-29)
 
@@ -194,8 +198,13 @@ Nothing yet.
 - Task 2.3: `the_app_closed_in_the_middle...` cannot be an instrumented test (killing the app kills the test). Done by hand on the emulator: record, Done, Home, `am kill` (process gone), reopen: the note is there. Cost if wrong: that path has no repeatable test.
 - Task 2.3 step 2 (phone timing against the baseline): not measured, no phone was connected. Stays open for task 14.
 
+- Task 2.4: the field rides the keyboard with React Native's own keyboard events, not `KeyboardStickyView`: that needs a `KeyboardProvider` over the whole window, which would change how the old Compose pages get the keyboard. It moves a moment after the keyboard, not with it. Cost if wrong: looks only.
+- Task 2.4: rows that go only shrink (React Native's layout animation takes one property); the facets count the notes of the section shown, as before.
+- Task 2.4: Android's keyboard height leaves out the navigation bar. The search field and the recording page's edit mode sat half under the keyboard; both add it now (seen on the emulator for search).
+
 ## Log
 
+- 2026-12-29: task 2.4. SearchRnTest 9, HomeRnTest 34 and the other page tests pass.
 - 2026-12-29: task 2.3. LiveSafetyRnTest 4 and LiveRnTest 10 pass.
 - 2026-12-29: phase 2, tasks 1 and 2. On the emulator: LiveRnTest 10, HomeRnTest 34 (three runs), VoiceRnTest, OldPagesRnTest, LaunchRnTest, LiveScreenTest and LiveEditTest pass; jest 169. The arrival (orb to the new card, note from the card) seen in a screen recording.
 - 2026-12-29: phase 1 closed; the phone step and two speed/memory targets failed, see its report. Release builds had carried x86_64 libraries (fixed in `build.ps1`, which now fails if it happens), and Home never called `reportFullyDrawn` (added).

@@ -1,12 +1,13 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Archive, Menu as MenuIcon, Mic, Search, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Alert, BackHandler, LayoutAnimation, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { AccessibilityInfo, Alert, BackHandler, Keyboard, LayoutAnimation, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import ReanimatedDrawerLayout, { type DrawerLayoutMethods } from 'react-native-gesture-handler/ReanimatedDrawerLayout';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, type HomePage, type Row } from '../bridge/home';
+import { FilterRow, SearchField, SearchStart } from '../home/Search';
 import { useLook } from '../design/look';
 import { move, useReduced } from '../design/motion';
 import { radius, space } from '../design/tokens';
@@ -35,7 +36,7 @@ export default function HomeScreen() {
   useEffect(() => {
     const s = Home.addListener('state', (p) => {
       const now = p.sections.flatMap((g) => g.rows.map((r) => r.id)).join();
-      if (ids.current && now !== ids.current && !calm.current) { list.current?.prepareForLayoutAnimationRender(); LayoutAnimation.configureNext({ duration: 260, update: { type: 'spring', springDamping: move.damping / (2 * Math.sqrt(move.stiffness)) }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); }
+      if (ids.current && now !== ids.current && !calm.current) { list.current?.prepareForLayoutAnimationRender(); LayoutAnimation.configureNext({ duration: 260, update: { type: 'spring', springDamping: move.damping / (2 * Math.sqrt(move.stiffness)) }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeIn', property: 'scaleXY', duration: 160 } }); }
       ids.current = now; setPage(p);
     });
     Home.open();
@@ -44,6 +45,11 @@ export default function HomeScreen() {
 
   const itemsNow = useRef<Item[]>([]);
   useEffect(() => { onReveal((id) => { const at = itemsNow.current.findIndex((i) => 'row' in i && i.row.id === id); if (at >= 0) void list.current?.scrollToIndex({ index: at, animated: false, viewPosition: 0.3 }); }); return () => onReveal(null); }, []);
+  const [opened, setOpened] = useState(false); const params = useLocalSearchParams<{ search?: string }>();
+  useEffect(() => { if (params.search) { setOpened(true); router.setParams({ search: undefined }); } }, [params.search]);
+  const searching = opened || !!page?.narrowed;   // there is never a filter without the search to show it
+  const endSearch = () => { setOpened(false); void Home.endSearch(); Keyboard.dismiss(); };
+  const [field, setField] = useState(0);
   const empty = !!page?.loaded && !page.sections.length;
   useEffect(() => { if (empty) void Shell.fullyDrawn(); }, [empty]);   // a list with nothing in it never says it has loaded
 
@@ -72,11 +78,11 @@ export default function HomeScreen() {
   // Back: the menu, then a popup, then the selection, then the section. After that the app is left.
   useFocusEffect(useCallback(() => {
     const b = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (drawn) closeDrawer(); else if (menu) setMenu(null); else if (selecting) Home.act('none'); else if (page && (page.section !== 'Notes' || page.label)) Home.section('Notes'); else return false;
+      if (drawn) closeDrawer(); else if (menu) setMenu(null); else if (selecting) Home.act('none'); else if (searching) endSearch(); else if (page && (page.section !== 'Notes' || page.label)) Home.section('Notes'); else return false;
       return true;
     });
     return () => b.remove();
-  }, [drawn, menu, selecting, page?.section, page?.label]));
+  }, [drawn, menu, selecting, searching, page?.section, page?.label]));
 
   const ask = (title: string, text: string, yes: string, run: () => void) => Alert.alert(title, text, [{ text: S.dialog_cancel, style: 'cancel' }, { text: yes, style: 'destructive', onPress: run }], { cancelable: true });
   const forever = (n: number, run: () => void) => ask(plural(P.delete_forever_title, n), plural(P.delete_forever_text, n), S.action_delete_forever, run);
@@ -92,9 +98,10 @@ export default function HomeScreen() {
   const small = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [32, 96], [0, 1], 'clamp') }));
   const [dock, setDock] = useState(0);
   const title = !page ? '' : page.label ?? { Notes: S.drawer_notes, Archive: S.drawer_archive, Trash: S.drawer_trash }[page.section];
-  const docked = !!page && page.section === 'Notes' && !selecting;
-  const search = () => open('home?search=1');
-  useEffect(() => { lift.value = docked ? dock : 0; return () => { lift.value = 0; }; }, [docked, dock]);   // the recording card stands on the dock
+  const docked = !!page && page.section === 'Notes' && !selecting && !searching;
+  const search = () => setOpened(true);
+  const hint = page?.label ? fmt(S.search_hint_in, page.label) : page?.section === 'Archive' ? S.search_hint_archive : page?.section === 'Trash' ? S.search_hint_trash : S.search_hint;
+  useEffect(() => { lift.value = docked ? dock : searching ? field : 0; return () => { lift.value = 0; }; }, [docked, dock, searching, field]);   // the recording card stands on the dock
 
   return (
     <HeroStage>
@@ -105,17 +112,20 @@ export default function HomeScreen() {
           <View style={{ flex: 1, paddingTop: insets.top }}>
             <View style={{ zIndex: 1 }}>
               {page && selecting ? <SelectionBar page={page} menu={menu} setMenu={setMenu} onForever={() => forever(page.selected.length, () => void Home.act('forever'))} /> :
-                <View style={{ height: BAR, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs }}>
+                searching ? null : <View style={{ height: BAR, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs }}>
                   <Press testID="home-menu" accessibilityLabel={S.open_drawer} style={{ borderRadius: radius.full }} onPress={() => { setDrawn(true); drawer.current?.openDrawer(); }}><MenuIcon size={22} color={colors.text} /></Press>
                   <Animated.View style={[{ flex: 1, paddingLeft: space.s }, small]} importantForAccessibility="no-hide-descendants"><T kind="title" numberOfLines={1} style={{ fontSize: 22, lineHeight: 28 }}>{title}</T></Animated.View>
                   <Press testID="home-search" accessibilityLabel={S.home_search} style={{ borderRadius: radius.full }} onPress={search}><Search size={22} color={colors.text} /></Press>
                 </View>}
+              {page?.narrowed && !selecting && <FilterRow chips={page.chips} />}
             </View>
             {page?.loaded && <View testID="notes-grid" collapsable={false} style={{ flex: 1 }}>
               <FlashList ref={list} onLoad={() => void Shell.fullyDrawn()} data={items} keyExtractor={(i) => ('row' in i ? String(i.row.id) : i.key)} getItemType={(i) => ('row' in i ? 'row' : 'head')} stickyHeaderIndices={heads}
                 maintainVisibleContentPosition={{ disabled: true }} onScroll={scrolled} scrollEventThrottle={16} extraData={`${page.selected.join()} ${page.compact}`}
-                contentContainerStyle={{ paddingBottom: (docked ? dock : insets.bottom) + space.xl }}
-                ListHeaderComponent={<View style={{ paddingHorizontal: space.xxl, paddingBottom: space.s }}>
+                contentContainerStyle={{ paddingBottom: (docked ? dock : searching ? field : insets.bottom) + space.xl }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+                ListHeaderComponent={searching ? <View style={{ paddingHorizontal: space.xxl, paddingVertical: space.s }}>
+                  {page.narrowed && <T testID="search-count" tone="quiet">{plural(P.search_found, count)}</T>}
+                </View> : <View style={{ paddingHorizontal: space.xxl, paddingBottom: space.s }}>
                   <T kind="display" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>{title}</T>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s }}>
                     {count > 0 && <T tone="quiet">{plural(P.home_notes, count)}</T>}
@@ -132,11 +142,13 @@ export default function HomeScreen() {
                     <NoteCard row={item.row} section={page.section} selected={chosen.has(item.row.id)} selecting={selecting} compact={page.compact} onDelete={deleteOne} />
                   </Arrive>)} />
               {count === 0 && <Empty page={page} />}
+              {searching && !page.narrowed && <SearchStart facets={page.facets} bottom={field} />}
             </View>}
           </View>
           {docked && <Dock folded={folded} today={page.tasksToday} shown={!drawn} onHeight={setDock} onSearch={search}
             onMeetings={() => open(routes.meetings)} onTasks={() => open(routes.tasks())} onNew={() => open(routes.newNote('Text', page.label))} />}
-          <Snack bottom={docked ? dock : insets.bottom + space.m} />
+          {searching && !selecting && <SearchField start={page?.search ?? ''} hint={hint} onClose={endSearch} onHeight={setField} />}
+          <Snack bottom={docked ? dock : searching ? field : insets.bottom + space.m} />
           {page && selecting && <SelectionMenu page={page} menu={menu} setMenu={setMenu} top={insets.top + BAR - space.xs} />}
         </ReanimatedDrawerLayout>
       </View>
@@ -154,7 +166,7 @@ function Arrive({ at, still, children }: { at: number; still: boolean; children:
 
 function Empty({ page }: { page: HomePage }) {
   const { colors } = useLook();
-  const [words, hint, Icon] = page.label ? [fmt(S.empty_label, page.label), null, Mic] as const
+  const [words, hint, Icon] = page.narrowed ? [S.empty_search, S.empty_search_hint, Search] as const : page.label ? [fmt(S.empty_label, page.label), null, Mic] as const
     : page.section === 'Archive' ? [S.empty_archive, null, Archive] as const
     : page.section === 'Trash' ? [S.empty_trash, S.empty_trash_hint, Trash2] as const : [S.empty_notes, S.empty_notes_hint, Mic] as const;
   return <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: space.huge, right: space.huge, alignItems: 'center', justifyContent: 'center', gap: space.s }}>

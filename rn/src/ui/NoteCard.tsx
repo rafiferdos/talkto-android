@@ -9,6 +9,7 @@ import { useLook } from '../design/look';
 import { radius, space } from '../design/tokens';
 import { cardFill } from '../design/tint';
 import { cards } from '../live/arrive';
+import { Marked } from '../home/marks';
 import { fmt, P, plural, S } from '../strings';
 import { HeroCard } from './Hero';
 import { buzz } from './Press';
@@ -16,7 +17,7 @@ import { T } from './T';
 import { Waveform } from './Waveform';
 
 /** `#RRGGBB` of the light variant of each note colour (core:model NoteColors): the bar of a note that has a colour and no tone. */
-const BARS: Record<string, string> = { Red: '#F28B82', Orange: '#FBBC04', Yellow: '#FFF475', Green: '#CCFF90', Teal: '#A7FFEB', Blue: '#CBF0F8', DarkBlue: '#AECBFA', Purple: '#D7AEFB', Pink: '#FDCFE8', Brown: '#E6C9A8', Gray: '#E8EAED' };
+export const BARS: Record<string, string> = { Red: '#F28B82', Orange: '#FBBC04', Yellow: '#FFF475', Green: '#CCFF90', Teal: '#A7FFEB', Blue: '#CBF0F8', DarkBlue: '#AECBFA', Purple: '#D7AEFB', Pink: '#FDCFE8', Brown: '#E6C9A8', Gray: '#E8EAED' };
 
 export type Props = { row: Row; section: HomePage['section']; selected: boolean; selecting: boolean; compact: boolean; onDelete(id: number): void };
 
@@ -68,12 +69,12 @@ export const NoteCard = memo(function NoteCard({ row, section, selected, selecti
             {row.pinned && <Pin size={14} color={colors.accent} accessibilityLabel={S.card_pinned} />}
             {selected && <Check size={16} color={colors.accent} />}
           </View>
-          {row.title !== '' && <T kind="cardTitle" numberOfLines={2}>{row.title}</T>}
+          {row.title !== '' && <T kind="cardTitle" numberOfLines={2}><Marked text={row.title} marks={row.marks.title} /></T>}
           {(!compact || row.title === '') && (row.items ? <View style={{ gap: 2 }}>
-            {row.items.open.slice(0, compact ? 2 : 4).map((text, i) => <View key={i} style={{ flexDirection: 'row', gap: space.s }}><Square size={16} color={colors.quiet} style={{ marginTop: 4 }} /><T numberOfLines={2} style={{ flex: 1 }}>{text}</T></View>)}
+            {row.items.open.slice(0, compact ? 2 : 4).map((text, i) => <View key={i} style={{ flexDirection: 'row', gap: space.s }}><Square size={16} color={colors.quiet} style={{ marginTop: 4 }} /><T numberOfLines={2} style={{ flex: 1 }}><Marked text={text} marks={row.marks.items?.[i]} /></T></View>)}
             {row.items.more > 0 && <T kind="small" tone="quiet">{fmt(S.card_more_items, row.items.more)}</T>}
             {row.items.done > 0 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}><SquareCheck size={16} color={colors.quiet} /><T kind="small" tone="quiet">{plural(P.card_completed, row.items.done)}</T></View>}
-          </View> : row.text !== '' && <T tone={row.title === '' ? 'text' : 'quiet'} numberOfLines={compact ? 1 : 3}>{row.text}</T>)}
+          </View> : row.text !== '' && <T tone={row.title === '' ? 'text' : 'quiet'} numberOfLines={compact ? 1 : 3}><Marked text={row.text} marks={row.marks.text} /></T>)}
           {!compact && row.labels.length > 0 && <T kind="small" tone="quiet" numberOfLines={1}>{row.labels.map((l) => `#${l}`).join('  ')}</T>}
           {row.audio != null && !compact && <Waveform path={row.audio} />}
         </View>

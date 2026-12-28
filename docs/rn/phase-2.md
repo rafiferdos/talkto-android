@@ -217,12 +217,12 @@ What the page is:
 
 **Interfaces:** Adds to `HomePage`: `search: string`, `chips: { lists, images, voice, color: string | null, tone: string | null }`, `facets: { voice, lists, images, tones: [string, number][], colours: [string, number][] }`, and per row `marks: { title: [number, number][], text: [number, number][] }`. Adds to `Home`: `search(text)`, `chip(kind, value?)`, `endSearch()`.
 
-- [ ] **Step 1:** Kotlin: facets as `SearchStart.kt` counts them; marks with `MeetingSearch.places`; the row's text cut near the hit with `near` from `NoteCard.kt` (make it `internal`). JavaScript does no matching of its own.
-- [ ] **Step 2:** the page: the search button grows into a field (`search`) at the bottom, above the keyboard (`KeyboardStickyView`), where the thumb is. Before a word is typed: the facets (`search-start`, `find-voice`, `find-tone-<name>`, ...). After: the same cards with the found words marked (30 % accent), the number found (`search-count`), and the filter chips (`filter-row`). Back or `search-close` clears words and filters, and only then leaves.
-- [ ] **Step 3: the standout animation:** rows that stay slide together with `move`, rows that go shrink and fade in 160 ms, and a mark sweeps in from the left once.
-- [ ] **Step 4:** `Ported.has` and `nav.ts`: `home?search=1` is new now. Remove the parameter `searching` that phase 1 added to `HomeRoute`.
-- [ ] **Step 5: tests** (`SearchRnTest`): every case of `HomeSearchTest`, plus `a_bangla_word_is_found_and_marked_whole`, `typing_fast_never_loses_a_letter`, `there_is_no_hidden_filter_after_leaving`.
-- [ ] **Step 6:** commit: "Search on the new Home". Delete `HomeSearchTest` only now, with the table in `PROGRESS.md`.
+- [x] **Step 1:** Kotlin: facets as `SearchStart.kt` counts them; marks with `MeetingSearch.places`; the row's text cut near the hit with `near` from `NoteCard.kt` (make it `internal`). JavaScript does no matching of its own.
+- [x] **Step 2:** the page: the search button grows into a field (`search`) at the bottom, above the keyboard (`KeyboardStickyView`), where the thumb is. Before a word is typed: the facets (`search-start`, `find-voice`, `find-tone-<name>`, ...). After: the same cards with the found words marked (30 % accent), the number found (`search-count`), and the filter chips (`filter-row`). Back or `search-close` clears words and filters, and only then leaves.
+- [x] **Step 3: the standout animation:** rows that stay slide together with `move`, rows that go shrink and fade in 160 ms, and a mark sweeps in from the left once.
+- [x] **Step 4:** `Ported.has` and `nav.ts`: `home?search=1` is new now. Remove the parameter `searching` that phase 1 added to `HomeRoute`.
+- [x] **Step 5: tests** (`SearchRnTest`): every case of `HomeSearchTest`, plus `a_bangla_word_is_found_and_marked_whole`, `typing_fast_never_loses_a_letter`, `there_is_no_hidden_filter_after_leaving`.
+- [x] **Step 6:** commit: "Search on the new Home". Delete `HomeSearchTest` only now, with the table in `PROGRESS.md`.
 
 ---
 

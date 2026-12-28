@@ -146,7 +146,7 @@ private fun marked(text: String, words: List<String>, mark: Color): AnnotatedStr
 }
 
 /** The part of a long text where the first of the [words] stands, if the two lines of a row would not reach it. */
-private fun near(text: String, words: List<String>): String = words.firstOrNull { text.contains(it, true) }?.takeIf { text.indexOf(it, 0, true) > 60 }?.let { MeetingSearch.cut(text, it) } ?: text
+internal fun near(text: String, words: List<String>): String = words.firstOrNull { text.contains(it, true) }?.takeIf { text.indexOf(it, 0, true) > 60 }?.let { MeetingSearch.cut(text, it) } ?: text
 
 /** The line above a take: when it was written (in mono, so the times line up), what it is, and how it sounded. */
 @Composable

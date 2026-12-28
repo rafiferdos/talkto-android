@@ -81,6 +81,5 @@ class OldPagesView(context: Context, appContext: AppContext) : ComposePart(conte
 /** Routes of the old navigation that are React Native pages now. One name is added here when a page is ported. */
 object Ported {
     private val names = setOf("home", "live")
-    /** Home's search is still the old page. */
-    fun has(route: String) = route != "home?search=1" && route.substringBefore('?').substringBefore('/') in names
+    fun has(route: String) = route.substringBefore('?').substringBefore('/') in names
 }

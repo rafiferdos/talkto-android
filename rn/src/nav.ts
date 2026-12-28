@@ -3,14 +3,14 @@ import type { Launch } from './bridge/shell';
 
 /** Every place in the app, by the route names of nav/AppNav.kt. A page that is not in React Native yet opens in its old form. */
 const ported: Record<string, (rest: string) => string> = {
-  home: () => '/',
+  home: (rest) => '/' + rest,
   live: () => '/live',
 };
 export function open(route: string) {
   const [path = '', query = ''] = route.split('?'); const [name = '', rest = ''] = path.split(/\/(.*)/);
   const page = ported[name];
   // dismissTo only goes back to Home: for a page that is not in the stack it would put it in Home's place
-  if (page && route !== 'home?search=1') router[name === 'home' ? 'dismissTo' : 'navigate'](page(rest + (query ? `?${query}` : '')) as never); else router.push({ pathname: '/old', params: { route } });
+  if (page) router[name === 'home' ? 'dismissTo' : 'navigate'](page(rest + (query ? `?${query}` : '')) as never); else router.push({ pathname: '/old', params: { route } });
 }
 export const routes = {
   note: (id: number) => `note/${id}`, newNote: (kind: 'Text' | 'List', label: string | null) => `note/0?kind=${kind}&label=${encodeURIComponent(label ?? '')}`,

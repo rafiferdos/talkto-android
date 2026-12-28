@@ -100,7 +100,7 @@ export default function LivePage() {
       <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: NIGHT }, wave]}>
         <Waves style={{ flex: 1, opacity: editing ? 0.35 : 1 }} />
       </Animated.View>
-      <Animated.View style={[{ flex: 1, paddingTop: insets.top, paddingBottom: keyboard || insets.bottom }, wave]}>
+      <Animated.View style={[{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + keyboard }, wave]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.s, paddingVertical: space.xs }}>
           {icon('live-minimize', S.live_minimize, ChevronDown, close)}
           <View style={{ flex: 1, paddingLeft: space.xs }}>

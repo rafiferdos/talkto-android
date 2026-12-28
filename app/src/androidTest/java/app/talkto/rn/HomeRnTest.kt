@@ -219,7 +219,7 @@ class HomeRnTest {
         note("Milk tea")
         rn.open(); rn.see("notes-grid"); rn.tap("home-menu"); rn.see("drawer-trash"); device.pressBack(); rn.gone("drawer-trash"); rn.see("new-voice")
         drawer("drawer-archive"); rn.text("Your archived notes"); device.pressBack(); rn.text("Milk tea")
-        rn.tap("home-search"); rn.see("search-start"); device.pressBack(); rn.gone("search-start"); rn.see("home"); rn.text("Milk tea")
+        rn.tap("home-search"); rn.see("search-start"); rn.leave(); rn.gone("search-start"); rn.see("home"); rn.text("Milk tea")
     }
 
     @Test fun selecting_does_not_move_the_notes() {
