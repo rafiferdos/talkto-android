@@ -1,0 +1,1 @@
+{"label":"1.1.4","at":"2026-12-28T21:46:40","device":"sdk_gphone64_x86_64","android":"16","pkg":"app.talkto.debug","first_frame_ms":290,"full_ms":338,"starts":[704,309,290,264,292,319,287,292,237,272],"fulls":[787,356,355,306,338,370,334,348,276,303],"pss_mb":47,"frames":432,"late_pct":1.39,"within_8ms_pct":0.0,"ms":{"p99":38,"p50":17,"p90":27,"p95":31}}
