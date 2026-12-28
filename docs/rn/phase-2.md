@@ -203,9 +203,9 @@ What the page is:
 
 ### Task 3: Nothing said or typed is lost
 
-- [ ] **Step 1: tests** (`LiveSafetyRnTest`): `an_edit_survives_home_and_back`, `an_edit_survives_stop_from_the_notification` (send `RecordingService`'s stop intent while editing), `the_app_closed_in_the_middle_keeps_what_1_1_4_kept` (kill the process with `am kill` after a stop; the dictation is in History), `back_during_the_flight_opens_the_note_once`, `with_ten_pinned_notes_the_new_one_still_opens_from_its_card`.
+- [x] **Step 1: tests** (`LiveSafetyRnTest`): `an_edit_survives_home_and_back`, `an_edit_survives_stop_from_the_notification` (send `RecordingService`'s stop intent while editing), `the_app_closed_in_the_middle_keeps_what_1_1_4_kept` (kill the process with `am kill` after a stop; the dictation is in History), `back_during_the_flight_opens_the_note_once`, `with_ten_pinned_notes_the_new_one_still_opens_from_its_card`.
 - [ ] **Step 2:** measure on a phone with a model, as in phase 1: tap to `recording`, `recording` to first words, words to drawn. It must not be slower than the baseline.
-- [ ] **Step 3:** commit: "What was said stays, whatever closes the page".
+- [x] **Step 3:** commit: "What was said stays, whatever closes the page".
 
 ---
 

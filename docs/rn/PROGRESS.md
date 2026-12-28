@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.3. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.4. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 1.14 Close phase 1 | done, but step 6 (phone) not run and two targets of step 7 missed; no answer about the look yet | see the report |
 | 2.1 Live words | done | The words you speak, as a native view for the new page |
 | 2.2 The recording page | done on the emulator, demo voice | The new recording page |
-| 2.3 Nothing is lost | | |
+| 2.3 Nothing is lost | done on the emulator; phone timing not measured (no phone connected) | What was said stays, whatever closes the page |
 | 2.4 Search | | |
 | 2.5 The note's words and bridge | | |
 | 2.6 The editor | | |
@@ -191,8 +191,12 @@ Nothing yet.
 - Task 2.2, two bugs found and fixed: opening a ported page that is not Home used `dismissTo`, which put the recording page in Home's place; and both native modules stopped all their events when the last listener of any one event left (`Feeds.kt`), so the card stayed "Listening" after Stop. `VoiceRnTest.a_finished_recording_says_so_and_opens_the_note` failed without the second fix.
 - Task 2.2: `HomeRnTest`'s tone search tapped Search before the list was on screen (one failure in three runs); it waits for a card now.
 
+- Task 2.3: `the_app_closed_in_the_middle...` cannot be an instrumented test (killing the app kills the test). Done by hand on the emulator: record, Done, Home, `am kill` (process gone), reopen: the note is there. Cost if wrong: that path has no repeatable test.
+- Task 2.3 step 2 (phone timing against the baseline): not measured, no phone was connected. Stays open for task 14.
+
 ## Log
 
+- 2026-12-29: task 2.3. LiveSafetyRnTest 4 and LiveRnTest 10 pass.
 - 2026-12-29: phase 2, tasks 1 and 2. On the emulator: LiveRnTest 10, HomeRnTest 34 (three runs), VoiceRnTest, OldPagesRnTest, LaunchRnTest, LiveScreenTest and LiveEditTest pass; jest 169. The arrival (orb to the new card, note from the card) seen in a screen recording.
 - 2026-12-29: phase 1 closed; the phone step and two speed/memory targets failed, see its report. Release builds had carried x86_64 libraries (fixed in `build.ps1`, which now fails if it happens), and Home never called `reportFullyDrawn` (added).
 - 2026-12-28: plan written. Trial build in a throwaway copy outside the repo; results in `PLAN.md`, section 3. On the emulator: speech with the demo voice, the native editor, an old page, and an update from 1.1.4 with all data equal. Measured there: list on screen 857 ms against 658 ms, memory on Home about 240 MB against 50 MB.

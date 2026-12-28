@@ -9,6 +9,7 @@ import app.talkto.model.NoteFilter
 import app.talkto.voice.VoiceState
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -17,24 +18,29 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The React Native recording page, with the demo voice. It empties the app's notes: emulator only. */
-@RunWith(AndroidJUnit4::class)
-class LiveRnTest {
+/** What both recording-page test classes need: the demo voice on the real window. It empties the app's notes: emulator only. */
+abstract class LiveBase {
     @get:Rule val rn = RnRule()
-    private val voice get() = rn.deps.voice()
+    protected val voice get() = rn.deps.voice()
+
+    @Before fun noLeftovers() = runBlocking { rn.deps.notes().let { n -> n.all().forEach { n.deletePermanently(it.id) } } }
 
     @After fun tearDown() = runBlocking {
         voice.discard(); Thread.sleep(500); voice.show(VoiceState.Idle, pending = 0)   // a state a test made up is not ended by discard
         rn.deps.notes().let { n -> n.all().forEach { n.deletePermanently(it.id) } }
     }
 
-    private fun notes() = runBlocking { rn.deps.notes().query(NoteFilter()) }
-    private fun waitFor(what: String, ms: Long = 20_000, ok: () -> Boolean) { val end = System.currentTimeMillis() + ms; while (!ok()) { check(System.currentTimeMillis() < end) { rn.device.takeScreenshot(java.io.File(rn.app.getExternalFilesDir(null), "missing-wait.png")); "never: $what; state ${voice.state.value}, live ${voice.live.value}" }; Thread.sleep(100) } }
+    protected fun notes() = runBlocking { rn.deps.notes().query(NoteFilter()) }
+    protected fun waitFor(what: String, ms: Long = 20_000, ok: () -> Boolean) { val end = System.currentTimeMillis() + ms; while (!ok()) { check(System.currentTimeMillis() < end) { rn.device.takeScreenshot(java.io.File(rn.app.getExternalFilesDir(null), "missing-wait.png")); "never: $what; state ${voice.state.value}, live ${voice.live.value}" }; Thread.sleep(100) } }
     /** The page comes by itself when a recording begins. */
-    private fun record() { rn.open(); voice.requestStart(null); rn.see("live-page", 20_000) }
-    private fun words() { waitFor("a settled sentence") { voice.live.value.segments.isNotEmpty() } }
-    private fun paused() { rn.tap("live-pause"); rn.text("Paused"); waitFor("all sentences heard") { voice.pendingCount.value == 0 } }
+    protected fun record() { rn.open(); voice.requestStart(null); rn.see("live-page", 20_000) }
+    protected fun words() { waitFor("a settled sentence") { voice.live.value.segments.isNotEmpty() } }
+    protected fun paused() { rn.tap("live-pause"); rn.text("Paused"); waitFor("all sentences heard") { voice.pendingCount.value == 0 } }
+}
 
+/** The React Native recording page. */
+@RunWith(AndroidJUnit4::class)
+class LiveRnTest : LiveBase() {
     @Test fun an_empty_page_invites_you_to_speak() {
         rn.open(); voice.show(VoiceState.Recording(0))
         rn.see("live-page"); rn.text("Start speaking")
