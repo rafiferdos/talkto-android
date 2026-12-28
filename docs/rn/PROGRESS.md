@@ -29,7 +29,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 1.3 The older build tools | done | d963101 |
 | 1.4 Expo in the build | done | 681931f |
 | 1.5 The spike (go or no-go) | passed with the demo voice; real model on a phone not yet tried | |
-| 1.6 Colours, type, words, motion | | |
+| 1.6 Colours, type, words, motion | done; live theme change is checked with task 1.8 | |
 | 1.7 Ways into the app | | |
 | 1.8 The old pages in the new window | | |
 | 1.9 The Home bridge | | |
@@ -91,6 +91,7 @@ Nothing yet.
 
 ## Rulings made while running
 
+- `mix()` is in `rn/src/design/mix.ts` (re-exported by `look.tsx`): jest cannot load Uniwind. Cost if wrong: none.
 - This file is the progress ledger of the executing-plans skill (no second ledger under `.superpowers/`). Cost if wrong: none.
 - `docs/rn/` was untracked on `main`; it is committed first on `rn/phase-1`. Cost if wrong: the plan is on the branch, not on `main`, until merged.
 - Upgrade test, task 2 step 4: with the same APK `compare` stops at the version check, so `version.txt` was set to 1 for the proof. It then named the changed file. Cost if wrong: none.

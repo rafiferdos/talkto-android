@@ -1,1 +1,3 @@
-export { Slot as default } from 'expo-router';
+import { Slot } from 'expo-router';
+import { LookProvider } from '../design/look';
+export default function Root() { return <LookProvider><Slot /></LookProvider>; }

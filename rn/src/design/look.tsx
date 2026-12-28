@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Uniwind } from 'uniwind';
 import { Shell, type Look } from '../bridge/shell';
+import { mix } from './mix';
 
 /** Theme, accent, black mode, wallpaper colours and tone colours all come from Kotlin (Theme.kt, ToneStyle.kt): the keyboard and the floating orb wear the same. */
 const Ctx = createContext<Look | null>(null);
@@ -21,8 +22,4 @@ export function LookProvider({ children }: { children: ReactNode }) {
   useEffect(() => { const s = Shell.addListener('look', (l) => { dress(l); setLook(l); }); return () => s.remove(); }, []);
   return <Ctx.Provider value={look}>{children}</Ctx.Provider>;
 }
-/** `a` with `t` of `b` in it, for "#RRGGBB". */
-export function mix(a: string, b: string, t: number) {
-  const p = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
-  return '#' + [1, 3, 5].map((i) => Math.round(p(a, i) * (1 - t) + p(b, i) * t).toString(16).padStart(2, '0')).join('');
-}
+export { mix };
