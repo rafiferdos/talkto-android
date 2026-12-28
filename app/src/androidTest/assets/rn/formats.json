@@ -1,0 +1,17 @@
+{
+ "bold": "<p>hello <b>world<\/b><\/p>",
+ "italic": "<p>hello <i>world<\/i><\/p>",
+ "underline": "<p>hello <u>world<\/u><\/p>",
+ "strike": "<p>hello <s>world<\/s><\/p>",
+ "code": "<p>hello <code>world<\/code><\/p>",
+ "h1": "<h1>hello world<\/h1>",
+ "h2": "<h2>hello world<\/h2>",
+ "h3": "<h3>hello world<\/h3>",
+ "bullets": "<ul><li>hello world<\/li><\/ul>",
+ "numbers": "<ol><li>hello world<\/li><\/ol>",
+ "size-s": "<p>hello <span style=\"font-size: 13.0px;\">world<\/span><\/p>",
+ "size-xl": "<p>hello <span style=\"font-size: 26.0px;\">world<\/span><\/p>",
+ "colour-red": "<p>hello <span style=\"color: rgba(199, 75, 71, 1.0);\">world<\/span><\/p>",
+ "highlight-blue": "<p>hello <span style=\"background: rgba(38, 117, 209, 0.4);\">world<\/span><\/p>",
+ "link": "<p>hello <a href=\"https:\/\/example.org\" target=\"_blank\">world<\/a><\/p>"
+}

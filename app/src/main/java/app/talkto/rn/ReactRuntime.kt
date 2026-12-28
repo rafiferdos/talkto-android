@@ -46,7 +46,7 @@ object ReactRuntime {
 /** Expo's own modules plus the ones of this app. They live in :app, next to the controllers they talk to, so they are listed by hand. */
 private object AppModules : ModulesProvider {
     private val linked = checkNotNull(ExpoModulesHelper.modulesProvider) { "Expo's module list was not generated" }
-    private val ours = listOf(ShellModule::class.java, VoiceModule::class.java, HomeModule::class.java)
+    private val ours = listOf(ShellModule::class.java, VoiceModule::class.java, HomeModule::class.java, EditorModule::class.java)
     override fun getModulesMap(): Map<Class<out Module>, String?> = linked.getModulesMap() + ours.associateWith { null }
     override fun getServices() = linked.getServices()
 }

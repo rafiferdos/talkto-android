@@ -255,7 +255,7 @@ export type FormatState = { undo: boolean; redo: boolean; bold: boolean; italic:
 // view NoteBody: props html, body, rev, enrich, lens, readOnly, hint, top (px kept free above the words); events onWords {body, html}, onFormat FormatState, onScroll {y}, onHasLens {on}
 ```
 
-- [ ] **Step 1:** `NoteBodyView.kt`. This is the version that was tried; add the props `readOnly`, `hint`, `top`, and the events `onFormat`, `onScroll`, `onHasLens`. The spans are worked out off the main thread, as `EditorScreen.kt` does with `produceState`:
+- [x] **Step 1:** `NoteBodyView.kt`. This is the version that was tried; add the props `readOnly`, `hint`, `top`, and the events `onFormat`, `onScroll`, `onHasLens`. The spans are worked out off the main thread, as `EditorScreen.kt` does with `produceState`:
 
 `app/src/main/java/app/talkto/rn/NoteBodyView.kt`
 
@@ -302,10 +302,10 @@ class NoteBodyView(context: Context, appContext: AppContext) : ComposePart(conte
 }
 ```
 
-- [ ] **Step 2:** `format(what, value)` calls the functions that `FormatBar.kt` uses today (`toggleSpanStyle`, `setSize`, `toggleHeading`, `clearColour`, `clearAll`, ...). Move those helpers from `FormatBar.kt` to `ui/editor/Formats.kt` as `internal`, unchanged, and call them from both.
-- [ ] **Step 3:** `EditorModule.kt`: a view model per open page (`vms.open("note", EditorViewModel::class.java, bundleOf("id" to id, "kind" to kind, "label" to label))`). `flush` awaits `vm.flush()`. `OnActivityEntersBackground` flushes every open note.
-- [ ] **Step 4: tests** (`NoteBodyTest`, with a Compose rule on the view's content, and `EditorBridgeTest`): `opening_and_closing_changes_nothing` for ten stored bodies (bold, colours, highlight, sizes, H1 to H3, lists, links, code, Bangla, empty): the row's `body_html` and `rev` are the same after; `every_format_gives_the_html_of_1_1_4` (the expected strings are written by running the old `FormatBar` once and saved as a fixture `app/src/androidTest/assets/rn/formats.json`); `the_lens_never_enters_the_html`; `locked_while_a_recording_adds_to_it`; `bangla_letters_stay_joined`.
-- [ ] **Step 5:** commit: "The note's words and their bridge".
+- [x] **Step 2:** `format(what, value)` calls the functions that `FormatBar.kt` uses today (`toggleSpanStyle`, `setSize`, `toggleHeading`, `clearColour`, `clearAll`, ...). Move those helpers from `FormatBar.kt` to `ui/editor/Formats.kt` as `internal`, unchanged, and call them from both.
+- [x] **Step 3:** `EditorModule.kt`: a view model per open page (`vms.open("note", EditorViewModel::class.java, bundleOf("id" to id, "kind" to kind, "label" to label))`). `flush` awaits `vm.flush()`. `OnActivityEntersBackground` flushes every open note.
+- [x] **Step 4: tests** (`NoteBodyTest`, with a Compose rule on the view's content, and `EditorBridgeTest`): `opening_and_closing_changes_nothing` for ten stored bodies (bold, colours, highlight, sizes, H1 to H3, lists, links, code, Bangla, empty): the row's `body_html` and `rev` are the same after; `every_format_gives_the_html_of_1_1_4` (the expected strings are written by running the old `FormatBar` once and saved as a fixture `app/src/androidTest/assets/rn/formats.json`); `the_lens_never_enters_the_html`; `locked_while_a_recording_adds_to_it`; `bangla_letters_stay_joined`.
+- [x] **Step 5:** commit: "The note's words and their bridge".
 
 ### Task 6: The page
 

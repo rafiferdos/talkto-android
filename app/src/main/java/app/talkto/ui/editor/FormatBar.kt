@@ -84,17 +84,6 @@ internal const val HIGHLIGHT_ALPHA = 0.40f
 
 internal val SIZES = listOf("s" to 13, "m" to 16, "l" to 20, "xl" to 26)   // M is the default: choosing it clears the size
 
-/** The last colours the person picked, newest first, kept in the `settings` preferences under [key]. */
-private class Recents(context: Context, private val key: String) {
-    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    val list = mutableStateListOf<Color>().also { l -> prefs.getString(key, "")?.split(',')?.mapNotNull { it.toIntOrNull() }?.forEach { l += Color(it) } }
-    fun push(c: Color) {
-        list.remove(c); list.add(0, c); while (list.size > MAX) list.removeAt(list.size - 1)
-        prefs.edit().putString(key, list.joinToString(",") { it.toArgb().toString() }).apply()
-    }
-    private companion object { const val MAX = 6 }
-}
-
 /**
  * The format bar: a flat floating pill (not glass) of grouped, scrollable buttons. Every action is one `RichTextState` call, so a format made with the tone
  * lens on or off is the same format. Quote is not here: compose-rich-editor 1.3.0 has no quote block (docs/deviations.md).
@@ -197,29 +186,6 @@ private fun Divider() {
     Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
-private fun setSize(state: RichTextState, sp: Int?) {
-    val now = state.currentSpanStyle.fontSize
-    if (now != androidx.compose.ui.unit.TextUnit.Unspecified) state.removeSpanStyle(SpanStyle(fontSize = now))
-    if (sp != null) state.addSpanStyle(SpanStyle(fontSize = sp.sp))
-}
-
-private fun toggleHeading(state: RichTextState, h: HeadingStyle) = state.setHeadingStyle(if (state.currentHeadingStyle == h) HeadingStyle.Normal else h)
-
-private fun clearColour(state: RichTextState) { val c = state.currentSpanStyle.color; if (c != Color.Unspecified) state.removeSpanStyle(SpanStyle(color = c)) }
-private fun clearHighlight(state: RichTextState) { val b = state.currentSpanStyle.background; if (b != Color.Unspecified) state.removeSpanStyle(SpanStyle(background = b)) }
-
-private fun clearAll(state: RichTextState) {
-    clearColour(state); clearHighlight(state); setSize(state, null)
-    val s = state.currentSpanStyle
-    if (s.fontWeight == FontWeight.Bold) state.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold))
-    if (s.fontStyle == FontStyle.Italic) state.toggleSpanStyle(SpanStyle(fontStyle = FontStyle.Italic))
-    if (s.textDecoration?.contains(TextDecoration.Underline) == true) state.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.Underline))
-    if (s.textDecoration?.contains(TextDecoration.LineThrough) == true) state.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
-    if (state.isCodeSpan) state.removeCodeSpan()
-    if (state.isLink) state.removeLink()
-    state.setHeadingStyle(HeadingStyle.Normal)
-}
-
 @Composable
 private fun FormatButton(icon: ImageVector, label: Int, active: Boolean, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -266,12 +232,7 @@ private fun LinkDialog(state: RichTextState, onClose: () -> Unit) {
         text = { OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth().testTag("format-link-url"), singleLine = true, label = { Text(stringResource(R.string.fmt_link_url)) }) },
         confirmButton = {
             TextButton({
-                val u = url.trim().let { if (it.isNotEmpty() && !it.contains("://") && !it.startsWith("mailto:")) "https://$it" else it }
-                if (u.isNotEmpty()) when {
-                    editing -> state.updateLink(u)
-                    !state.selection.collapsed -> state.addLinkToSelection(u)
-                    else -> state.addLink(u, u)
-                }
+                applyLink(state, url)
                 onClose()
             }, Modifier.testTag("format-link-ok")) { Text(stringResource(R.string.fmt_link_set)) }
         },

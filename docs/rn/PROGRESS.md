@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.5. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.6. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.2 The recording page | done on the emulator, demo voice | The new recording page |
 | 2.3 Nothing is lost | done on the emulator; phone timing not measured (no phone connected) | What was said stays, whatever closes the page |
 | 2.4 Search | done on the emulator | Search on the new Home |
-| 2.5 The note's words and bridge | | |
+| 2.5 NoteBody and the editor bridge | done on the emulator | The note's words and their bridge |
 | 2.6 The editor | | |
 | 2.7 Refine, hear again, labels | | |
 | 2.8 The tasks bridge | | |
@@ -202,8 +202,13 @@ Nothing yet.
 - Task 2.4: rows that go only shrink (React Native's layout animation takes one property); the facets count the notes of the section shown, as before.
 - Task 2.4: Android's keyboard height leaves out the navigation bar. The search field and the recording page's edit mode sat half under the keyboard; both add it now (seen on the emulator for search).
 
+- Task 2.5: the format calls moved to `ui/editor/Formats.kt`; the old bar and the new view both use them, and `NoteBodyTest` compares the two click by call and against `assets/rn/formats.json`.
+- Task 2.5: `opening_and_closing_changes_nothing` is tested on the editor state (ten stored bodies, nothing written); the row on disk and `locked_while_a_recording_adds_to_it` need the page, so they are in `EditorRnTest` (task 2.6).
+- Task 2.5: `trash` waits until the note is in the trash (`trashNote` returns its job): the page closes its view model right after, which would have cancelled it.
+
 ## Log
 
+- 2026-12-29: task 2.5. NoteBodyTest 4 and FormatBarTest pass.
 - 2026-12-29: task 2.4. SearchRnTest 9, HomeRnTest 34 and the other page tests pass.
 - 2026-12-29: task 2.3. LiveSafetyRnTest 4 and LiveRnTest 10 pass.
 - 2026-12-29: phase 2, tasks 1 and 2. On the emulator: LiveRnTest 10, HomeRnTest 34 (three runs), VoiceRnTest, OldPagesRnTest, LaunchRnTest, LiveScreenTest and LiveEditTest pass; jest 169. The arrival (orb to the new card, note from the card) seen in a screen recording.
