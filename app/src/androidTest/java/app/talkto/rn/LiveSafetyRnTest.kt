@@ -32,7 +32,7 @@ class LiveSafetyRnTest : LiveBase() {
         rn.see("live-page", 15_000)
         assertEquals("Kept words.", voice.live.value.head?.text)
         assertEquals("Kept words.", rn.see("live-edit-field").text)
-        rn.tap("live-edit-done"); rn.tap("live-done"); rn.see("editor-title", 30_000)
+        rn.tap("live-edit-done"); Thread.sleep(2_000); rn.tap("live-done"); rn.see("editor-title", 30_000)
         assertTrue(body(), body().startsWith("Kept words."))
     }
 
