@@ -2,13 +2,13 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phases 1 and 2 are built, their leftover checks are done (2026-12-29, below), and both still miss speed targets: cold start to list and late frames. Next: the user decides whether to accept those, before phase 3.
+**Now:** phases 1 and 2 are complete. The user accepted the missed speed targets on 2026-12-29 (cold start to list, late frames; numbers under Leftovers below). Next: phase 3.
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
 | Plan | `main` | written 2026-12-28, approved 2026-12-28 | |
-| 1 Foundation | `rn/phase-1` | built; failed: start time, memory on the emulator (the phase 1 build was never measured on a phone) | `v2.0.0-p1` |
-| 2 Core flows | `rn/phase-2` | built, tried on the K50i; failed: start time, late frames, orb tap; first words not measured there | `v2.0.0-p2` |
+| 1 Foundation | `rn/phase-1` | complete (accepted by the user 2026-12-29); start time and memory on the emulator missed | `v2.0.0-p1` |
+| 2 Core flows | `rn/phase-2` | complete (accepted by the user 2026-12-29); start time and late frames missed; first words on a phone not measured | `v2.0.0-p2` |
 | 3 The rest | `rn/phase-3` | not started | |
 
 ## How to go on after /clear
@@ -265,7 +265,7 @@ On the K50i (`measurements.jsonl`: `k50i-p2-opt1`, `k50i-p2-final`; release buil
 
 - The phase 1 build was never measured on a phone; the phase 2 build replaced it there.
 - Recording to first words and words to drawn on a phone: needs a person speaking into both builds.
-- For the user: on the K50i the list comes 1.2 s later at a cold start, scrolling has about 4 to 5 points more late frames and the orb answers 33 ms later than 1.1.4. Fix before phase 3, or accept (`PLAN.md` section 8)?
+- Accepted by the user on 2026-12-29: the missed speed targets. The orb tap, late frames and the lost tap after Back stay open for phase 3, task 8.
 
 ## What the user said about the look
 
