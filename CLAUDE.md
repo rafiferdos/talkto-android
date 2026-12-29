@@ -221,7 +221,7 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, bubble, waves, tone
 - UI tests on the K50i: install both APKs and use `adb shell am instrument` (never `connectedDebugAndroidTest`: it uninstalls the app with its models). Leave out `LiveTypeTest` unless the user agrees: it changes the phone's accessibility services, where the user may have services of their own on. Since 0.9 it adds to the list and puts it back, but that version has never been run. `HomeFixture.close()` writes restored settings at once; without it the app kept a test's language and model. `RealModelTest` plays recorded speech through the recording path, the keyboard and the downloaded models.
 
 ## 2.0 rules worth keeping (React Native, phase 1)
-- **The plan is `docs/rn/PLAN.md`** (section 3 has 30 traps, read it before touching the build), progress and rulings `docs/rn/PROGRESS.md`. Home and the recording card are React Native; every other page is still Compose, hosted by `OldPagesView` inside the `/old` and `/note` routes.
+- **The plan is `docs/rn/PLAN.md`** (section 3 has 30 traps, read it before touching the build), progress and rulings `docs/rn/PROGRESS.md`. Since phase 2, Home, search, the live page, the editor, Refine, labels, Tasks, Settings and Models are React Native; dictations, the word list, Notetaker and the first run are still Compose, hosted by `OldPagesView` inside the `/old` and `/note` routes.
 - **Where things are:** pages `rn/src/app` (expo-router), pieces `rn/src/ui`, the orb `rn/src/orb`, colours and motion `rn/src/design`. Kotlin bridges `app/src/main/java/app/talkto/rn` (`HomeModule`, `VoiceModule`, `ShellModule`), each mirrored by one file in `rn/src/bridge`. Route names are those of `nav/AppNav.kt`; `rn/src/nav.ts` says which are ported.
 - **Build:** `pnpm install`, then `pwsh scripts\rn\build.ps1` (`-Perf` for anything measured, `-Release`, `-Emulator` for x86_64, `-Metro` for fast refresh). Never `expo prebuild`, `expo run:android` or `eas`. Checks: `pnpm --dir rn tsc`, `pnpm --dir rn test`, `node rn/scripts/strings.mjs --check`.
 - **Words** stay in `res/values/strings.xml`; `strings.mjs` writes `rn/src/strings.ts`. Never edit the latter.
@@ -229,3 +229,9 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, bubble, waves, tone
 - **Native views:** `requireNativeView('Module')` gives the module's first view unless named. A Compose view inside a page extends `ComposePart` (own view model store). `OldPagesView` hands its Back dispatcher to Compose only while in front; in front, sheets and dialogs must keep their own window's.
 - **The window never goes idle** (moving orb): UI tests are UiAutomator with `waitForIdleTimeout = 0` (`app/src/androidTest/.../rn`, `RnRule`, emulator only; testID is the resource id). `WithoutReactTest` must run alone.
 - **Upgrade from 1.1.4** is checked by `scripts\rn\upgrade.ps1`; on a phone only `remember`, `install`, `compare`, never `seed`.
+
+## 2.0 rules worth keeping (React Native, phase 2)
+- One control is one thing for TalkBack: hide the text that repeats a switch's, tile's or orb's label (`importantForAccessibility`), wrap a card's details in `<View accessible>`, and name every slider with words, never its id. Check large text too (200 %): rows with a fixed height broke.
+- The emulator needs `settings put secure stylus_handwriting_enabled 0` after pointer events sent with `adb emu` (Gboard covers the app and UI tests fail). `WithoutReactTest` still runs alone.
+- This PC: the emulator grows past 6 GB and the Gradle daemons hold as much; `gradlew --stop` before measuring. The bundler dying with `0xC0000005` is memory: build again.
+- `measure.ps1` appends to `docs/rn/measurements.jsonl`: never `git checkout` that file after a run.

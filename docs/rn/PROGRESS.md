@@ -2,13 +2,13 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.14. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 is closed and tagged `v2.0.0-p2`, and it counts as failed: no phone test, start time and memory over their targets, orb tap 7 ms slower (report below). Next: the phone steps when the K50i is connected.
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
 | Plan | `main` | written 2026-12-28, approved 2026-12-28 | |
 | 1 Foundation | `rn/phase-1` | built and tested on the emulator; failed: no phone test, start time, memory | `v2.0.0-p1` |
-| 2 Core flows | `rn/phase-2` | running | |
+| 2 Core flows | `rn/phase-2` | built and tested on the emulator; failed: no phone test, start time, memory, orb tap | `v2.0.0-p2` |
 | 3 The rest | `rn/phase-3` | not started | |
 
 ## How to go on after /clear
@@ -51,7 +51,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.11 The Settings pages | done: `SettingsRnTest` 15 and `SettingsBridgeTest` 4 pass on the emulator; looked at on screen; jest 169 | The new Settings |
 | 2.12 Models | done: `ModelsRnTest` 29 pass on the emulator; the filling glass and the tick looked at | The new Models page |
 | 2.13 Look at it as a person | done on the emulator: themes, text to 200 %, 320 and 900 dp, animations off, TalkBack; ten minutes of use, memory 533 to 508 MB | What was found by using it |
-| 2.14 Close phase 2 | | |
+| 2.14 Close phase 2 | version 2.0.0-p2 (21), report below; the phone step was not run | 2.0.0-p2 |
 | 3.1 Dictations, word list | | |
 | 3.2 Notetaker list, recording page | | |
 | 3.3 The meeting page | | |
@@ -193,10 +193,40 @@ Why the list is late: of about 1.2 s from process start to list in one timed run
 
 Old pages still in use after this phase: search, live page, editor, labels, tasks, settings, models, dictations, word list, Notetaker, first run. The app is complete with them.
 
+## Phase 2 report (2026-12-29)
+
+| | Result |
+|---|---|
+| Build (debug, release), APK size | both build; debug 469.9 MiB; release arm64 165.1 MiB (p1 164.6, 1.1.4 156 MB), same signing key |
+| JVM, jest, app tests: passed / failed / skipped | JVM: core:model and core:designsystem pass; jest 169 / 0; strings and types pass; app: 551 run together, 7 failed: 3 `WithoutReactTest` (they need a run of their own, 3 / 0 alone), 1 all-day settings test (it relied on a leftover time, fixed, its class 13 / 0), 3 that did not fail again alone (see Failed). `UpgradeTest` is run by `upgrade.ps1`, not here |
+| Upgrade: 1.1.4 to p2, p1 to p2; emulator debug, emulator release, phone | emulator debug: 1.1.4 to p2 and p1 to p2, seed, remember, install, compare ok; emulator release: 1.1.4 to p2 by hand, both signed: three shared notes, the Plum theme, a task and its reminder alarm kept (no widget placed this time); phone: not run |
+| Installed on (device, Android version) | emulator API 36 (x86_64) only |
+| Numbers against 1.1.4 and p1 | table below |
+| **Works** (seen running on the emulator) | Home, search, live page and recording card (demo voice), the note editor with Bangla and formatting, Refine, Tasks (lists, board, calendar, quick add, undo), labels, Settings, the Models page, updates from 1.1.4 and p1; ten minutes of use with memory 533 MB at the start and 508 MB at the end; dark, light, AMOLED, dynamic colour, large text, no animations, 320 and 900 dp; TalkBack on Home, drawer, Tasks, recording, a note, Settings, Appearance, Models, Edit labels |
+| **Failed** | list on screen 3.3 times 1.1.4 (target 1.3); memory on Home 225 MB more (target 200); orb tap to recording 7 ms slower; no phone test (step 5), so nothing of task 14 step 5 was tried; three UI tests failed once and could not be made to fail again: `EditorRnTest#a_new_note_grows_again_after_one_was_closed`, `HomeRnTest#a_new_note_and_a_new_list_can_be_made`, `OldPagesRnTest#back_still_works_after_several_old_pages` (in 5 rounds of the three together one test missed `editor-body` once; then 8 and 10 rounds clean; a tap right after a page closes sometimes does not take; cause not found) |
+| **Not tested** (and why) | any phone, because none was reachable (the K50i is not listed, the X200 shows offline): real speech and writing models, voice add and Refine with a real model, the two-minute reminder by hand, floating orb and keyboard after a theme change, a model download left in the background, frames and memory on a real GPU. TalkBack on the All models list, the other settings pages and the sheets |
+
+Emulator, API 36, the same 128 notes, both builds not debuggable and minified, measured one after the other (`measurements.jsonl`: `1.1.4-c`, `p2`; p1 from the phase 1 report, another run):
+
+| | 1.1.4 | 2.0.0-p2 | p1 | Target | Result |
+|---|---|---|---|---|---|
+| First frame, cold | 255 ms | 224 ms | 274 ms | | |
+| List on screen, cold | 295 ms | 961 ms | 1045 ms | at most 1.3 times | **missed** (3.3) |
+| Memory on Home (PSS) | 40 MB | 265 MB | 259 MB | at most 200 MB more | **missed** (225) |
+| Late frames scrolling | 1.85 % | 0.45 % | 0.45 % | at most 1 point more | met |
+| Median frame time | 17 ms | 22 ms | 23 ms | | slower |
+| Orb tap to recording (8 runs) | 26 ms (24..31) | 33 ms (28..42) | 34 ms | not slower | **missed** (7 ms) |
+| Recording to first words, demo voice | 1118 ms | 1118 ms | 1124 ms | not slower | met |
+| Tile tap to recording (8 runs) | 277 ms (243..971) | 154 ms (125..845) | 183 ms | not slower | met |
+| Late frames, a note opened and closed 20 times | 7.23 % | 4.37 % | not measured | not above 1.1.4 | met |
+
+1.1.4 itself gave 505 and 338 ms for the list on two earlier days, so read the factor of 3.3 as rough; the gap of more than half a second is not.
+
 ## Open
 
 - Baseline on a phone: not measured. The X200 had the measuring build installed but the user was using the phone.
-- For the user: is about 210 MB more memory with the window open, and a list about half a second later at a cold start, acceptable (`PLAN.md` section 8)? Phone numbers still missing.
+- Phone steps of phase 2 (task 14 step 5): need the K50i connected.
+- For the user: is about 225 MB more memory with the window open, and a list half a second or more later at a cold start, acceptable (`PLAN.md` section 8)? Phone numbers still missing.
 
 ## What the user said about the look
 
@@ -209,6 +239,8 @@ Nothing yet.
 
 ## Rulings made while running
 
+- Task 14 step 3: `git diff main -- core/data` shows one line, `core/data/build.gradle.kts` applying the Kotlin Android plugin (phase 1, `d963101`). A build setting, no data or schema change. Cost if wrong: none for stored data; the upgrade tests pass.
+- Task 14 step 6: 1.1.4 was measured again (`1.1.4-c`) beside p2 instead of reusing the phase 1 run. The first-word times come from three log marks put into `VoiceController` for the measuring build only and removed after it. Cost if wrong: the measuring APK is not the tagged build to the byte.
 - Task 13 says to do what the user says about the screenshots before task 14. They were sent on 2026-12-29 and nothing was said, so task 14 goes on; feedback is applied when it comes. Cost if wrong: a change after the tag.
 - The emulator has `stylus_handwriting_enabled 0`: the pointer events used to drive TalkBack made Gboard show "Try out your stylus" over the app, which failed six tests. All six pass with it off.
 - `mix()` is in `rn/src/design/mix.ts` (re-exported by `look.tsx`): jest cannot load Uniwind. Cost if wrong: none.
@@ -303,3 +335,4 @@ Every case of `TasksScreenTest` is in `TasksRnTest`, and every case of `TasksPar
 | `a_tapped_reminder_notification_opens_that_task_s_sheet` | `a_tapped_reminder_notification_opens_that_task_s_sheet_once` |
 
 New: `ticking_twice_fast_is_one_change`, `swiping_left_a_little_asks_when_and_the_day_changes`, `a_dragged_task_lands_where_it_was_dropped_and_stays_there_after_a_restart`.
+- 2026-12-29: phase 2 closed. 1.1.4 to p2 and p1 to p2 upgrades pass on the emulator; numbers measured; no phone was reachable.
