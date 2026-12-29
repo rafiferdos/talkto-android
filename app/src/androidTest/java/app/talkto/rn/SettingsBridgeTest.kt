@@ -3,6 +3,15 @@ package app.talkto.rn
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.talkto.cleanup.SecretBox
+import app.talkto.gallery.TestDeps
+import app.talkto.model.Task
+import dagger.hilt.android.EntryPointAccessors
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import app.talkto.ui.meeting.MeetingNeeds
 import app.talkto.ui.settings.NotetakerWaiting
 import app.talkto.ui.settings.SettingsRepository
@@ -38,6 +47,21 @@ class SettingsBridgeTest {
         assertEquals(495, settings.allDayMinute)
         SettingsModule.set(settings, "liveTextSp", 40.0)
         assertEquals(40f, settings.liveTextSp)
+    }
+
+    @Test fun a_new_all_day_time_moves_the_reminders_already_set() = runBlocking {
+        val deps = EntryPointAccessors.fromApplication(app, TestDeps::class.java)
+        val zone = ZoneId.systemDefault()
+        val day = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        fun at(ms: Long?) = Instant.ofEpochMilli(ms!!).atZone(zone).toLocalTime()
+        val before = deps.settings().allDayMinute
+        val t = deps.taskCapture().save(Task(title = "file the settings taxes", dueAt = day, dueHasTime = false, remindAt = day + 9 * 3_600_000L))
+        try {
+            SettingsModule().apply { testContext = app }.change("allDayMinute", 435.0)
+            val end = System.currentTimeMillis() + 5_000
+            while (at(deps.tasks().get(t.id)!!.remindAt) != LocalTime.of(7, 15) && System.currentTimeMillis() < end) delay(50)
+            assertEquals(LocalTime.of(7, 15), at(deps.tasks().get(t.id)!!.remindAt))
+        } finally { deps.taskCapture().delete(t.id); deps.settings().allDayMinute = before }
     }
 
     @Test fun the_server_key_never_leaves() {

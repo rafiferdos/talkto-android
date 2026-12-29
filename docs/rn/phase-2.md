@@ -437,12 +437,12 @@ private fun set(name: String, v: Any) {
 
 **Files:** `rn/src/app/settings/index.tsx`, `rn/src/app/settings/[page].tsx`, `rn/src/settings/<page>.tsx` (ten files), `rn/src/settings/index.ts` (the search list).
 
-- [ ] **Step 1:** the list (`settings-cat-<id>` with its summary, search `settings-search`, `settings-result-<n>`, `settings-empty`). A search result opens the page and flashes the row it means.
-- [ ] **Step 2:** the ten pages with every control of `SettingsScreen.kt`, `ThemeGrid.kt`, `AnimationAndMic.kt`, `EmotionControls.kt`, `CleanupGroup.kt`, `NotetakerSettings.kt`, `TasksSettings.kt`, `ExportGroup.kt`. Controls are HeroUI (`Switch`, `Slider`, `Tabs`, `Chip`, `TextField`). Ids unchanged.
-- [ ] **Step 3: the standout animation:** a new theme spreads. On a tap on `theme-<id>` a circle in the new ground colour grows from the tile over the page in 420 ms (`grow`), the look changes when it covers the page, and it fades. The orb gallery shows the living orb for the chosen look only; the others are still pictures.
-- [ ] **Step 4:** `Ported`: `"settings"`.
-- [ ] **Step 5: tests** (`SettingsRnTest`): every case of `SettingsScreenTest` and `ThemeShotsTest` that is not a picture. `ThemeSetTest` stays.
-- [ ] **Step 6:** `node rn/scripts/tags.mjs ui/settings` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new Settings".
+- [x] **Step 1:** the list (`settings-cat-<id>` with its summary, search `settings-search`, `settings-result-<n>`, `settings-empty`). A search result opens the page and flashes the row it means.
+- [x] **Step 2:** the ten pages with every control of `SettingsScreen.kt`, `ThemeGrid.kt`, `AnimationAndMic.kt`, `EmotionControls.kt`, `CleanupGroup.kt`, `NotetakerSettings.kt`, `TasksSettings.kt`, `ExportGroup.kt`. Controls are HeroUI (`Switch`, `Slider`, `Tabs`, `Chip`, `TextField`). Ids unchanged.
+- [x] **Step 3: the standout animation:** a new theme spreads. On a tap on `theme-<id>` a circle in the new ground colour grows from the tile over the page in 420 ms (`grow`), the look changes when it covers the page, and it fades. The orb gallery shows the living orb for the chosen look only; the others are still pictures.
+- [x] **Step 4:** `Ported`: `"settings"`.
+- [x] **Step 5: tests** (`SettingsRnTest`): every case of `SettingsScreenTest` and `ThemeShotsTest` that is not a picture. `ThemeSetTest` stays.
+- [x] **Step 6:** `node rn/scripts/tags.mjs ui/settings` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new Settings".
 
 ---
 

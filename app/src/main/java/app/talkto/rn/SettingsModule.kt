@@ -138,12 +138,7 @@ class SettingsModule : Module() {
 
         /** Everything that never changes while the app runs: the themes, colours and looks to pick from. */
         Function("choices") { choices() }
-        Function("set") { name: String, v: Any ->
-            set(settings, name, v)
-            if (name == "allDayMinute") deps.taskCapture().retimeAllDay()
-            if (name.startsWith("bubble") && settings.bubbleOn) { BubbleService.stop(context); BubbleService.start(context) }
-            send()
-        }
+        Function("set") { name: String, v: Any -> change(name, v) }
         Function("theme") { t: Map<String, Any?> ->
             var now = settings.theme.value
             (t["mode"] as? String)?.let { m -> now = now.copy(mode = ThemeMode.valueOf(m)) }
@@ -193,6 +188,14 @@ class SettingsModule : Module() {
         Function("meteredMb") { if (onMobileData(context)) deps.meetingModels().wanted().filter { !it.installed }.sumOf { it.mb } else 0 }
         Function("downloadMeetingModels") { deps.modelDownloads().start(deps.meetingModels().wanted().filter { !it.installed }.map { it.packId }) }
         Function("cancelMeetingDownload") { deps.meetingModels().wanted().forEach { deps.modelDownloads().cancel(it.packId) } }
+    }
+
+    /** A plain setting from a page, and what has to follow it: reminders move to a new all-day time, a shown orb is started again. */
+    internal fun change(name: String, v: Any) {
+        set(settings, name, v)
+        if (name == "allDayMinute") deps.taskCapture().retimeAllDay()
+        if (name.startsWith("bubble") && settings.bubbleOn) { BubbleService.stop(context); BubbleService.start(context) }
+        send()
     }
 
     private fun <I, O> ask(contract: ActivityResultContract<I, O>, input: I, then: (O) -> Unit) {
@@ -287,9 +290,9 @@ class SettingsModule : Module() {
                 "keepFree" to listOf(512, 1024, 1536, 2048, 3072).filter { it <= CleanupHardware.totalMb / 2 }.map { mapOf("mb" to it, "label" to if (it % 1024 == 0) "${it / 1024} GB" else "%.1f GB".format(it / 1024f)) },
                 "blocked" to s.meetingBlocked.sorted().map { mapOf("pkg" to it, "name" to appName(it)) },
                 "calendar" to (s.meetingCalendar && c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED),
-                "callsHeard" to (hears || bubbleOn),
+                "detectorOn" to (hears || bubbleOn),
                 // Android gives silence during a call without the accessibility service
-                "hearsCalls" to hears,
+                "callsHeard" to hears,
             ),
             "exportFolder" to if (tree.isEmpty()) null else Uri.parse(tree).lastPathSegment?.substringAfterLast(':').orEmpty().ifEmpty { tree },
         )

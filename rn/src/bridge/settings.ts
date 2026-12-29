@@ -22,7 +22,7 @@ export type Settings = {
     when: string; waiting: { working: boolean; why: string } | null;
     missing: { name: string; job: string; size: string }[]; missingSize: string; progress: number | null; error: string | null;
     betterMissing: string | null; betterTooBig: string | null; keepFree: { mb: number; label: string }[];
-    blocked: { pkg: string; name: string }[]; calendar: boolean; callsHeard: boolean; hearsCalls: boolean;
+    blocked: { pkg: string; name: string }[]; calendar: boolean; detectorOn: boolean; callsHeard: boolean;
   };
   exportFolder: string | null;
 };

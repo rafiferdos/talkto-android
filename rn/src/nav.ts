@@ -8,6 +8,7 @@ const ported: Record<string, (rest: string) => string> = {
   note: (rest) => `/note/${rest}`,
   labels: () => '/labels',
   tasks: (rest) => '/tasks' + rest,
+  settings: (rest) => '/settings' + rest,
 };
 export function open(route: string) {
   const [path = '', query = ''] = route.split('?'); const [name = '', rest = ''] = path.split(/\/(.*)/);

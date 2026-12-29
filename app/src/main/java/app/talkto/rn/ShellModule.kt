@@ -87,6 +87,8 @@ class ShellModule : Module() {
         View(OrbView::class) {
             Prop("mode") { v: OrbView, m: String -> v.mode = OrbMode.valueOf(m.replaceFirstChar { it.uppercase() }) }
             Prop("tone") { v: OrbView, t: String? -> v.tone = t }
+            Prop("look") { v: OrbView, l: String? -> v.look = l }
+            Prop("still") { v: OrbView, s: Boolean? -> v.still = s == true }
             OnViewDestroys { v: OrbView -> v.dispose() }
         }
 
