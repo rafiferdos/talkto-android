@@ -370,9 +370,9 @@ Functions: `open()`, `go(view)`, `read(text): { tag: string; value: string }[]` 
 
 `TaskDetail` carries every field of `TaskSheetActions` and `TaskEditSheet.kt`: title, detail, due (ms) and hasTime, deadline, duration, remind, reminders (minutes before), repeat, repeatFromDone, priority, projectId, sectionId, labels, subs (id, title, done), comments (id, text, picture uri, has sound).
 
-- [ ] **Step 1:** write the module. The blocks come from `TaskList.build(view, board, now, sort, group)` and, for the first page, `TaskGroups.page`. Nothing about dates is decided in JavaScript.
-- [ ] **Step 2: tests** (`TasksBridgeTest`, no window needed for the mapping functions; make them `internal` and call them directly): one per view of `TaskView`, `overdue_all_day_and_timed`, `a_bangla_date_is_read_while_typing`, `a_change_can_be_taken_back_with_its_alarm` (`ReminderScheduler.isSet`).
-- [ ] **Step 3:** commit: "Tasks for the new page".
+- [x] **Step 1:** write the module. The blocks come from `TaskList.build(view, board, now, sort, group)` and, for the first page, `TaskGroups.page`. Nothing about dates is decided in JavaScript.
+- [x] **Step 2: tests** (`TasksBridgeTest`, no window needed for the mapping functions; make them `internal` and call them directly): one per view of `TaskView`, `overdue_all_day_and_timed`, `a_bangla_date_is_read_while_typing`, `a_change_can_be_taken_back_with_its_alarm` (`ReminderScheduler.isSet`).
+- [x] **Step 3:** commit: "Tasks for the new page".
 
 ### Task 9: The page
 

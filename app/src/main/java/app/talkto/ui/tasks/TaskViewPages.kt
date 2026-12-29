@@ -476,7 +476,7 @@ private fun LazyListScope.search(view: TaskView.Search, s: PageScope) {
 private fun Week(s: PageScope) {
     val context = LocalContext.current
     val zone = s.now.zone
-    var on by remember { mutableStateOf(s.vm.calendar && allowed(context)) }
+    var on by remember { mutableStateOf(s.vm.calendar && calendarAllowed(context)) }
     var events by remember { mutableStateOf<List<Pair<Long, String>>>(emptyList()) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> on = granted; s.vm.calendar = granted }
     LaunchedEffect(on) { events = if (on) withContext(Dispatchers.IO) { calendarEvents(context, s.now.toLocalDate(), zone) } else emptyList() }
@@ -495,7 +495,7 @@ private fun Week(s: PageScope) {
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tasks_calendar), Modifier.weight(1f))
-            Switch(on, { want -> if (!want) { on = false; s.vm.calendar = false } else if (allowed(context)) { on = true; s.vm.calendar = true } else ask.launch(Manifest.permission.READ_CALENDAR) }, Modifier.testTag("tasks-calendar"))
+            Switch(on, { want -> if (!want) { on = false; s.vm.calendar = false } else if (calendarAllowed(context)) { on = true; s.vm.calendar = true } else ask.launch(Manifest.permission.READ_CALENDAR) }, Modifier.testTag("tasks-calendar"))
         }
         events.forEach { (at, title) ->
             Text(
@@ -506,10 +506,10 @@ private fun Week(s: PageScope) {
     }
 }
 
-private fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+internal fun calendarAllowed(context: Context) = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
 /** Read only, seven days from [from]. A provider that is missing or refuses shows nothing. */
-private fun calendarEvents(context: Context, from: LocalDate, zone: ZoneId): List<Pair<Long, String>> = runCatching {
+internal fun calendarEvents(context: Context, from: LocalDate, zone: ZoneId): List<Pair<Long, String>> = runCatching {
     val start = from.atStartOfDay(zone).toInstant().toEpochMilli()
     val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also { ContentUris.appendId(it, start); ContentUris.appendId(it, from.plusDays(7).atStartOfDay(zone).toInstant().toEpochMilli()) }.build()
     context.contentResolver.query(uri, arrayOf(CalendarContract.Instances.BEGIN, CalendarContract.Instances.TITLE), null, null, CalendarContract.Instances.BEGIN)?.use { c ->

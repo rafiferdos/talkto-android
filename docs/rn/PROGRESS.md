@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.8. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.9. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.5 NoteBody and the editor bridge | done on the emulator | The note's words and their bridge |
 | 2.6 The editor | done on the emulator | The new editor page |
 | 2.7 Refine, hear again, labels | done on the emulator, pretend AI and microphone; a real model on a phone not measured | Refine, hear again and labels on the new pages |
-| 2.8 The tasks bridge | | |
+| 2.8 The tasks bridge | done: `TasksBridgeTest` 13 pass on the emulator | Tasks for the new page |
 | 2.9 The Tasks page | | |
 | 2.10 The settings bridge | | |
 | 2.11 The Settings pages | | |
@@ -259,6 +259,8 @@ Nothing yet.
 - Task 7: the style menu opens in the sheet under its row (Edit, Delete) and not as a popup. Cost if wrong: looks only.
 - Task 7: bridge shapes differ from the plan: `saveStyle`/`deleteStyle`/`moveStyle` instead of `saveStyles`, `heard()` gives the words or the error, `makeTasks` says yes or no, `apply` takes text and title; `suggested()` left out because the old sheet never used it. Cost if wrong: none for the pages.
 - Task 7: "Make tasks" from the sheet or the menu opens the old Tasks page until task 9.
+- Task 8: the module asks `TaskCapture` and the repository itself, not `TasksViewModel`, so a change can answer with its Undo number. Cost if wrong: the two pages could drift until the old one is deleted.
+- Task 8: bridge shapes differ from the plan. Added: a project's sections, a label's id, points, level and weekly streak in goals, a count on saved filters, today and tomorrow, `permissionMissing`, `toSection`, `dayLabel`, `repeatOf`. Each status has a `serial` and its own `change` for `revert`, so `undoStatus` and `isNew` are not there. The sheet sends a day and a time as text and Kotlin makes the alert times. Cost if wrong: none for the person.
 
 ## Log
 
@@ -273,3 +275,4 @@ Nothing yet.
 - 2026-12-28: tasks 0 to 5. 684 JVM tests pass on Gradle 9.6.1. On the emulator the button records, words arrive, Stop saves a note. Real model on a phone: not tested yet.
 - 2026-12-28: tasks 6 to 8. On the emulator: LaunchRnTest 6, WithoutReactTest 3, OldPagesRnTest 2 pass; the quick tile, every old page, a dialog, the picture picker, a live theme change and a true first start checked by hand.
 - 2026-12-29: tasks 9 to 11. On the emulator: HomeRnTest, OldPagesRnTest, LaunchRnTest and WithoutReactTest (run alone) pass, old Home and editor tests 62 pass, jest 169. Looked at dark, light, Moss, 0, 3, 6 and 500 notes, Bangla titles, compact, animations off. `docs/screenshots/2.0-p1/`.
+- 2026-12-29: phase 2 task 8 (tasks bridge). `TasksBridgeTest` 13 pass on the emulator, tsc clean. One Gradle run lost its JavaScript bundler to a crash (0xC0000005) with about 1 GB of memory free; the next run was fine.

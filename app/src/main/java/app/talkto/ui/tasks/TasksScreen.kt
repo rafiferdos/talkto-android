@@ -540,7 +540,7 @@ private fun PermissionRow(name: String, allowed: Boolean, tag: String, onAllow: 
 
 /** Copies a picked picture into the app's image folder, as a note's picture is; null when it cannot be read. */
 // shortcut: the file stays when its comment is deleted (Undo needs it), sweep orphans if storage ever matters
-private suspend fun attachImage(context: android.content.Context, files: app.talkto.model.FileStore, uri: Uri): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+internal suspend fun attachImage(context: android.content.Context, files: app.talkto.model.FileStore, uri: Uri): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
     runCatching {
         val type = context.contentResolver.getType(uri).orEmpty()
         val path = files.imagePath(if (type.endsWith("png")) "png" else if (type.endsWith("webp")) "webp" else "jpg")
