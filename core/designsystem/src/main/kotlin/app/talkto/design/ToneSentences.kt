@@ -222,7 +222,7 @@ fun ToneParagraph(spans: List<ToneSpan>, textSize: TextUnit, plain: Color, modif
                         val line = l.getLineForOffset(m.start)
                         val top = l.getLineTop(line) + (l.getLineBottom(line) - l.getLineTop(line)) * 0.07f
                         val a = if (m.spanIndex == newest) appear.value else 1f
-                        drawText(measurer, m.look.emoji, Offset(l.getBoundingBox(m.start).left - textSize.toPx() * 0.16f - size * 0.3f, top - size * 0.75f), TextStyle(fontSize = (size / density).sp, color = Color.Black.copy(alpha = a)))
+                        drawText(measurer.measure(m.look.emoji, TextStyle(fontSize = (size / density).sp)), topLeft = Offset(l.getBoundingBox(m.start).left - textSize.toPx() * 0.16f - size * 0.3f, top - size * 0.75f), alpha = a)   // alpha in the draw: the measurer keeps the colour it first measured with
                     }
                 }
             },

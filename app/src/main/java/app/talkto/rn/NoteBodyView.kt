@@ -92,7 +92,8 @@ class NoteBodyView(context: Context, appContext: AppContext) : ComposePart(conte
     }
 
     /** One format button. The same calls as the old format bar (Formats.kt). */
-    fun format(what: String, value: Any?) {
+    fun format(what: String, text: String?) {
+        val value: Any? = if (what == "size" || what == "heading") text?.toIntOrNull() else text
         val s = editor ?: return
         if (readOnly) return
         applyFormat(s, what, value)

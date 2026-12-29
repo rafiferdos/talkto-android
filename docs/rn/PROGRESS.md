@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.6. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.7. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.3 Nothing is lost | done on the emulator; phone timing not measured (no phone connected) | What was said stays, whatever closes the page |
 | 2.4 Search | done on the emulator | Search on the new Home |
 | 2.5 NoteBody and the editor bridge | done on the emulator | The note's words and their bridge |
-| 2.6 The editor | | |
+| 2.6 The editor | done on the emulator | The new editor page |
 | 2.7 Refine, hear again, labels | | |
 | 2.8 The tasks bridge | | |
 | 2.9 The Tasks page | | |
@@ -118,6 +118,33 @@ Filled in while the pages are ported. An old screen test is deleted only when ev
 ### Search (phase 2, task 4)
 
 `HomeSearchTest` to `SearchRnTest`, the same six names for the same six cases. Added: `a_bangla_word_is_found_and_marked_whole`, `typing_fast_never_loses_a_letter`, `there_is_no_hidden_filter_after_leaving`. `HomeSearchTest` is deleted.
+
+### The editor (phase 2, task 6)
+
+To `EditorRnTest`. The old Compose classes stay until the old screen goes (they still test the view model and the screen).
+
+| Old case (`EditorTest` unless named) | New test |
+|---|---|
+| typing a title and text is saved by itself | `typing_a_title_and_text_is_saved_by_itself` |
+| a tap on the empty paper... | `a_tap_on_the_empty_paper...` |
+| words a voice recording added..., the editor stays locked..., while a recording adds... it is read only | `words_a_voice_recording_added_are_shown_and_not_written_over`, `it_is_locked_while_a_recording_adds_to_it_and_then_shows_the_words` |
+| leaving a note that was not changed..., a note opens with its formatting... | `opening_and_closing_changes_nothing_for_ten_stored_notes` |
+| a new note has the cursor and an old one is only opened | `a_new_note_has_the_keyboard_and_an_old_one_is_only_opened` |
+| a new note left empty is never stored | `an_empty_new_note_leaves_nothing` |
+| emptying an existing note... | `emptying_an_existing_note_sends_it_to_the_trash` |
+| ticking moves an item..., and enter adds a row | `ticking_moves_an_item_to_completed_and_enter_adds_a_row`, `a_grip_drags_an_item_to_another_place` |
+| text becomes a checklist and back | the same name |
+| formatting is kept as html... | the same name; every other `FormatBarTest` case is compared call by call in `NoteBodyTest` |
+| a voice note with tones has one text and a switch | `a_voice_note_with_tones_has_one_text_a_switch_and_a_model_chip` |
+| `EditorToneLensTest`: typing with the lens on, a colour on a word | `typing_and_colouring_with_the_lens_on_leave_the_tone_out_of_the_formatting` |
+| `EditorToneLensTest`: no toggle (three cases), the model chip (two) | `no_tone_switch_without_tones_and_no_chip_without_a_recording` and the switch test above |
+| `EditorToneLensTest`: editing the words moves the mood | stays a view model test (the new page uses the same view model) |
+| `EditorToneLensTest`: hear again, model sheet; `FlowAuditTest` Refine case | task 2.7 |
+| a note started in a label view carries the label | the same name |
+
+New: `one_letter_then_back_is_saved`, `one_letter_is_on_disk_within_a_second_without_leaving` (in place of "then the app is killed": the test lives in the app's process), `pin_colour_labels_and_delete`, `a_dragged_page_can_be_caught_and_put_back`, `a_new_note_grows_again_after_one_was_closed`.
+
+`tags.mjs ui/editor`: missing are Refine, make tasks and the model sheet (task 2.7); `format-*` and `editor-body` exist (built from a variable, or set by the native view); `editor-tone-layer` has no view any more (the native view paints the tone).
 
 ## Phase 1 report (2026-12-29)
 
@@ -206,8 +233,15 @@ Nothing yet.
 - Task 2.5: `opening_and_closing_changes_nothing` is tested on the editor state (ten stored bodies, nothing written); the row on disk and `locked_while_a_recording_adds_to_it` need the page, so they are in `EditorRnTest` (task 2.6).
 - Task 2.5: `trash` waits until the note is in the trash (`trashNote` returns its job): the page closes its view model right after, which would have cancelled it.
 
+- Task 2.6: the three pickers are one file (`Pickers.tsx`); other checklist rows do not slide while one is dragged; a card passes its tint to the page as a route value; Copy moved into the menu. Cost if wrong: looks only.
+- Task 2.6, bugs found by the tests and fixed: Enter in a checklist added two rows (Android says it again on the key's way up); Bold and the other formats did nothing (a native function taking `Any?` fails without a word, the value now crosses as text); the dock's new-note button was half as wide as Search on a 320 dp screen.
+- Task 2.6, a bug that 1.1.4 has too (when the tone switch is turned on) and the new page showed on every open: tone emoji stayed faint or invisible, because Compose's text measurer keeps the first colour it measured with. Alpha now goes to the draw, in `RichBody.kt` and `ToneSentences.kt`. Seen on screen before and after; no test (it is pixels).
+- Task 2.6: in the recording test the emulator sometimes gives the first Back to a keyboard that is gone (run after other tests only). Walked by hand in the same window: after a recording one Back closes the page, or first closes the keyboard if it is up. The test presses twice. Cost if wrong: a real double Back after recording would go unnoticed.
+- Task 2.6: `OldPagesRnTest.typing_in_an_old_note...` is deleted: there is no old note page now.
+
 ## Log
 
+- 2026-12-29: task 2.6. EditorRnTest 21 and the other new-page classes pass; `tsc` and jest 169 pass.
 - 2026-12-29: task 2.5. NoteBodyTest 4 and FormatBarTest pass.
 - 2026-12-29: task 2.4. SearchRnTest 9, HomeRnTest 34 and the other page tests pass.
 - 2026-12-29: task 2.3. LiveSafetyRnTest 4 and LiveRnTest 10 pass.

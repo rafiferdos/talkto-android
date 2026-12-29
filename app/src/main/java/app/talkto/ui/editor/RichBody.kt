@@ -161,6 +161,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.paintEmoji(l: Text
         val look = ToneStyle.of(s.tone) ?: continue
         val a = spanAlpha(t, start / len.coerceAtLeast(1).toFloat())
         val box = l.getBoundingBox(start)
-        drawText(measurer, look.emoji, Offset(box.left - size * 0.35f, box.top - size * 0.45f), TextStyle(fontSize = (size / density).sp, color = Color.Black.copy(alpha = a)))
+        // alpha goes to the draw, not into the style: the measurer keeps the colour it first measured with, and an emoji first drawn mid-fade stayed faint
+        drawText(measurer.measure(look.emoji, TextStyle(fontSize = (size / density).sp)), topLeft = Offset(box.left - size * 0.35f, box.top - size * 0.45f), alpha = a)
     }
 }

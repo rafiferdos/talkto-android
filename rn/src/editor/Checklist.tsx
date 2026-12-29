@@ -13,6 +13,9 @@ import { buzz, Press } from '../ui/Press';
 import { T } from '../ui/T';
 import { useOwnText } from './own';
 
+// Android says Enter a second time, on the key's way up, to the row that has just taken the focus
+let added = 0;
+
 function Line({ k, item, focus, readOnly, height, onDrop }: { k: string; item: Item; focus: boolean; readOnly: boolean; height(h: number): void; onDrop?(dy: number): void }) {
   const { colors } = useLook(); const reduced = useReduced();
   const field = useRef<ComponentRef<typeof TextInput>>(null);
@@ -31,7 +34,7 @@ function Line({ k, item, focus, readOnly, height, onDrop }: { k: string; item: I
           <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: item.checked ? colors.accent : colors.quiet, backgroundColor: item.checked ? colors.accent : undefined, alignItems: 'center', justifyContent: 'center' }}>{item.checked && <Check size={14} color={colors.onAccent} strokeWidth={3} />}</View>
         </Press>
         <TextInput ref={field} testID={`item-field-${item.key}`} value={text} onChangeText={setText} editable={!readOnly} multiline submitBehavior="submit" returnKeyType="next" placeholder={S.editor_item_hint} placeholderTextColor={colors.quiet}
-          onSubmitEditing={() => void editor.item(k, 'after', item.key)} onKeyPress={(e) => { if (e.nativeEvent.key === 'Backspace' && text === '') void editor.item(k, 'remove', item.key); }}
+          onSubmitEditing={() => { if (Date.now() - added < 300) return; added = Date.now(); void editor.item(k, 'after', item.key); }} onKeyPress={(e) => { if (e.nativeEvent.key === 'Backspace' && text === '') void editor.item(k, 'remove', item.key); }}
           style={[fonts.body, { flex: 1, padding: 0, paddingVertical: space.s, color: item.checked ? colors.quiet : colors.text, textDecorationLine: item.checked ? 'line-through' : 'none' }]} />
         <Press testID={`remove-${item.key}`} accessibilityLabel={S.editor_remove_item} disabled={readOnly} onPress={() => void editor.item(k, 'remove', item.key)}><X size={18} color={colors.quiet} /></Press>
       </View>

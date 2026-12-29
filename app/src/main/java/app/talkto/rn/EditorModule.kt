@@ -114,7 +114,7 @@ class EditorModule : Module() {
             Prop("hint") { v: NoteBodyView, x: String -> v.hint = x }
             Prop("clear") { v: NoteBodyView, x: Float -> v.clear = x }
             OnViewDidUpdateProps { v: NoteBodyView -> v.loaded = true }
-            AsyncFunction("format") { v: NoteBodyView, what: String, value: Any? -> v.format(what, value) }
+            AsyncFunction("format") { v: NoteBodyView, what: String, value: String? -> v.format(what, value) }
             AsyncFunction("focusEnd") { v: NoteBodyView -> v.focusEnd() }
             OnViewDestroys { v: NoteBodyView -> v.dispose() }
         }

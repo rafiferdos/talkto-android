@@ -76,7 +76,7 @@ class SearchRnTest {
 
     @Test fun typing_fast_never_loses_a_letter() {
         search(); rn.type("the hotel"); rn.type(" book")
-        assertEquals("the hotel book", rn.see("search").text)
+        assertEquals("the hotel book", rn.see("search").text.lowercase())   // the keyboard may capitalise the first letter
         card(trip); gone(shopping)
     }
 

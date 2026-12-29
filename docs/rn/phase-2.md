@@ -323,10 +323,10 @@ class NoteBodyView(context: Context, appContext: AppContext) : ComposePart(conte
 
 `PlayerModule` wraps `MeetingPlayer` (`ui/meeting/MeetingParts.kt`): `open(path): { ms }`, `toggle()`, `seek(ms)`, `speed()`, `close()`, event `at { ms, playing }` ten times a second while it plays. The file is opened by its path in Kotlin; JavaScript never gets sound.
 
-- [ ] **Step 1:** the page in this order: head and words, checklist, foot and format bar, player, colours, labels, pictures, menu. A commit after each that works.
-- [ ] **Step 2:** `Ported`: `"note"`. `nav.ts`: `note: (rest) => `/note/${rest}``.
-- [ ] **Step 3: tests** (`EditorRnTest`): every case of `EditorTest`, `FormatBarTest`, `EditorToneLensTest` and `FlowAuditTest` that touches the page, old to new in `PROGRESS.md`. Plus `one_letter_then_back_is_saved`, `one_letter_then_the_app_is_killed_is_saved` (after 700 ms), `an_empty_new_note_leaves_nothing`, `a_dragged_page_can_be_caught_and_put_back`.
-- [ ] **Step 4:** `node rn/scripts/tags.mjs ui/editor` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new editor".
+- [x] **Step 1:** the page in this order: head and words, checklist, foot and format bar, player, colours, labels, pictures, menu. A commit after each that works.
+- [x] **Step 2:** `Ported`: `"note"`. `nav.ts`: `note: (rest) => `/note/${rest}``.
+- [x] **Step 3: tests** (`EditorRnTest`): every case of `EditorTest`, `FormatBarTest`, `EditorToneLensTest` and `FlowAuditTest` that touches the page, old to new in `PROGRESS.md`. Plus `one_letter_then_back_is_saved`, `one_letter_then_the_app_is_killed_is_saved` (after 700 ms), `an_empty_new_note_leaves_nothing`, `a_dragged_page_can_be_caught_and_put_back`.
+- [x] **Step 4:** `node rn/scripts/tags.mjs ui/editor` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new editor".
 
 ### Task 7: Refine, hear again, labels
 

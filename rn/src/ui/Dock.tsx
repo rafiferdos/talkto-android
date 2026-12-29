@@ -1,5 +1,5 @@
 import { ListTodo, NotebookPen, Plus, Search } from 'lucide-react-native';
-import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,9 +14,9 @@ import { useGrowFrom } from './Hero';
 import { Press } from './Press';
 import { T } from './T';
 
-function Item({ id, icon: Icon, name, spoken = name, badge = 0, onPress }: { id: string; icon: typeof Plus; name: string; spoken?: string; badge?: number; onPress(): void }) {
+function Item({ ref, id, icon: Icon, name, spoken = name, badge = 0, onPress }: { ref?: Ref<ComponentRef<typeof View>>; id: string; icon: typeof Plus; name: string; spoken?: string; badge?: number; onPress(): void }) {
   const { colors } = useLook();
-  return <Press testID={id} accessibilityLabel={spoken} onPress={onPress} style={{ flex: 1, minHeight: 56, borderRadius: radius.picture, gap: 2 }}>
+  return <Press ref={ref} testID={id} accessibilityLabel={spoken} onPress={onPress} style={{ flex: 1, minHeight: 56, borderRadius: radius.picture, gap: 2 }}>
     <View>
       <Icon size={22} color={colors.text} />
       {badge > 0 && <View style={{ position: 'absolute', left: 14, top: -6, minWidth: 16, paddingHorizontal: 4, borderRadius: radius.full, backgroundColor: colors.inverse }}><T kind="small" tone="onInverse" maxFontSizeMultiplier={1} style={{ fontSize: 11, lineHeight: 16, textAlign: 'center' }}>{badge > 99 ? '99+' : badge}</T></View>}
@@ -51,7 +51,7 @@ export function Dock({ folded, today, shown, onMeetings, onTasks, onNew, onSearc
         <T kind="small" tone="quiet" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>{S.new_voice}</T>
       </View>
       <Side folded={folded} towards={-1}>
-        <View ref={write} collapsable={false} style={{ flex: 1, flexDirection: 'row' }}><Item id="new-text" icon={Plus} name={S.new_note_text} spoken={S.new_note} onPress={writeNew} /></View>
+        <Item ref={write} id="new-text" icon={Plus} name={S.new_note_text} spoken={S.new_note} onPress={writeNew} />
         <Item id="home-search" icon={Search} name={S.home_search} onPress={onSearch} />
       </Side>
     </View>

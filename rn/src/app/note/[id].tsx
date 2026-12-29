@@ -83,7 +83,7 @@ function Editor({ k, note, close, fresh }: { k: string; note: Note; close(): voi
     else if (what === 'trash') void editor.trash(k).then(close);
     else void editor.set(k, what);
   };
-  const format = (what: Format, value?: string | number | null) => void body.current?.format(what, value);
+  const format = (what: Format, value?: string | number | null) => void body.current?.format(what, value == null ? null : String(value));
   const speak = async () => { Keyboard.dismiss(); await editor.flush(k); if (await askVoice()) Voice.start(note.id); };
   const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: -y.value }] }));
 

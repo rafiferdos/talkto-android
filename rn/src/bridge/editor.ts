@@ -34,7 +34,7 @@ editor.addListener('note', (e) => latest.set(e.key, e.note));
 export const lastNote = (key: string) => latest.get(key);
 export const forget = (key: string) => latest.delete(key);
 
-export type NoteBodyRef = { format(what: Format, value?: string | number | null): Promise<void>; focusEnd(): Promise<void> };
+export type NoteBodyRef = { format(what: Format, value: string | null): Promise<void>; focusEnd(): Promise<void> };
 type Event<T> = (e: { nativeEvent: T }) => void;
 export const NoteBody = requireNativeView<{
   ref?: Ref<NoteBodyRef>; html: string | null; body: string; rev: number; enrich: string | null; lens: boolean; readOnly: boolean; hint: string; clear: number;
