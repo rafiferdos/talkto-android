@@ -235,3 +235,5 @@ M0 to M9 and parts of M10 to M12 built, plus 0.3 (live page, bubble, waves, tone
 - The emulator needs `settings put secure stylus_handwriting_enabled 0` after pointer events sent with `adb emu` (Gboard covers the app and UI tests fail). `WithoutReactTest` still runs alone.
 - This PC: the emulator grows past 6 GB and the Gradle daemons hold as much; `gradlew --stop` before measuring. The bundler dying with `0xC0000005` is memory: build again.
 - `measure.ps1` appends to `docs/rn/measurements.jsonl`: never `git checkout` that file after a run.
+- `inlineRequires` is on (`rn/metro.config.js`): a module runs when first used. A native view that needs its module made first needs a line at the start, as `_layout.tsx` does for the gesture handler (without it: "non-existent registry" crash at launch).
+- A transparent modal keeps every touch until it is popped, also while it shrinks and also with `pointerEvents="none"` inside it: a UI test that taps the page below right after Back can miss.

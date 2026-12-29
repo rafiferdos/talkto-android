@@ -26,12 +26,14 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 import dagger.hilt.android.AndroidEntryPoint
 import expo.modules.ReactActivityDelegateWrapper
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ReactActivity() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var voice: VoiceController
+    @Inject lateinit var notes: app.talkto.data.NoteRepository
     private var startWhenSeen = false
 
     override fun getMainComponentName() = "main"
@@ -43,6 +45,8 @@ class MainActivity : ReactActivity() {
         ReactRuntime.ensure(application)   // the keyboard, the orb and the services never pay for React Native: it loads with the first window
         enableEdgeToEdge()
         super.onCreate(null)
+        // the database opens while React Native loads, not after it: the list is on screen sooner
+        lifecycleScope.launch { notes.observe(app.talkto.model.NoteFilter()).first() }
         if (savedInstanceState == null) take(intent)   // a restart by Android must not record again
         // the parts outside React Native follow the theme: the bars' icons and what shows behind the pages
         lifecycleScope.launch {

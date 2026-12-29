@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phases 1 and 2 are built and the phase 2 phone steps were run on the K50i on 2026-12-29. Both still count as failed: speed targets are missed (phase 2 report below). Next: the user decides whether to fix those or accept them, before phase 3.
+**Now:** phases 1 and 2 are built, their leftover checks are done (2026-12-29, below), and both still miss speed targets: cold start to list and late frames. Next: the user decides whether to accept those, before phase 3.
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -241,6 +241,25 @@ Synthesized and fixture audio was fed into the app's own recorder by a temporary
 | Orb tap to recording (8 runs) | 397 ms (373..413) | 430 ms (414..452) | not slower | **missed** (33 ms) |
 | Tile tap to recording (8 runs) | 607 ms (572..1190) | 559 ms (532..1148) | not slower | met |
 | Recording to first words | not measured | not measured | not slower | not measured |
+
+## Leftovers of phases 1 and 2 (2026-12-29)
+
+On the K50i (`measurements.jsonl`: `k50i-p2-opt1`, `k50i-p2-final`; release build under the test id, 43 notes):
+
+| | 1.1.4 | p2 before | now | Target | Result |
+|---|---|---|---|---|---|
+| List on screen, cold | 314 ms | 1503 ms | 1019 and 1173 ms (two runs) | at most 408 ms | **missed** |
+| Memory on Home (PSS) | 62 MB | 238 MB | 220 and 247 MB | at most 262 MB | met |
+| Late frames scrolling | 2.52 % | 6.73 % | 7.05 and 6.35 % | at most 3.52 % | **missed** |
+
+- **Faster start** comes from two changes: `inlineRequires` in `metro.config.js` (JavaScript began about 140 ms after `onCreate` instead of 375) and the database opening beside React Native (`MainActivity`).
+- **Late frames:** unchanged with plain cards (no waveform, swipe or gradient), with no scroll handler or sticky heads, with no orb canvas or stage layer, and with finer list recycling. Cause not found.
+- **Orb tap:** not measured again the old way. Finger up to the recording being asked for is 5 to 17 ms; a change to the permission check and warming the model on touch made no difference there and were not kept.
+- **The tap that sometimes did nothing after Back:** cause found. The closing page is a transparent modal and keeps every touch until it is popped; on the emulator a tap on "new note" up to 0.25 s after Back is lost, at 0.5 s it works. Not fixed: it needs another card animation.
+- **Tests:** JavaScript 169 / 0, types pass. App tests of `app.talkto.rn` on the emulator: 207 of 210 at the first run, the 3 others pass when run again; `WithoutReactTest` 3 / 0. The three tests that failed once before: 23 of 24 runs pass (the one miss is the lost tap).
+- **Checked on the K50i:** every page of the release build opens (Home, the drawer's pages, All models, ten settings pages, Tasks, Notetaker, search, new note) and no clickable control is without a name in any of them; sheets and dialogs not opened. A 25 s test meeting with the writing model (Gemma 4 E2B) was read to Ready with React Native loaded.
+- **Not done:** recording to first words on a phone (needs a person speaking into both builds); a TalkBack walk of the other settings pages and sheets; a signed release upgrade on a phone; the X200.
+- The floating orb's card and chips keep their own dark colour in every theme, as in 1.1.4.
 
 ## Open
 

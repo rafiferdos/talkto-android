@@ -2,6 +2,7 @@ import '../global.css';
 import { router, Stack, usePathname, useRootNavigationState } from 'expo-router';
 import { HeroUINativeProvider } from 'heroui-native';
 import { useEffect, useRef } from 'react';
+import { TurboModuleRegistry } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { askVoice } from '../ask';
 import { Shell } from '../bridge/shell';
@@ -11,6 +12,9 @@ import { launch, open, routes } from '../nav';
 import { OrbProvider } from '../orb/OrbLayer';
 import { HeroProvider } from '../ui/Hero';
 import { VoiceCard } from '../ui/VoiceCard';
+
+// made at the start whatever else waits (metro.config.js, inlineRequires): the root view asks for its registry first
+TurboModuleRegistry.get('RNGestureHandlerModule');
 
 /** What brought the app to the front, and a recording that began somewhere else (tile, notification, the floating orb). */
 function Arrivals() {
