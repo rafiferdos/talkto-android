@@ -30,8 +30,8 @@ android {
         applicationId = "app.talkto"
         minSdk = 29
         targetSdk = 36
-        versionCode = 20
-        versionName = "2.0.0-p1"
+        versionCode = 21
+        versionName = "2.0.0-p2"
         buildConfigField("String", "REACT_NATIVE_RELEASE_LEVEL", "\"stable\"")
         buildConfigField("boolean", "METRO", project.hasProperty("metro").toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

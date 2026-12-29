@@ -238,6 +238,7 @@ class SettingsScreenTest {
     }
 
     @Test fun a_new_all_day_time_moves_the_reminders_already_set() = runBlocking {
+        settings.allDayMinute = 9 * 60   // whatever the phone had before; tearDown puts it back
         val c = capture()
         val t = c.save(Task(title = "file taxes", dueAt = day(tomorrow()), dueHasTime = false, remindAt = day(tomorrow()) + 9 * 3_600_000L))
         assertEquals(LocalTime.of(9, 0), at(t.remindAt))
