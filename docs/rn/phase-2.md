@@ -489,7 +489,7 @@ git diff --stat main -- core/data   # must print nothing
 ```
 
 - [x] **Step 4: upgrade test:** 1.1.4 to this build with `scripts\rn\upgrade.ps1`, and phase 1 to this build (install the phase 1 APK, `remember`, install, `compare`).
-- [ ] **Step 5: a real phone:** ask the user to connect it. `remember`, install with `-r`, `compare`. Then by hand with a real model: a Bangla and an English note, a note with formatting made in 1.1.4, add by voice, Refine, three tasks by voice with one reminder two minutes ahead, a theme change seen by the floating orb and the keyboard, a model download left in the background.
+- [x] **Step 5: a real phone:** ask the user to connect it. `remember`, install with `-r`, `compare`. Then by hand with a real model: a Bangla and an English note, a note with formatting made in 1.1.4, add by voice, Refine, three tasks by voice with one reminder two minutes ahead, a theme change seen by the floating orb and the keyboard, a model download left in the background.
 - [x] **Step 6: numbers:** `measure.ps1 -Label p2`, and the first-words times. Same targets as phase 1, plus: opening a note, 20 times, late frames not above the baseline.
 - [x] **Step 7:** the exit report into `PROGRESS.md`, new rules into `CLAUDE.md`, commit, tag `v2.0.0-p2`. Do not push or publish unless the user asks.
 

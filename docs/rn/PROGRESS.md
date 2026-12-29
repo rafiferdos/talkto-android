@@ -2,13 +2,13 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 is closed and tagged `v2.0.0-p2`, and it counts as failed: no phone test, start time and memory over their targets, orb tap 7 ms slower (report below). Next: the phone steps when the K50i is connected.
+**Now:** phases 1 and 2 are built and the phase 2 phone steps were run on the K50i on 2026-12-29. Both still count as failed: speed targets are missed (phase 2 report below). Next: the user decides whether to fix those or accept them, before phase 3.
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
 | Plan | `main` | written 2026-12-28, approved 2026-12-28 | |
-| 1 Foundation | `rn/phase-1` | built and tested on the emulator; failed: no phone test, start time, memory | `v2.0.0-p1` |
-| 2 Core flows | `rn/phase-2` | built and tested on the emulator; failed: no phone test, start time, memory, orb tap | `v2.0.0-p2` |
+| 1 Foundation | `rn/phase-1` | built; failed: start time, memory on the emulator (the phase 1 build was never measured on a phone) | `v2.0.0-p1` |
+| 2 Core flows | `rn/phase-2` | built, tried on the K50i; failed: start time, late frames, orb tap; first words not measured there | `v2.0.0-p2` |
 | 3 The rest | `rn/phase-3` | not started | |
 
 ## How to go on after /clear
@@ -199,12 +199,12 @@ Old pages still in use after this phase: search, live page, editor, labels, task
 |---|---|
 | Build (debug, release), APK size | both build; debug 469.9 MiB; release arm64 165.1 MiB (p1 164.6, 1.1.4 156 MB), same signing key |
 | JVM, jest, app tests: passed / failed / skipped | JVM: core:model and core:designsystem pass; jest 169 / 0; strings and types pass; app: 551 run together, 7 failed: 3 `WithoutReactTest` (they need a run of their own, 3 / 0 alone), 1 all-day settings test (it relied on a leftover time, fixed, its class 13 / 0), 3 that did not fail again alone (see Failed). `UpgradeTest` is run by `upgrade.ps1`, not here |
-| Upgrade: 1.1.4 to p2, p1 to p2; emulator debug, emulator release, phone | emulator debug: 1.1.4 to p2 and p1 to p2, seed, remember, install, compare ok; emulator release: 1.1.4 to p2 by hand, both signed: three shared notes, the Plum theme, a task and its reminder alarm kept (no widget placed this time); phone: not run |
-| Installed on (device, Android version) | emulator API 36 (x86_64) only |
+| Upgrade: 1.1.4 to p2, p1 to p2; emulator debug, emulator release, phone | emulator debug: 1.1.4 to p2 and p1 to p2 ok; emulator release: 1.1.4 to p2 by hand, both signed: three shared notes, the Plum theme, a task and its reminder alarm kept; K50i debug: 1.1.4 to p2, remember, install, compare ok; p1 to p2 and a signed release not run on the phone |
+| Installed on (device, Android version) | emulator API 36 (x86_64); Redmi K50i, Android 16 (test app only) |
 | Numbers against 1.1.4 and p1 | table below |
 | **Works** (seen running on the emulator) | Home, search, live page and recording card (demo voice), the note editor with Bangla and formatting, Refine, Tasks (lists, board, calendar, quick add, undo), labels, Settings, the Models page, updates from 1.1.4 and p1; ten minutes of use with memory 533 MB at the start and 508 MB at the end; dark, light, AMOLED, dynamic colour, large text, no animations, 320 and 900 dp; TalkBack on Home, drawer, Tasks, recording, a note, Settings, Appearance, Models, Edit labels |
 | **Failed** | list on screen 3.3 times 1.1.4 (target 1.3); memory on Home 225 MB more (target 200); orb tap to recording 7 ms slower; no phone test (step 5), so nothing of task 14 step 5 was tried; three UI tests failed once and could not be made to fail again: `EditorRnTest#a_new_note_grows_again_after_one_was_closed`, `HomeRnTest#a_new_note_and_a_new_list_can_be_made`, `OldPagesRnTest#back_still_works_after_several_old_pages` (in 5 rounds of the three together one test missed `editor-body` once; then 8 and 10 rounds clean; a tap right after a page closes sometimes does not take; cause not found) |
-| **Not tested** (and why) | any phone, because none was reachable (the K50i is not listed, the X200 shows offline): real speech and writing models, voice add and Refine with a real model, the two-minute reminder by hand, floating orb and keyboard after a theme change, a model download left in the background, frames and memory on a real GPU. TalkBack on the All models list, the other settings pages and the sheets |
+| **Not tested** (and why) | on the phone: recording to first words and words to drawn against 1.1.4 (speech was fed in through a test on a debug build, which says nothing about speed), a signed release upgrade. TalkBack on the All models list, the other settings pages and the sheets, anywhere |
 
 Emulator, API 36, the same 128 notes, both builds not debuggable and minified, measured one after the other (`measurements.jsonl`: `1.1.4-c`, `p2`; p1 from the phase 1 report, another run):
 
@@ -222,11 +222,31 @@ Emulator, API 36, the same 128 notes, both builds not debuggable and minified, m
 
 1.1.4 itself gave 505 and 338 ms for the list on two earlier days, so read the factor of 3.3 as rough; the gap of more than half a second is not.
 
+### On the K50i (2026-12-29, after the phone was connected)
+
+Synthesized and fixture audio was fed into the app's own recorder by a temporary test (not committed), not spoken into the microphone. Models downloaded in the app: the Everyday set (Parakeet v2, IndicConformer Bangla, Gemma 4 E2B, 3.3 GB), which went on with talkto in the background.
+
+- **Works:** `RealModelTest` (4 tests ran; the 5 for models that are not downloaded skipped themselves); an English and a Bangla voice note; voice added to an existing note; bold made in 1.1.4 still bold; Refine (Translate) with the writing model; tasks by voice, and the two-minute reminder rang 72 ms and 702 ms after its time; the talkto keyboard in the new theme; the floating orb and its card over another app.
+- **Seen:** the synthetic voice's "Buy rice" was heard as "By rice" and made no task, so the first run saved two of three. The floating orb's card and buttons did not visibly change with the theme; the buttons have a fixed colour in code the port did not touch.
+
+43 notes, both builds not debuggable and minified (`measurements.jsonl`: `k50i-1.1.4`, `k50i-p2`, `k50i-p2-again`; the second p2 run in brackets):
+
+| | 1.1.4 | 2.0.0-p2 | Target | Result |
+|---|---|---|---|---|
+| First frame, cold | 258 ms | 231 ms (230) | | |
+| List on screen, cold | 314 ms | 1503 ms (1558) | at most 1.3 times | **missed** (4.8) |
+| Memory on Home (PSS) | 62 MB | 238 MB (234) | at most 200 MB more | met (176) |
+| Late frames scrolling | 2.52 % | 6.73 % (7.89) | at most 1 point more | **missed** (4.2) |
+| Median / 95th frame | 6 / 11 ms | 8 / 20 ms | | slower |
+| Orb tap to recording (8 runs) | 397 ms (373..413) | 430 ms (414..452) | not slower | **missed** (33 ms) |
+| Tile tap to recording (8 runs) | 607 ms (572..1190) | 559 ms (532..1148) | not slower | met |
+| Recording to first words | not measured | not measured | not slower | not measured |
+
 ## Open
 
-- Baseline on a phone: not measured. The X200 had the measuring build installed but the user was using the phone.
-- Phone steps of phase 2 (task 14 step 5): need the K50i connected.
-- For the user: is about 225 MB more memory with the window open, and a list half a second or more later at a cold start, acceptable (`PLAN.md` section 8)? Phone numbers still missing.
+- The phase 1 build was never measured on a phone; the phase 2 build replaced it there.
+- Recording to first words and words to drawn on a phone: needs a person speaking into both builds.
+- For the user: on the K50i the list comes 1.2 s later at a cold start, scrolling has about 4 to 5 points more late frames and the orb answers 33 ms later than 1.1.4. Fix before phase 3, or accept (`PLAN.md` section 8)?
 
 ## What the user said about the look
 
@@ -337,3 +357,4 @@ Every case of `TasksScreenTest` is in `TasksRnTest`, and every case of `TasksPar
 New: `ticking_twice_fast_is_one_change`, `swiping_left_a_little_asks_when_and_the_day_changes`, `a_dragged_task_lands_where_it_was_dropped_and_stays_there_after_a_restart`.
 - 2026-12-29: phase 2 closed. 1.1.4 to p2 and p1 to p2 upgrades pass on the emulator; numbers measured; no phone was reachable.
 - 2026-12-29: self-review of the branch (no second reviewer). Fixed: a swipe right just after a tick wrote twice, moving a repeating task two steps (`a_swipe_right_just_after_a_tick_is_one_change` failed, then `TasksRnTest` and `TasksParityRnTest` 38 / 0). The APK sizes, numbers and upgrade runs above were taken before this one-line change.
+- 2026-12-29: phase 2 phone steps run on the K50i: upgrade from 1.1.4 ok, real models and hand checks done, numbers measured; start time, late frames and orb tap miss their targets.
