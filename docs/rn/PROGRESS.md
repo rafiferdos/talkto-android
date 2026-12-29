@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.10. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.11. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -47,6 +47,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.7 Refine, hear again, labels | done on the emulator, pretend AI and microphone; a real model on a phone not measured | Refine, hear again and labels on the new pages |
 | 2.8 The tasks bridge | done: `TasksBridgeTest` 13 pass on the emulator | Tasks for the new page |
 | 2.9 The Tasks page | done: `TasksRnTest` 20 and `TasksParityRnTest` 18 pass on the emulator | The new Tasks page |
+| 2.10 The settings bridge | done: `SettingsBridgeTest` 3 pass on the emulator | Settings for the new pages |
 | 2.10 The settings bridge | | |
 | 2.11 The Settings pages | | |
 | 2.12 Models | | |
@@ -266,6 +267,7 @@ Nothing yet.
 - Task 9: the date and time dialogs are Android's own, so `task-date-ok` and `task-time-ok` do not exist (tests tap "OK"). `tags.mjs ui/tasks`: 128 of 130. Cost if wrong: none for the person.
 - Task 9: the old test said "um hmm" for "no task in the words"; through the app's real engine those sounds are removed before they are words, so the new test says "okay please".
 - Task 9: test seams `SpeechModule.demoScript` (what the pretend engine hears) and `TasksModule.missingForTests` (permissions missing); neither is read on a phone in normal use.
+- Task 10: beyond the plan, `choices()` (themes, colours, looks: they never change), `meteredMb` and `cancelMeetingDownload` (the mobile-data question), `bubble(on)`, `meetingWhen`, `unblock`, `cleanupGpu`, `autoProfile`. A stored server key shows as dots that can be replaced, never as the key. Cost if wrong: the person cannot read back their own key.
 
 ## Log
 

@@ -2,6 +2,11 @@ package app.talkto.rn
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
+import app.talkto.bubble.BubbleService
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.material3.ColorScheme
@@ -70,6 +75,11 @@ class ShellModule : Module() {
             }
             Unit
         }.runOnQueue(Queues.MAIN)
+        /** A system page one of our pages sends the person to. */
+        Function("system") { page: String ->
+            if (page == "chooseKeyboard") context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+            else systemPage(page)?.let { runCatching { context.applicationContext.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        }
         /** Tells Android that the first page is complete (what `measure.ps1` waits for). */
         AsyncFunction("fullyDrawn") { appContext.currentActivity?.reportFullyDrawn(); Unit }.runOnQueue(Queues.MAIN)
 
@@ -85,6 +95,21 @@ class ShellModule : Module() {
             Prop("route") { v: OldPagesView, r: String? -> v.route = r }
             Prop("front") { v: OldPagesView, f: Boolean? -> v.front = f != false }
             OnViewDestroys { v: OldPagesView -> v.dispose() }
+        }
+    }
+
+    private fun systemPage(page: String): Intent? {
+        val app = Uri.parse("package:${context.packageName}")
+        return when (page) {
+            "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app)
+            "battery" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app)
+            "appInfo" -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
+            "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            "keyboards" -> Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
+            "alarms" -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app) else null
+            "notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            "bubbleChannel" -> Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, BubbleService.CHANNEL)
+            else -> error("no system page called $page")
         }
     }
 

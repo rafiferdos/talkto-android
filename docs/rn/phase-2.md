@@ -406,7 +406,7 @@ Functions: `open()`, `go(view)`, `read(text): { tag: string; value: string }[]` 
 
 **Files:** `SettingsModule.kt`, `rn/src/bridge/settings.ts`.
 
-- [ ] **Step 1:** simple values go through one table, so no setting can be forgotten and none gets a second home:
+- [x] **Step 1:** simple values go through one table, so no setting can be forgotten and none gets a second home:
 
 ```kotlin
 private val simple: Map<String, KMutableProperty0<*>> by lazy { with(settings) { listOf(
@@ -427,11 +427,11 @@ private fun set(name: String, v: Any) {
 
 `capture.retimeAllDay()` and the bubble restart are what the old page did after those two kinds of change.
 
-- [ ] **Step 2:** the rest by name: `theme({ mode, theme, accent, dynamicColor, amoled })` (a theme tile also writes its accent), `toneTheme`, `orbStyle`, `orb(speed, glow)`, `meetingWhen`, `speechBackend` (+ `retryGpu`), `autoProfile`, `serverKey(text)` (sealed by `SecretBox`; the event only says `hasKey`), `testCleanup()`, `exportFolder()` (opens the folder picker), `exportNotes()`, `exportDictations()`, `runMeetings()`, `downloadMeetingModels()`.
-- [ ] **Step 3:** the state event also carries what the pages show but cannot change: `summaries` (one line per page, from `SettingsList`'s `summary`), `microphones`, `overlayAllowed`, `keyboardOn`, `accessibilityOn`, `batteryExempt`, `exactAlarms`, `version`, `gpuStatus` (a string), `languageNote`, `meetingNeeds`, `meetingWaiting`. It is sent again on `OnActivityEntersForeground`, because most of these change on a system page.
-- [ ] **Step 4:** `Shell.system(page)`: `'overlay' | 'battery' | 'appInfo' | 'accessibility' | 'keyboards' | 'chooseKeyboard' | 'alarms' | 'notifications' | 'bubbleChannel'`, with the intents of `SettingsScreen.kt`.
-- [ ] **Step 5: test** (`SettingsBridgeTest`): `every_setting_of_the_repository_has_a_way_in` lists all `var` of `SettingsRepository` by reflection (test only) and fails for one that is neither in `simple` nor in the named list; `a_number_from_javascript_becomes_an_int`; `the_server_key_never_leaves`. Put every changed setting back in `@After`.
-- [ ] **Step 6:** commit: "Settings for the new pages".
+- [x] **Step 2:** the rest by name: `theme({ mode, theme, accent, dynamicColor, amoled })` (a theme tile also writes its accent), `toneTheme`, `orbStyle`, `orb(speed, glow)`, `meetingWhen`, `speechBackend` (+ `retryGpu`), `autoProfile`, `serverKey(text)` (sealed by `SecretBox`; the event only says `hasKey`), `testCleanup()`, `exportFolder()` (opens the folder picker), `exportNotes()`, `exportDictations()`, `runMeetings()`, `downloadMeetingModels()`.
+- [x] **Step 3:** the state event also carries what the pages show but cannot change: `summaries` (one line per page, from `SettingsList`'s `summary`), `microphones`, `overlayAllowed`, `keyboardOn`, `accessibilityOn`, `batteryExempt`, `exactAlarms`, `version`, `gpuStatus` (a string), `languageNote`, `meetingNeeds`, `meetingWaiting`. It is sent again on `OnActivityEntersForeground`, because most of these change on a system page.
+- [x] **Step 4:** `Shell.system(page)`: `'overlay' | 'battery' | 'appInfo' | 'accessibility' | 'keyboards' | 'chooseKeyboard' | 'alarms' | 'notifications' | 'bubbleChannel'`, with the intents of `SettingsScreen.kt`.
+- [x] **Step 5: test** (`SettingsBridgeTest`): `every_setting_of_the_repository_has_a_way_in` lists all `var` of `SettingsRepository` by reflection (test only) and fails for one that is neither in `simple` nor in the named list; `a_number_from_javascript_becomes_an_int`; `the_server_key_never_leaves`. Put every changed setting back in `@After`.
+- [x] **Step 6:** commit: "Settings for the new pages".
 
 ### Task 11: The pages
 
