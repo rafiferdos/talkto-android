@@ -454,12 +454,12 @@ private fun set(name: String, v: Any) {
 
 **Interfaces:** event `front { sets, jobs, helpers, language }`, event `page { inUse, switchTo, sections, auto, tab, language, query, cleanup, measuring }`, event `batch { name, index, count, at, mb } | null`, event `errors`. The rows are `ModelSetRow`, `ModelJobRow`, `ModelPart`, `ModelRow`, `CleanupRow` and `Meter` field by field; numbers that were not measured cross as `null` and are shown as "not measured". Functions are those of `ModelsViewModel`: `useSet`, `usePart`, `use`, `download`, `cancel`, `cancelAll`, `remove`, `benchmark`, `measureAll`, `useOwnChoice`, `tab`, `language`, `query`, `downloadCleanup`, `useCleanup`, `removeCleanup`. `Models.metered(): boolean` says whether the phone is on mobile data.
 
-- [ ] **Step 1:** the front (sets, jobs, helpers) and `JobSheet`, then the long list with details and Benchmark, then the writing models. All ids of `ModelsScreen.kt` and `ModelsFront.kt` stay.
-- [ ] **Step 2:** mobile data asks first, with the size (`download-mobile-ok`), as `rememberDownloadGuard` does.
-- [ ] **Step 3: the standout animation:** a set fills like a glass while it downloads: the card's lower part is the accent at 16 %, its edge a slow wave (Skia, 30 frames a second, still with reduced motion), the percent in `type.title` counts up. Done: the wave settles and a tick draws itself.
-- [ ] **Step 4:** `Ported`: `"models"`.
-- [ ] **Step 5: tests** (`ModelsRnTest`): every case of `ModelsScreenTest`; `ModelDownloadsTest` and `ModelStoreTest` stay. Plus `leaving_the_page_does_not_stop_a_download`, `a_model_too_big_for_this_phone_is_not_offered`.
-- [ ] **Step 6:** `node rn/scripts/tags.mjs ui/models` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new Models page".
+- [x] **Step 1:** the front (sets, jobs, helpers) and `JobSheet`, then the long list with details and Benchmark, then the writing models. All ids of `ModelsScreen.kt` and `ModelsFront.kt` stay.
+- [x] **Step 2:** mobile data asks first, with the size (`download-mobile-ok`), as `rememberDownloadGuard` does.
+- [x] **Step 3: the standout animation:** a set fills like a glass while it downloads: the card's lower part is the accent at 16 %, its edge a slow wave (Skia, 30 frames a second, still with reduced motion), the percent in `type.title` counts up. Done: the wave settles and a tick draws itself.
+- [x] **Step 4:** `Ported`: `"models"`.
+- [x] **Step 5: tests** (`ModelsRnTest`): every case of `ModelsScreenTest`; `ModelDownloadsTest` and `ModelStoreTest` stay. Plus `leaving_the_page_does_not_stop_a_download`, `a_model_too_big_for_this_phone_is_not_offered`.
+- [x] **Step 6:** `node rn/scripts/tags.mjs ui/models` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new Models page".
 
 ---
 

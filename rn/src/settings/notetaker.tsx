@@ -97,7 +97,7 @@ export default function Notetaker({ s }: { s: Settings }) {
           <Chips value={v.meetingKeepAudio} set={(x) => set('meetingKeepAudio', x)} options={[['always', S.meeting_set_audio_always, 'keep-audio-always'], ['30', S.meeting_set_audio_30, 'keep-audio-30'], ['delete', S.meeting_set_audio_delete, 'keep-audio-delete']]} />
         </Group>
       </Find>
-      {metered > 0 && <Ask title={S.download_mobile_title} yes={S.download_mobile_ok} no={() => setMetered(0)} done={() => { setMetered(0); SettingsBridge.downloadMeetingModels(); }}>
+      {metered > 0 && <Ask title={S.download_mobile_title} yes={S.download_mobile_ok} yesId="download-mobile-ok" no={() => setMetered(0)} done={() => { setMetered(0); SettingsBridge.downloadMeetingModels(); }}>
         <T>{fill(S.download_mobile_text, metered >= 1000 ? `${(metered / 1024).toFixed(1)} GB` : `${metered} MB`)}</T>
       </Ask>}
     </>

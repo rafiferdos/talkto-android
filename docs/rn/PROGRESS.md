@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.12. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.13. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -49,7 +49,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.9 The Tasks page | done: `TasksRnTest` 20 and `TasksParityRnTest` 18 pass on the emulator | The new Tasks page |
 | 2.10 The settings bridge | done: `SettingsBridgeTest` 3 pass on the emulator | Settings for the new pages |
 | 2.11 The Settings pages | done: `SettingsRnTest` 15 and `SettingsBridgeTest` 4 pass on the emulator; looked at on screen; jest 169 | The new Settings |
-| 2.12 Models | | |
+| 2.12 Models | done: `ModelsRnTest` 29 pass on the emulator; the filling glass and the tick looked at | The new Models page |
 | 2.13 Look at it as a person | | |
 | 2.14 Close phase 2 | | |
 | 3.1 Dictations, word list | | |
@@ -269,9 +269,12 @@ Nothing yet.
 - Task 10: beyond the plan, `choices()` (themes, colours, looks: they never change), `meteredMb` and `cancelMeetingDownload` (the mobile-data question), `bubble(on)`, `meetingWhen`, `unblock`, `cleanupGpu`, `autoProfile`. A stored server key shows as dots that can be replaced, never as the key. Cost if wrong: the person cannot read back their own key.
 - Task 11: switches and sliders are HeroUI; the choice chips and text fields are the app's own (`tasks/Views` `Chip`, a plain `TextInput`) as on the other new pages, not HeroUI `Tabs`, `Chip`, `TextField`. Cost if wrong: swap two pieces in `settings/parts.tsx`.
 - Task 11: the refine styles are the Refine sheet's own list; the orb gallery draws each look with `OrbView`'s new `look` and `still`. Old ids not found by `tags.mjs`: `settings-allday-ok` (the time dialog is Android's own, its OK has no id). Nothing in `ThemeShotsTest` is about a settings page. The old tests of when an all-day task rings are not about a page and stay where they are.
+- Task 12: the bridge is the old `ModelsViewModel` itself, so the rules for sets, downloads and Benchmark stay in one place. Three events (`front`, `page`, `batch`), not four: a failed download's words travel inside its set or card. A test gives its own view model (`ModelsModule.forTests`) over a folder of stand-in files.
+- Task 12: the filling glass is drawn with `react-native-svg` and Reanimated (Skia is not installed), a wave that slides on the UI thread. Cost if wrong: add Skia and redraw one component.
 
 ## Log
 
+- 2026-12-29: phase 2 task 12 (Models). On the emulator: `ModelsRnTest` 29 and `SettingsRnTest` 15 pass together; tsc clean, jest 169, every old test id present. No real download was made. Not measured on a phone.
 - 2026-12-29: phase 2 task 11 (Settings pages). On the emulator: `SettingsRnTest` 15 and `SettingsBridgeTest` 4 pass; tsc clean, jest 169; looked at the list and five pages. Not measured on a phone.
 - 2026-12-29: task 2.7. RefineRnTest 15 pass on the emulator with a pretend AI and microphone.
 - 2026-12-29: task 2.6. EditorRnTest 21 and the other new-page classes pass; `tsc` and jest 169 pass.

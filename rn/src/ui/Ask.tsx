@@ -7,7 +7,7 @@ import { Press } from './Press';
 import { T } from './T';
 
 /** A small question over the page. Back and a tap outside say no. */
-export function Ask({ title, yes, done, no, children }: { title: string; yes?: string; done?(): void; no(): void; children: ReactNode }) {
+export function Ask({ title, yes, yesId = 'dialog-yes', done, no, children }: { title: string; yes?: string; yesId?: string; done?(): void; no(): void; children: ReactNode }) {
   const { colors } = useLook();
   return (
     <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={no}>
@@ -17,7 +17,7 @@ export function Ask({ title, yes, done, no, children }: { title: string; yes?: s
           {children}
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: space.s }}>
             <Press testID="dialog-cancel" onPress={no} style={{ paddingHorizontal: space.l }}><T kind="label">{S.dialog_cancel}</T></Press>
-            {yes && <Press testID="dialog-yes" onPress={done} style={{ paddingHorizontal: space.l }}><T kind="label" tone="accent">{yes}</T></Press>}
+            {yes && <Press testID={yesId} onPress={done} style={{ paddingHorizontal: space.l }}><T kind="label" tone="accent">{yes}</T></Press>}
           </View>
         </Pressable>
       </Pressable>
