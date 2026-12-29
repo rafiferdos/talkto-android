@@ -13,10 +13,12 @@ export type Project = {
 export type Which = { phrase: string; options: { id: number; title: string }[]; canAdd: boolean };
 /** `serial` is new for each thing that happened; `change` is what Undo takes back. */
 export type Status =
-  | { kind: 'idle' | 'finding' }
+  | { kind: 'idle' }
+  | { kind: 'finding' }
   | { kind: 'added'; serial: number; ids: number[]; reminder: boolean; change: number | null; text: string }
   | { kind: 'changed'; serial: number; ids: number[]; reminder: boolean; change: number | null; text: string | null; answer: boolean; which: Which | null }
-  | { kind: 'nothing' | 'said'; serial: number; text: string | null };
+  | { kind: 'nothing'; serial: number; text: string | null }
+  | { kind: 'said'; serial: number; text: string | null };
 
 /** Built in Kotlin, so every rule about dates and order stays there. */
 export type TasksPage = {
@@ -49,6 +51,7 @@ declare class TasksNative extends NativeModule<{ tasks(page: TasksPage): void }>
   add(text: string): Promise<void>; speak(): boolean; speakComment(id: number): boolean;
   /** The change number for Undo; -1 when there was no such task. */
   tick(id: number, done: boolean): Promise<number>; remove(id: number): Promise<number>; revert(change: number): Promise<void>;
+  reschedule(id: number, to: string): Promise<number>;
   dismiss(): Promise<void>; choose(id: number): Promise<void>; addAsNew(): Promise<void>;
   move(id: number, by: number): Promise<void>; toSection(id: number, section: number | null): Promise<void>;
   detail(id: number): Promise<TaskDetail | null>; dayLabel(day: string): string; repeatOf(text: string): { repeat: string; fromDone: boolean } | null;
@@ -56,6 +59,6 @@ declare class TasksNative extends NativeModule<{ tasks(page: TasksPage): void }>
   comment(id: number, text: string): Promise<void>; attach(id: number, text: string): Promise<void>; removeComment(id: number): Promise<void>;
   duplicate(id: number): Promise<void>;
   org(name: string, args: (string | null)[]): Promise<void>; sort(key: string): Promise<void>; group(key: string): Promise<void>;
-  goal(what: 'daily' | 'weekly' | 'vacation' | 'dayOff', n: number): Promise<void>; calendar(on: boolean): void; explained(): void;
+  goal(what: 'daily' | 'weekly' | 'vacation' | 'dayOff', n: number): Promise<void>; calendar(on: boolean): void; explained(): void; askExactAlarms(): void;
 }
 export const Tasks = requireNativeModule<TasksNative>('TalktoTasks');

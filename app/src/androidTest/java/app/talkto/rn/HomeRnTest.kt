@@ -310,7 +310,7 @@ class HomeRnTest {
         val n = note("Underneath", "stays"); val task = runBlocking { rn.deps.tasks().upsert(Task(title = "above the note")) }
         rn.open(); card(n).click(); rn.see("editor-body"); sleep()
         rn.app.startActivity(Intent(rn.app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(ReminderReceiver.EXTRA_ID, task.id))
-        rn.text("Add a sub-task"); device.pressBack(); sleep()   // the sheet
+        rn.text("Add a sub-task"); sleep(); device.pressBack(); sleep(1_200); rn.see("tasks-screen")   // the sheet
         device.pressBack(); sleep(1_200)   // the tasks page
         rn.see("editor-body"); rn.tap("editor-body"); rn.type(" usable"); device.pressBack(); rn.see("home"); card(n)
         val end = System.currentTimeMillis() + 8_000; while (!all().first { it.id == n.id }.body.contains("usable") && System.currentTimeMillis() < end) sleep(100)

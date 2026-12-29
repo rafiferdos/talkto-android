@@ -392,11 +392,11 @@ Functions: `open()`, `go(view)`, `read(text): { tag: string; value: string }[]` 
 
 **The standout animation: a tick.** The ring fills from the finger in 180 ms, the tick draws itself, a line strikes through the title from left to right, a light haptic, and after 350 ms the row folds away with `move`. Unticking within that time plays it backwards.
 
-- [ ] **Step 1:** in this order, with a commit after each: row, first page and quick add; speaking and the strips; the sheet; projects with board and month; week, filters, search, goals, templates, activity; permission sheet.
-- [ ] **Step 2:** `Ported`: `"tasks"`. A reminder tap opens `/tasks?open=<id>` with its sheet.
-- [ ] **Step 3: tests** (`TasksRnTest`): every case of `TasksScreenTest` and `TasksParityTest`, old to new in `PROGRESS.md`; `docs/todoist-parity.md` names tests by `Class.method`, and `TodoistParityTest` checks that they exist: change the names there in the same commit. Plus `ticking_twice_fast_is_one_change`, `a_dragged_task_lands_where_it_was_dropped_and_stays_there_after_a_restart`.
-- [ ] **Step 4:** `TasksWidgetTest` and `ReminderAlarmTest` still pass.
-- [ ] **Step 5:** `node rn/scripts/tags.mjs ui/tasks` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new Tasks page".
+- [x] **Step 1:** in this order, with a commit after each: row, first page and quick add; speaking and the strips; the sheet; projects with board and month; week, filters, search, goals, templates, activity; permission sheet.
+- [x] **Step 2:** `Ported`: `"tasks"`. A reminder tap opens `/tasks?open=<id>` with its sheet.
+- [x] **Step 3: tests** (`TasksRnTest`): every case of `TasksScreenTest` and `TasksParityTest`, old to new in `PROGRESS.md`; `docs/todoist-parity.md` names tests by `Class.method`, and `TodoistParityTest` checks that they exist: change the names there in the same commit. Plus `ticking_twice_fast_is_one_change`, `a_dragged_task_lands_where_it_was_dropped_and_stays_there_after_a_restart`.
+- [x] **Step 4:** `TasksWidgetTest` and `ReminderAlarmTest` still pass.
+- [x] **Step 5:** `node rn/scripts/tags.mjs ui/tasks` finds nothing missing (or `PROGRESS.md` says why); then commit: "The new Tasks page".
 
 ---
 

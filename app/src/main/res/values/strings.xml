@@ -737,6 +737,9 @@
     <!-- Tasks page (0.7 P8) -->
     <string name="tasks_title">Tasks</string>
     <string name="tasks_open">Open Tasks</string>
+    <string name="tasks_rescheduled">Date changed</string>
+    <string name="task_due_weekend">Weekend</string>
+    <string name="task_due_next_week">Next week</string>
     <string name="tasks_summary">%1$d open</string>
     <string name="tasks_summary_overdue">%1$d open · %2$d overdue</string>
     <string name="tasks_new_hint">Type a task</string>

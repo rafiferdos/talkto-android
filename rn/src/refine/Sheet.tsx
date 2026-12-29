@@ -14,7 +14,7 @@ export function Sheet({ id, title, close, foot, children }: { id: string; title:
       <BottomSheet.Content>
         <GestureHandlerRootView style={{ maxHeight: height * 0.8 }}>
           <ScrollView testID={id} nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.xxl, paddingBottom: space.xxl, gap: space.m }}>
-            <T kind="title">{title}</T>
+            {!!title && <T kind="title">{title}</T>}
             {children}
           </ScrollView>
           {foot}

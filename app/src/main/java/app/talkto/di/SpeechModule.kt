@@ -18,6 +18,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object SpeechModule {
+    /** What the emulator's pretend engine says. A test puts its own sentence here; a phone never reads it. */
+    val demoScript = FakeSpeechEngine.DEMO_SCRIPT.toMutableList()
+
     @Provides @Singleton fun localCleanup(@ApplicationContext c: Context, settings: app.talkto.ui.settings.SettingsRepository): LocalCleanup =
         app.talkto.cleanup.RoutingLocalCleanup(
             app.talkto.cleanup.LiteRtCleanup(c) { settings.cleanupGpu },
@@ -38,7 +41,7 @@ object SpeechModule {
         kitten = when {
             NativeSpeechEngine.supported() -> NativeSpeechEngine(c, store)
             "arm64-v8a" == android.os.Build.SUPPORTED_ABIS.firstOrNull() -> UnsupportedKitten   // a real phone must never show pretend words
-            else -> FakeSpeechEngine(script = FakeSpeechEngine.DEMO_SCRIPT)
+            else -> FakeSpeechEngine(script = demoScript)
         },
         sherpa = SherpaSpeechEngine(c, store),
     )

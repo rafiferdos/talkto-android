@@ -56,6 +56,9 @@ class TasksModule : Module() {
         fun voiceController(): VoiceController; fun settings(): SettingsRepository; fun files(): FileStore
     }
 
+    /** A test says the permissions are missing: taking the alarm permission away for real stops the app's process. */
+    companion object { @Volatile var missingForTests: Boolean? = null }
+
     private val context get() = checkNotNull(appContext.reactContext).applicationContext
     private val deps by lazy { EntryPointAccessors.fromApplication(context, Deps::class.java) }
     private val capture get() = deps.taskCapture()
@@ -92,7 +95,7 @@ class TasksModule : Module() {
                     tasksPage(context, board, view, now, events) + mapOf(
                         "status" to statuses.of(context, status, ::keep),
                         "exactAlarms" to deps.reminderScheduler().exact, "permissionExplained" to settings.reminderPermissionAsked,
-                        "permissionMissing" to !(notificationsAllowed() && deps.reminderScheduler().exact),
+                        "permissionMissing" to (missingForTests ?: !(notificationsAllowed() && deps.reminderScheduler().exact)),
                     )
                 }.distinctUntilChanged().flowOn(Dispatchers.Default).collect { sendEvent("tasks", it) }
             }
@@ -111,6 +114,12 @@ class TasksModule : Module() {
         Function("speakComment") { id: Double -> capture.commentFor = id.toLong(); deps.voiceController().requestStart(origin = Origin.Tasks) }
 
         AsyncFunction("tick") Coroutine { id: Double, done: Boolean -> task(id.toLong())?.let { keep(capture.setDone(it, done)) } ?: -1 }
+        /** [to] is "today", "saturday", "next monday" (next week) or a picked "yyyy-mm-dd". */
+        AsyncFunction("reschedule") Coroutine { id: Double, to: String ->
+            val due = dueOf(to, ZonedDateTime.now())
+            val t = task(id.toLong())
+            if (t != null && due != null) keep(capture.reschedule(t, due)) else -1
+        }
         AsyncFunction("remove") Coroutine { id: Double -> keep(capture.delete(id.toLong())) }
         AsyncFunction("revert") Coroutine { change: Int -> synchronized(this@TasksModule) { changes.remove(change) }?.let { capture.revert(it) }; Unit }
         AsyncFunction("dismiss") { capture.clear() }
@@ -158,6 +167,11 @@ class TasksModule : Module() {
             }
         }
         Function("calendar") { on: Boolean -> settings.taskCalendar = on; again.update { it + 1 } }
+        Function("askExactAlarms") {
+            if (android.os.Build.VERSION.SDK_INT >= 31) context.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
         Function("explained") { settings.reminderPermissionAsked = true; again.update { it + 1 } }
     }
 

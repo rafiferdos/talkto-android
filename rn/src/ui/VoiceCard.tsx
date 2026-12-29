@@ -24,7 +24,7 @@ export function VoiceCard() {
   useEffect(() => { const s = Voice.addListener('state', setState); setState(Voice.current()); return () => s.remove(); }, []);
   const path = usePathname(); const insets = useSafeAreaInsets();
   const place = useAnimatedStyle(() => ({ bottom: Math.max(lift.value, insets.bottom) + space.m }));
-  if (path === '/old' || path === '/note' || path === '/live' || state.kind === 'idle' || (state.kind === 'done' && state.forTasks)) return null;
+  if (path === '/old' || path === '/note' || path === '/live' || state.kind === 'idle' || (state.kind !== 'failed' && state.forTasks)) return null;
   return <Animated.View style={[{ position: 'absolute', left: space.l, right: space.l }, place]} entering={FadeInDown} exiting={FadeOut}>
     {state.kind === 'recording' || state.kind === 'transcribing' ? <Busy state={state} /> : <Message key={state.kind === 'failed' ? `${state.why} ${state.dictationId}` : state.kind} state={state} />}
   </Animated.View>;

@@ -3,6 +3,7 @@ package app.talkto.rn
 import android.content.Context
 import android.net.Uri
 import app.talkto.R
+import app.talkto.model.Due
 import app.talkto.model.FileStore
 import app.talkto.model.Karma
 import app.talkto.model.Names
@@ -192,6 +193,9 @@ internal fun edited(old: Task, d: Map<String, Any?>, zone: ZoneId): Task {
 internal fun subtasksOf(d: Map<String, Any?>): List<Task> = (d["subs"] as List<*>).map { it as Map<*, *> }.mapIndexed { i, s ->
     Task(id = (s["id"] as Number).toLong(), title = s["title"] as String, doneAt = if (s["done"] == true) System.currentTimeMillis() else null, sort = i + 1)
 }
+
+internal fun dueOf(to: String, now: ZonedDateTime): Due? =
+    if (to.length == 10 && to[4] == '-') Due(LocalDate.parse(to).atStartOfDay(now.zone).toInstant().toEpochMilli(), false, null, to, emptyList()) else WhenParser.parse(to, now)
 
 // ---- quick add -------------------------------------------------------------------------------------------------------
 

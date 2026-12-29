@@ -128,6 +128,12 @@ class TasksBridgeTest {
         listOf(TaskView.All, TaskView.Today, TaskView.Project(7), TaskView.Label("home"), TaskView.Filter("p1 & today"), TaskView.Search("a:b")).forEach { assertEquals(it, viewOf(it.key)) }
     }
 
+    @Test fun a_day_from_the_menu_is_the_one_said() {
+        assertEquals(at(19), dueOf("saturday", now)!!.at)
+        assertEquals(at(21), dueOf("next monday", now)!!.at)
+        assertEquals(at(24), dueOf("2026-12-24", now)!!.at)
+    }
+
     @Test fun a_bangla_date_is_read_while_typing() {
         val read = read("কাল বাজার করব #Home", board, now)
         assertEquals("Thu 17 Dec", read.first { it["tag"] == "quickadd-date" }["value"])

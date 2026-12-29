@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.9. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.10. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.6 The editor | done on the emulator | The new editor page |
 | 2.7 Refine, hear again, labels | done on the emulator, pretend AI and microphone; a real model on a phone not measured | Refine, hear again and labels on the new pages |
 | 2.8 The tasks bridge | done: `TasksBridgeTest` 13 pass on the emulator | Tasks for the new page |
-| 2.9 The Tasks page | | |
+| 2.9 The Tasks page | done: `TasksRnTest` 20 and `TasksParityRnTest` 18 pass on the emulator | The new Tasks page |
 | 2.10 The settings bridge | | |
 | 2.11 The Settings pages | | |
 | 2.12 Models | | |
@@ -261,6 +261,11 @@ Nothing yet.
 - Task 7: "Make tasks" from the sheet or the menu opens the old Tasks page until task 9.
 - Task 8: the module asks `TaskCapture` and the repository itself, not `TasksViewModel`, so a change can answer with its Undo number. Cost if wrong: the two pages could drift until the old one is deleted.
 - Task 8: bridge shapes differ from the plan. Added: a project's sections, a label's id, points, level and weekly streak in goals, a count on saved filters, today and tomorrow, `permissionMissing`, `toSection`, `dayLabel`, `repeatOf`. Each status has a `serial` and its own `change` for `revert`, so `undoStatus` and `isNew` are not there. The sheet sends a day and a time as text and Kotlin makes the alert times. Cost if wrong: none for the person.
+- Task 9: one commit for the whole page, not one for each part: the parts share one screen and were only testable together. Cost if wrong: a larger commit to read.
+- Task 9: added `reschedule` (the "when" menu) and `askExactAlarms` to the bridge; "next week" is next Monday, as in Todoist. A board card does not swipe, its grip and menu move it.
+- Task 9: the date and time dialogs are Android's own, so `task-date-ok` and `task-time-ok` do not exist (tests tap "OK"). `tags.mjs ui/tasks`: 128 of 130. Cost if wrong: none for the person.
+- Task 9: the old test said "um hmm" for "no task in the words"; through the app's real engine those sounds are removed before they are words, so the new test says "okay please".
+- Task 9: test seams `SpeechModule.demoScript` (what the pretend engine hears) and `TasksModule.missingForTests` (permissions missing); neither is read on a phone in normal use.
 
 ## Log
 
@@ -276,3 +281,15 @@ Nothing yet.
 - 2026-12-28: tasks 6 to 8. On the emulator: LaunchRnTest 6, WithoutReactTest 3, OldPagesRnTest 2 pass; the quick tile, every old page, a dialog, the picture picker, a live theme change and a true first start checked by hand.
 - 2026-12-29: tasks 9 to 11. On the emulator: HomeRnTest, OldPagesRnTest, LaunchRnTest and WithoutReactTest (run alone) pass, old Home and editor tests 62 pass, jest 169. Looked at dark, light, Moss, 0, 3, 6 and 500 notes, Bangla titles, compact, animations off. `docs/screenshots/2.0-p1/`.
 - 2026-12-29: phase 2 task 8 (tasks bridge). `TasksBridgeTest` 13 pass on the emulator, tsc clean. One Gradle run lost its JavaScript bundler to a crash (0xC0000005) with about 1 GB of memory free; the next run was fine.
+- 2026-12-29: phase 2 task 9 (Tasks page). On the emulator: `TasksRnTest` 20, `TasksParityRnTest` 18, bridge, Home, Live, Refine, widget and reminder tests pass; jest 169; looked at the list, the sheet, a recording and the Undo strip. Not measured on a phone.
+
+### Task 9: old test to new test
+
+Every case of `TasksScreenTest` is in `TasksRnTest`, and every case of `TasksParityTest` in `TasksParityRnTest`, under the same name, except:
+
+| Old | New |
+|---|---|
+| `swiping_left_deletes_and_undo_brings_it_back_with_its_alarm` | `swiping_far_left_deletes_and_undo_brings_it_back_with_its_alarm` (a short swipe left now asks when) |
+| `a_tapped_reminder_notification_opens_that_task_s_sheet` | `a_tapped_reminder_notification_opens_that_task_s_sheet_once` |
+
+New: `ticking_twice_fast_is_one_change`, `swiping_left_a_little_asks_when_and_the_day_changes`, `a_dragged_task_lands_where_it_was_dropped_and_stays_there_after_a_restart`.

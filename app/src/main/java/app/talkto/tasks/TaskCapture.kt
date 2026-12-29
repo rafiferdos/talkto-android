@@ -221,6 +221,10 @@ class TaskCapture @Inject constructor(
     /** Checks a task off (or back on). A repeating task is not finished by checking it: it moves on to its next day, like the notification's Done. */
     suspend fun setDone(t: Task, done: Boolean): Change = change { board, now -> TaskEngine.setDone(board, t.id, done, now, allDay) to Unit }.first.also { lastChange = it }
 
+    /** The "when" menu of a row: a new day, with the alarm following the way it does when the words ask. */
+    suspend fun reschedule(t: Task, due: app.talkto.model.Due): Change =
+        change { board, now -> TaskEngine.apply(board, listOf(Command.Edit(EditOp.Reschedule(due), t.title, TaskMatch.Result.Match(t))), now, allDay, null, null).board to Unit }.first.also { lastChange = it }
+
     suspend fun delete(id: Long): Change {
         val c = change { board, now -> TaskEngine.delete(board, id, now) to Unit }.first
         reminders.cancel(id)
