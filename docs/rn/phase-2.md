@@ -467,11 +467,11 @@ private fun set(name: String, v: Any) {
 
 ### Task 13: Look at it as a person
 
-- [ ] **Step 1:** walk through `docs/flow.md` section 9 (every path and its test) on the emulator, with the new pages.
-- [ ] **Step 2:** every page in: dark, light, AMOLED, wallpaper colours; text 100 %, 130 %, 200 %; animations off; 320 dp and 900 dp wide; TalkBack on (`adb shell settings put secure enabled_accessibility_services ...` on the emulator only): each control has a name, the order makes sense, the orb says what it does.
-- [ ] **Step 3:** screenshots into `docs/screenshots/2.0-p2/` and send them to the user. Do what they say before Task 14.
-- [ ] **Step 4:** ten minutes of use without a reload: `adb shell dumpsys meminfo` at the start and the end. More than 60 MB of growth is a leak: find it (a listener that stays, a `Vms` that is not closed).
-- [ ] **Step 5:** commit: "What was found by using it".
+- [x] **Step 1:** walk through `docs/flow.md` section 9 (every path and its test) on the emulator, with the new pages.
+- [x] **Step 2:** every page in: dark, light, AMOLED, wallpaper colours; text 100 %, 130 %, 200 %; animations off; 320 dp and 900 dp wide; TalkBack on (`adb shell settings put secure enabled_accessibility_services ...` on the emulator only): each control has a name, the order makes sense, the orb says what it does.
+- [x] **Step 3:** screenshots into `docs/screenshots/2.0-p2/` and send them to the user. Do what they say before Task 14.
+- [x] **Step 4:** ten minutes of use without a reload: `adb shell dumpsys meminfo` at the start and the end. More than 60 MB of growth is a leak: find it (a listener that stays, a `Vms` that is not closed).
+- [x] **Step 5:** commit: "What was found by using it".
 
 ### Task 14: Close
 

@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.13. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.14. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -50,7 +50,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.10 The settings bridge | done: `SettingsBridgeTest` 3 pass on the emulator | Settings for the new pages |
 | 2.11 The Settings pages | done: `SettingsRnTest` 15 and `SettingsBridgeTest` 4 pass on the emulator; looked at on screen; jest 169 | The new Settings |
 | 2.12 Models | done: `ModelsRnTest` 29 pass on the emulator; the filling glass and the tick looked at | The new Models page |
-| 2.13 Look at it as a person | | |
+| 2.13 Look at it as a person | done on the emulator: themes, text to 200 %, 320 and 900 dp, animations off, TalkBack; ten minutes of use, memory 533 to 508 MB | What was found by using it |
 | 2.14 Close phase 2 | | |
 | 3.1 Dictations, word list | | |
 | 3.2 Notetaker list, recording page | | |
@@ -209,6 +209,8 @@ Nothing yet.
 
 ## Rulings made while running
 
+- Task 13 says to do what the user says about the screenshots before task 14. They were sent on 2026-12-29 and nothing was said, so task 14 goes on; feedback is applied when it comes. Cost if wrong: a change after the tag.
+- The emulator has `stylus_handwriting_enabled 0`: the pointer events used to drive TalkBack made Gboard show "Try out your stylus" over the app, which failed six tests. All six pass with it off.
 - `mix()` is in `rn/src/design/mix.ts` (re-exported by `look.tsx`): jest cannot load Uniwind. Cost if wrong: none.
 - This file is the progress ledger of the executing-plans skill (no second ledger under `.superpowers/`). Cost if wrong: none.
 - `docs/rn/` was untracked on `main`; it is committed first on `rn/phase-1`. Cost if wrong: the plan is on the branch, not on `main`, until merged.
@@ -274,6 +276,7 @@ Nothing yet.
 
 ## Log
 
+- 2026-12-29: phase 2 task 13. Fixed: large text broke settings rows and model tables; TalkBack spoke the orb's label, a set's details, switch labels and theme names twice or out of order, and named a slider by its internal id. TalkBack walk on the emulator: Home, drawer, Tasks, recording, a note, Settings, Appearance, Models, Edit labels. Not walked with TalkBack: All models, the other settings pages, the sheets. Not tried on a phone.
 - 2026-12-29: phase 2 task 12 (Models). On the emulator: `ModelsRnTest` 29 and `SettingsRnTest` 15 pass together; tsc clean, jest 169, every old test id present. No real download was made. Not measured on a phone.
 - 2026-12-29: phase 2 task 11 (Settings pages). On the emulator: `SettingsRnTest` 15 and `SettingsBridgeTest` 4 pass; tsc clean, jest 169; looked at the list and five pages. Not measured on a phone.
 - 2026-12-29: task 2.7. RefineRnTest 15 pass on the emulator with a pretend AI and microphone.

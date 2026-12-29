@@ -24,7 +24,7 @@ export default function Bubble({ s }: { s: Settings }) {
           <Note>{S.bubble_notification_hide_note}</Note>
           <Button id="bubble-notification" label={S.bubble_notification_hide} press={() => Shell.system('bubbleChannel')} />
           <Find k="bubble_size">
-            <Range id="bubble-size" value={v.bubbleSizeDp} min={bubbleMin} max={bubbleMax} step={1} end={(x) => set('bubbleSizeDp', x)} label={(dp) => <>
+            <Range id="bubble-size" name={S.bubble_size} value={v.bubbleSizeDp} min={bubbleMin} max={bubbleMax} step={1} end={(x) => set('bubbleSizeDp', x)} label={(dp) => <>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Label>{S.bubble_size}</Label><Label>{fill(S.bubble_size_value, dp)}</Label></View>
               <View style={{ height: bubbleMax, alignItems: 'center', justifyContent: 'center' }}>
                 <View testID="bubble-size-preview" collapsable={false}><NativeOrb style={{ width: dp, height: dp }} mode="idle" tone={null} /></View>

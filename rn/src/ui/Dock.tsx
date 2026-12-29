@@ -48,7 +48,7 @@ export function Dock({ folded, today, shown, onMeetings, onTasks, onNew, onSearc
       </Side>
       <View style={{ width: ORB.home + space.l, alignItems: 'center', gap: 2, paddingBottom: 6 }}>
         {shown ? <OrbSpot key={`${width}x${height}x${fontScale}x${insets.bottom}`} testID="new-voice" size={ORB.home} label={S.new_voice} onPress={start} /> : <View style={{ width: ORB.home, height: ORB.home }} />}
-        <T kind="small" tone="quiet" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>{S.new_voice}</T>
+        <T kind="small" tone="quiet" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3} importantForAccessibility="no">{S.new_voice}</T>
       </View>
       <Side folded={folded} towards={-1}>
         <Item ref={write} id="new-text" icon={Plus} name={S.new_note_text} spoken={S.new_note} onPress={writeNew} />

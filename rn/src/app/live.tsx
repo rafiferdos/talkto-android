@@ -126,7 +126,7 @@ export default function LivePage() {
               <OrbSpot testID={editing ? 'live-resume' : 'live-done'} size={keyboard ? 72 : ORB} label={editing ? S.live_resume : S.live_done_desc}
                 mode={transcribing ? 'thinking' : paused ? 'idle' : 'listening'} tone={tone?.orb ?? null} onPress={recording ? (editing ? resume : stop) : undefined} />
             </View>
-            <T kind="label" style={{ color: PAPER }}>{editing ? S.live_resume : S.live_done}</T>
+            <T kind="label" importantForAccessibility="no" style={{ color: PAPER }}>{editing ? S.live_resume : S.live_done}</T>   {/* the orb says it */}
           </View>
           {round('live-discard', S.live_discard, Trash2, () => setAsking(true))}
         </View>

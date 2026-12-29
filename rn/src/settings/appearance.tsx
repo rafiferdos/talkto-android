@@ -27,7 +27,7 @@ function Tile({ theme, chosen, enabled, pick }: { theme: Theme; chosen: boolean;
         {bar('80%', r.text)}{bar('55%', r.quiet)}
         {chosen && <View style={{ position: 'absolute', top: space.s, right: space.s }}><Check size={16} color={r.text} /></View>}
       </Press>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, paddingTop: space.xs }}><T kind="label">{theme.label}</T><View style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: theme.accent }} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, paddingTop: space.xs }} importantForAccessibility="no-hide-descendants"><T kind="label">{theme.label}</T><View style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: theme.accent }} /></View>
     </View>
   );
 }
@@ -97,8 +97,8 @@ export default function Appearance({ s }: { s: Settings }) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
             {c.palettes.map((p) => <Swatch key={p.id} id={`orb-palette-${p.id}`} name={p.name} colour={p.color} on={s.values.orbPalette === p.id} press={() => SettingsBridge.set('orbPalette', p.id)} />)}
           </View>
-          <Range id="orb-speed" value={s.orb.speed} min={0.5} max={2} step={0.05} end={(v) => SettingsBridge.orb(v, s.orb.glow)} label={(v) => <Label>{fill(S.animation_speed, Math.round(v * 100))}</Label>} />
-          <Range id="orb-glow" value={s.orb.glow} min={0} max={2} step={0.05} end={(v) => SettingsBridge.orb(s.orb.speed, v)} label={(v) => <Label>{fill(S.animation_glow, Math.round(v * 100))}</Label>} />
+          <Range id="orb-speed" name={fill(S.animation_speed, Math.round(s.orb.speed * 100))} value={s.orb.speed} min={0.5} max={2} step={0.05} end={(v) => SettingsBridge.orb(v, s.orb.glow)} label={(v) => <Label>{fill(S.animation_speed, Math.round(v * 100))}</Label>} />
+          <Range id="orb-glow" name={fill(S.animation_glow, Math.round(s.orb.glow * 100))} value={s.orb.glow} min={0} max={2} step={0.05} end={(v) => SettingsBridge.orb(s.orb.speed, v)} label={(v) => <Label>{fill(S.animation_glow, Math.round(v * 100))}</Label>} />
         </Group>
       </Find>
       {over}

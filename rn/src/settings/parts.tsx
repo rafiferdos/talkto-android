@@ -55,8 +55,8 @@ export const Note = ({ id, children }: { id?: string; children: ReactNode }) => 
 export function Toggle({ id, label, note, on, set: change, disabled }: { id: string; label: string; note?: string; on: boolean; set(on: boolean): void; disabled?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 48 }}>
-      <View style={{ flex: 1 }}><T>{label}</T>{!!note && <Note>{note}</Note>}</View>
-      <Switch testID={id} accessibilityLabel={label} isSelected={on} isDisabled={disabled} onSelectedChange={change} />
+      <View style={{ flex: 1 }} importantForAccessibility="no-hide-descendants"><T>{label}</T>{!!note && <Note>{note}</Note>}</View>{/* the switch says both */}
+      <Switch testID={id} accessibilityLabel={label} accessibilityHint={note} isSelected={on} isDisabled={disabled} onSelectedChange={change} />
     </View>
   );
 }
@@ -88,7 +88,7 @@ export function TextBox({ id, label, value, set: change, ...rest }: { id: string
 }
 
 /** A slider that writes when the finger lifts; `label` follows the finger. */
-export function Range({ id, value, min, max, step, label, end }: { id: string; value: number; min: number; max: number; step: number; label(v: number): ReactNode; end(v: number): void }) {
+export function Range({ id, name, value, min, max, step, label, end }: { id: string; name: string; value: number; min: number; max: number; step: number; label(v: number): ReactNode; end(v: number): void }) {
   const [at, setAt] = useState(value);
   useEffect(() => setAt(value), [value]);
   const one = (v: number | number[]) => (Array.isArray(v) ? v[0]! : v);
@@ -96,7 +96,7 @@ export function Range({ id, value, min, max, step, label, end }: { id: string; v
     <View style={{ gap: space.s }}>
       {label(at)}
       <View testID={id} collapsable={false}>
-        <Slider value={at} minValue={min} maxValue={max} step={step} onChange={(v) => setAt(one(v))} onChangeEnd={(v) => end(one(v))} accessibilityLabel={id}>
+        <Slider value={at} minValue={min} maxValue={max} step={step} onChange={(v) => setAt(one(v))} onChangeEnd={(v) => end(one(v))} accessibilityLabel={name}>
           <Slider.Track><Slider.Fill /><Slider.Thumb /></Slider.Track>
         </Slider>
       </View>

@@ -72,18 +72,21 @@ export function SetCard({ r, open, batch, onOpen, onUse }: { r: SetRow; open: bo
         {filling ? <T kind="title">{Math.floor(batch.at * 100)} %</T> : done ? <Tick /> : <T kind="small" tone="quiet">{missing.length ? size(r.mbLeft) : S.set_here}</T>}
       </Press>
       {open && <View style={{ gap: space.m, paddingHorizontal: space.l, paddingBottom: space.l }}>
-        <T>{forWhat}</T>
-        <View style={{ gap: space.xs }}>
-          {(['english', 'bangla', 'writing', 'helper'] as Job[]).map((j) => {
-            const ps = r.parts.filter((p) => p.job === j);
-            return ps.length === 0 ? null : (
-              <View key={j} style={{ flexDirection: big ? 'column' : 'row', gap: big ? 0 : space.m }}>
-                <T kind="small" tone="quiet" style={!big && { width: 76 }}>{jobNames[j]}</T>
-                <T kind="small" style={!big && { flex: 1 }}>{ps.map((p) => p.name).join(', ')}</T>
-                {missing.length > 0 && <T kind="small" tone="quiet">{ps.every((p) => p.installed) ? S.set_here : size(ps.filter((p) => !p.installed).reduce((n, p) => n + p.mb, 0))}</T>}
-              </View>
-            );
-          })}
+        {/* one item of its own, or a screen reader says it before the set's name */}
+        <View accessible style={{ gap: space.m }}>
+          <T>{forWhat}</T>
+          <View style={{ gap: space.xs }}>
+            {(['english', 'bangla', 'writing', 'helper'] as Job[]).map((j) => {
+              const ps = r.parts.filter((p) => p.job === j);
+              return ps.length === 0 ? null : (
+                <View key={j} style={{ flexDirection: big ? 'column' : 'row', gap: big ? 0 : space.m }}>
+                  <T kind="small" tone="quiet" style={!big && { width: 76 }}>{jobNames[j]}</T>
+                  <T kind="small" style={!big && { flex: 1 }}>{ps.map((p) => p.name).join(', ')}</T>
+                  {missing.length > 0 && <T kind="small" tone="quiet">{ps.every((p) => p.installed) ? S.set_here : size(ps.filter((p) => !p.installed).reduce((n, p) => n + p.mb, 0))}</T>}
+                </View>
+              );
+            })}
+          </View>
         </View>
         {r.noWriter && <Note>{S.set_no_writer}</Note>}
         {!!r.error && <T testID={`set-error-${r.id}`} kind="small" tone="danger">{fmt(S.meeting_download_failed, r.error)}</T>}
