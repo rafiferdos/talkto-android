@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.os.bundleOf
+import app.talkto.refine.Heard
+import app.talkto.refine.Refinement
 import app.talkto.model.AnnotatedTranscript
 import app.talkto.model.FileStore
 import app.talkto.model.ModelCatalog
@@ -66,6 +68,11 @@ class EditorModule : Module() {
         AsyncFunction("set") { key: String, what: String, value: String? ->
             vm(key)?.run { when (what) { "colour" -> setColor(value!!); "label" -> toggleLabel(value!!); "pin" -> togglePin(); "archive" -> toggleArchive(); "kind" -> toggleKind(); "removeImage" -> removeImage(value!!); else -> error(what) } }; Unit
         }.runOnQueue(Queues.MAIN)
+        /** What the Refine sheet gave, or what was there before it (`undo`). */
+        AsyncFunction("apply") { key: String, text: String?, title: String? -> vm(key)?.applyRefinement(Refinement(text = text, title = title)); Unit }.runOnQueue(Queues.MAIN)
+        AsyncFunction("undoRefine") { key: String -> vm(key)?.applyRefinement(Refinement(undo = true)); Unit }.runOnQueue(Queues.MAIN)
+        AsyncFunction("applyModel") { key: String, model: String, text: String, enrich: String -> vm(key)?.applyModel(model, Heard(text, enrich, text)); Unit }.runOnQueue(Queues.MAIN)
+        AsyncFunction("undoModel") { key: String -> vm(key)?.undoModel(); Unit }.runOnQueue(Queues.MAIN)
         AsyncFunction("addImage") { key: String ->
             val vm = vm(key) ?: return@AsyncFunction
             val registry = (appContext.currentActivity as ComponentActivity).activityResultRegistry

@@ -1,21 +1,25 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ImageIcon, Mic, Palette as PaletteIcon, Tag, Type, X } from 'lucide-react-native';
+import { ImageIcon, Mic, Palette as PaletteIcon, Sparkles, Tag, Type, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Image, Keyboard, ScrollView, TextInput, View } from 'react-native';
+import { BackHandler, Image, Keyboard, ScrollView, TextInput, ToastAndroid, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { askVoice } from '../../ask';
 import { editor, forget, lastNote, NoteBody, type Format, type Note, type NoteBodyRef } from '../../bridge/editor';
+import { Refine } from '../../bridge/refine';
 import { Voice } from '../../bridge/voice';
 import { useLook } from '../../design/look';
 import { radius, space, type as fonts } from '../../design/tokens';
-import { BAR, Head, Menu } from '../../editor/Head';
+import { open, routes } from '../../nav';
+import { BAR, Head, Menu, type Do } from '../../editor/Head';
 import { Checklist } from '../../editor/Checklist';
 import { FormatBar, PLAIN } from '../../editor/FormatBar';
 import { useOwnText } from '../../editor/own';
 import { Picker } from '../../editor/Pickers';
+import { HeardAgain, ModelSheet } from '../../editor/ModelSheet';
 import { Lens, Player } from '../../editor/Voice';
+import { RefineSheet } from '../../refine/RefineSheet';
 import { S } from '../../strings';
 import { HeroPage, useHeroDrag } from '../../ui/Hero';
 import { Press } from '../../ui/Press';
@@ -57,6 +61,7 @@ function Editor({ k, note, close, fresh }: { k: string; note: Note; close(): voi
   const [hasLens, setHasLens] = useState(false); const [chosen, setChosen] = useState(true);
   const [panel, setPanel] = useState<'menu' | 'colour' | 'labels' | null>(null);
   const [formatting, setFormatting] = useState(false);
+  const [sheet, setSheet] = useState<'refine' | 'model' | null>(null);
   const [keyboard, setKeyboard] = useState(0);
   const [head, setHead] = useState(0); const [foot, setFoot] = useState(64);
   const y = useSharedValue(0), titleAt = useSharedValue(48);
@@ -76,14 +81,19 @@ function Editor({ k, note, close, fresh }: { k: string; note: Note; close(): voi
     return () => b.remove();
   }, [panel]));
 
-  const on = (what: 'back' | 'pin' | 'archive' | 'menu' | 'kind' | 'copy' | 'trash') => {
+  const on = (what: Do) => {
     if (what === 'back') close();
     else if (what === 'menu') { Keyboard.dismiss(); setPanel('menu'); }
     else if (what === 'copy') void editor.copy(k, lens);
     else if (what === 'trash') void editor.trash(k).then(close);
+    else if (what === 'tasks') void makeTasks();
     else void editor.set(k, what);
   };
   const format = (what: Format, value?: string | number | null) => void body.current?.format(what, value == null ? null : String(value));
+  const makeTasks = async () => {
+    const words = text ? note.body : note.items.map((i) => i.text).join('\n');
+    if (await Refine.makeTasks(words)) open(routes.tasks()); else ToastAndroid.show(S.editor_make_tasks_none, ToastAndroid.SHORT);
+  };
   const speak = async () => { Keyboard.dismiss(); await editor.flush(k); if (await askVoice()) Voice.start(note.id); };
   const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: -y.value }] }));
 
@@ -95,7 +105,7 @@ function Editor({ k, note, close, fresh }: { k: string; note: Note; close(): voi
     {note.audio && <View style={{ marginTop: space.m }}><Player path={note.audio} /></View>}
     {note.accent && <T kind="small" tone="quiet" style={{ marginTop: space.xs }}>{`accent · ${note.accent}`}</T>}
     {(note.audio !== null || hasLens) && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xs }}>
-      {note.audio !== null ? <View testID="editor-model-chip" collapsable={false} style={{ minHeight: 48, justifyContent: 'center' }}><View style={{ height: 32, justifyContent: 'center', paddingHorizontal: space.m, borderRadius: radius.full, borderWidth: 1, borderColor: colors.line }}><T kind="small" numberOfLines={1}>{note.model?.name || S.editor_model_unknown}</T></View></View> : <View />}
+      {note.audio !== null ? <Press testID="editor-model-chip" disabled={note.recording} onPress={() => { Keyboard.dismiss(); setSheet('model'); }}><View style={{ height: 32, justifyContent: 'center', paddingHorizontal: space.m, borderRadius: radius.full, borderWidth: 1, borderColor: colors.line }}><T kind="small" numberOfLines={1}>{note.model?.name || S.editor_model_unknown}</T></View></Press> : <View />}
       {hasLens && <Lens on={lens} toggle={() => setChosen(!chosen)} />}
     </View>}
     {note.labels.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
@@ -126,10 +136,14 @@ function Editor({ k, note, close, fresh }: { k: string; note: Note; close(): voi
           {tool('editor-colour', S.action_colour, PaletteIcon, () => { Keyboard.dismiss(); setPanel('colour'); })}
           {text && tool('editor-format', S.fmt_open, Type, () => setFormatting(!formatting), formatting)}
           {note.id !== 0 && tool('editor-voice', S.editor_continue_voice, Mic, () => void speak(), false, note.recording)}
+          {tool('editor-refine', S.refine_open, Sparkles, () => { Keyboard.dismiss(); setSheet('refine'); }, false, note.recording)}
           {tool('editor-picture', S.editor_add_image, ImageIcon, () => void editor.addImage(k), false, note.recording)}
           {tool('editor-labels', S.editor_labels, Tag, () => { Keyboard.dismiss(); setPanel('labels'); })}
         </View>
       </View>
+      <HeardAgain k={k} note={note} bottom={foot + insets.bottom + space.s} />
+      {sheet === 'refine' && <RefineSheet k={k} note={note} close={() => setSheet((s) => (s === 'refine' ? null : s))} hear={() => setSheet('model')} />}
+      {sheet === 'model' && note.audio !== null && <ModelSheet k={k} note={note} close={() => setSheet(null)} />}
       {panel === 'menu' && <Menu note={note} top={insets.top + BAR} on={on} close={() => setPanel(null)} />}
       {(panel === 'colour' || panel === 'labels') && <Picker which={panel} k={k} note={note} bottom={foot + insets.bottom} close={() => setPanel(null)} />}
     </View>

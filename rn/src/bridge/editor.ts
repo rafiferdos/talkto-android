@@ -18,6 +18,10 @@ declare class EditorNative extends NativeModule<{ note(e: { key: string; note: N
   words(key: string, body: string, html: string): Promise<void>;
   item(key: string, what: 'text' | 'toggle' | 'after' | 'remove' | 'focused' | 'move', row: number, text?: string): Promise<void>;
   set(key: string, what: 'colour' | 'label' | 'pin' | 'archive' | 'kind' | 'removeImage', value?: string): Promise<void>;
+  apply(key: string, text: string | null, title: string | null): Promise<void>;
+  undoRefine(key: string): Promise<void>;
+  applyModel(key: string, model: string, text: string, enrich: string): Promise<void>;
+  undoModel(key: string): Promise<void>;
   addImage(key: string): Promise<void>;
   copy(key: string, lens: boolean): Promise<void>;
   flush(key: string): Promise<{ trashedEmpty: boolean }>;

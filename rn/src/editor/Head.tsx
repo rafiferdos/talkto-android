@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, Copy, EllipsisVertical, ListChecks, Pin, PinOff, Trash2, Type } from 'lucide-react-native';
+import { Archive, ArchiveRestore, ArrowLeft, Copy, EllipsisVertical, ListChecks, ListTodo, Pin, PinOff, Trash2, Type } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import type { Note } from '../bridge/editor';
@@ -9,7 +9,7 @@ import { Press } from '../ui/Press';
 import { T } from '../ui/T';
 
 export const BAR = 56;
-type Do = 'back' | 'pin' | 'archive' | 'menu' | 'kind' | 'copy' | 'trash';
+export type Do = 'back' | 'pin' | 'archive' | 'menu' | 'kind' | 'copy' | 'trash' | 'tasks';
 
 export function Head({ note, y, titleAt, on }: { note: Note; y: SharedValue<number>; titleAt: SharedValue<number>; on(what: Do): void }) {
   const { colors } = useLook();
@@ -38,6 +38,7 @@ export function Menu({ note, top, on, close }: { note: Note; top: number; on(wha
       <View style={{ position: 'absolute', top, right: space.s, minWidth: 220, borderRadius: radius.field, backgroundColor: colors.raised, paddingVertical: space.s, elevation: 8 }}>
         {row('editor-to-list', note.kind === 'Text' ? S.editor_to_list : S.editor_to_text, note.kind === 'Text' ? ListChecks : Type, 'kind')}
         {row('editor-copy', S.editor_copy, Copy, 'copy')}
+        {row('editor-make-tasks', S.editor_make_tasks, ListTodo, 'tasks')}
         {row('editor-delete', S.action_trash, Trash2, 'trash')}
       </View>
     </Pressable>

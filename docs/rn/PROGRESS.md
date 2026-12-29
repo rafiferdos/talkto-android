@@ -2,7 +2,7 @@
 
 Read this first in every new session. Whoever works on a phase keeps it true: after each task, one line.
 
-**Now:** phase 2 running, next task 2.7. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
+**Now:** phase 2 running, next task 2.8. Phase 1 closed on 2026-12-29 with three items failed (see its report below).
 
 | Phase | Branch | State | Tag |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Read this first in every new session. Whoever works on a phase keeps it true: af
 | 2.4 Search | done on the emulator | Search on the new Home |
 | 2.5 NoteBody and the editor bridge | done on the emulator | The note's words and their bridge |
 | 2.6 The editor | done on the emulator | The new editor page |
-| 2.7 Refine, hear again, labels | | |
+| 2.7 Refine, hear again, labels | done on the emulator, pretend AI and microphone; a real model on a phone not measured | Refine, hear again and labels on the new pages |
 | 2.8 The tasks bridge | | |
 | 2.9 The Tasks page | | |
 | 2.10 The settings bridge | | |
@@ -146,6 +146,23 @@ New: `one_letter_then_back_is_saved`, `one_letter_is_on_disk_within_a_second_wit
 
 `tags.mjs ui/editor`: missing are Refine, make tasks and the model sheet (task 2.7); `format-*` and `editor-body` exist (built from a variable, or set by the native view); `editor-tone-layer` has no view any more (the native view paints the tone).
 
+### Refine, hear again, labels (phase 2, task 7)
+
+To `RefineRnTest` (15). The old Compose classes stay until the old screens go.
+
+| Old case | New test |
+|---|---|
+| `RefineSheetTest`: quick action and diff; discard and try again; failed run; checklist offers only the title | `a_quick_action_shows_what_changed_apply_saves_it_and_undo_puts_it_back`, `discard_leaves_the_note_alone_and_try_again_asks_the_model_again`, `a_failed_run_says_so_and_keeps_the_note`, `a_checklist_offers_only_the_title` |
+| style created, used, deleted; edited | `a_style_can_be_created_used_edited_and_deleted` |
+| moved by accessibility actions and by dragging | `a_style_is_dragged_to_another_place_by_its_handle` (UiAutomator cannot call a custom action; not tested) |
+| without an AI model; make tasks; translation; free prompt and mic | `without_an_ai_model...`, `make_tasks_reads_the_words_and_opens_the_tasks_page`, `a_translation_asks_for_room_to_write_bangla`, `the_free_prompt_runs_what_you_say` |
+| hear again link; model sheet cases of `EditorToneLensTest` | `hearing_again_with_another_model_replaces_the_text_and_undo_puts_it_back` |
+| `FlowAuditTest` Refine case | `refine_keeps_the_tone_tags_and_the_lens_finds_them_on_the_new_words`, and the undo in the first test |
+| `LabelsTest`: create and duplicate, rename, delete | `a_label_can_be_created...`, `a_label_is_renamed...`, `deleting_a_label_asks_first...` |
+| `LabelsTest`: the three drawer cases | Home's drawer, not this page; they stay |
+
+The diff's underline and strike-through are not asserted on screen (UiAutomator sees text only); seen in a screenshot.
+
 ## Phase 1 report (2026-12-29)
 
 | | Result |
@@ -239,8 +256,13 @@ Nothing yet.
 - Task 2.6: in the recording test the emulator sometimes gives the first Back to a keyboard that is gone (run after other tests only). Walked by hand in the same window: after a recording one Back closes the page, or first closes the keyboard if it is up. The test presses twice. Cost if wrong: a real double Back after recording would go unnoticed.
 - Task 2.6: `OldPagesRnTest.typing_in_an_old_note...` is deleted: there is no old note page now.
 
+- Task 7: the style menu opens in the sheet under its row (Edit, Delete) and not as a popup. Cost if wrong: looks only.
+- Task 7: bridge shapes differ from the plan: `saveStyle`/`deleteStyle`/`moveStyle` instead of `saveStyles`, `heard()` gives the words or the error, `makeTasks` says yes or no, `apply` takes text and title; `suggested()` left out because the old sheet never used it. Cost if wrong: none for the pages.
+- Task 7: "Make tasks" from the sheet or the menu opens the old Tasks page until task 9.
+
 ## Log
 
+- 2026-12-29: task 2.7. RefineRnTest 15 pass on the emulator with a pretend AI and microphone.
 - 2026-12-29: task 2.6. EditorRnTest 21 and the other new-page classes pass; `tsc` and jest 169 pass.
 - 2026-12-29: task 2.5. NoteBodyTest 4 and FormatBarTest pass.
 - 2026-12-29: task 2.4. SearchRnTest 9, HomeRnTest 34 and the other page tests pass.

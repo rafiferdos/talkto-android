@@ -334,11 +334,11 @@ class NoteBodyView(context: Context, appContext: AppContext) : ComposePart(conte
 
 **Interfaces:** `Refine.ready(): boolean`, `run(action, text)`, `custom(instruction, text)`, `title(text)` each give `{ text: string, error: string | null, parts: { text: string, kind: 'Same' | 'Insert' | 'Delete' }[] }` (`WordDiff.diff` in Kotlin); `listen(): boolean`, `heard(): Promise<string>`, `cancelListening()`; `styles()`, `saveStyles(list)`; `models(language)`, `suggested()`, `hearAgain(audio, model, language)`; `makeTasks(text): Promise<number>`. Apply and Undo go through `Editor` (`apply(key, refinement)`, `undoRefine(key)`, `applyModel(key, model, heard)`, `undoModel(key)`), which call the view model's `applyRefinement`, `applyModel` and `undoModel`.
 
-- [ ] **Step 1:** the sheet (HeroUI bottom sheet) with every row, id and rule of `RefineSheet.kt` and `RefineStyleList.kt`: `refine-prompt`, `refine-mic`, `refine-run`, `refine-action-<name>`, `refine-style-*`, `refine-diff`, `refine-apply|retry|discard|undo`, `refine-not-ready`, `refine-error`. A diff uses neutral fill and underline for new words and strike-through for old ones, never the accent.
-- [ ] **Step 2:** `ModelSheet` (`model-row-<id>`, `model-preview`, `model-apply`, `model-error`), with "can't hear Bangla" greyed out as today.
-- [ ] **Step 3:** labels page (`label-create`, `label-<name>`, `label-draft`, `label-rename`, clash message). `Ported`: `"labels"`.
-- [ ] **Step 4: tests:** every case of `RefineSheetTest`, `LabelsTest` and the model sheet cases of `EditorToneLensTest`; `RefineTest` and `BanglaCleanupServiceTest` do not touch a page and stay.
-- [ ] **Step 5:** `node rn/scripts/tags.mjs refine` finds nothing missing (or `PROGRESS.md` says why); then commit: "Refine, hear again and labels on the new pages".
+- [x] **Step 1:** the sheet (HeroUI bottom sheet) with every row, id and rule of `RefineSheet.kt` and `RefineStyleList.kt`: `refine-prompt`, `refine-mic`, `refine-run`, `refine-action-<name>`, `refine-style-*`, `refine-diff`, `refine-apply|retry|discard|undo`, `refine-not-ready`, `refine-error`. A diff uses neutral fill and underline for new words and strike-through for old ones, never the accent.
+- [x] **Step 2:** `ModelSheet` (`model-row-<id>`, `model-preview`, `model-apply`, `model-error`), with "can't hear Bangla" greyed out as today.
+- [x] **Step 3:** labels page (`label-create`, `label-<name>`, `label-draft`, `label-rename`, clash message). `Ported`: `"labels"`.
+- [x] **Step 4: tests:** every case of `RefineSheetTest`, `LabelsTest` and the model sheet cases of `EditorToneLensTest`; `RefineTest` and `BanglaCleanupServiceTest` do not touch a page and stay.
+- [x] **Step 5:** `node rn/scripts/tags.mjs refine` finds nothing missing (or `PROGRESS.md` says why); then commit: "Refine, hear again and labels on the new pages".
 
 ---
 
