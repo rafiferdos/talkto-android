@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import type { Meter, Row } from '../bridge/models';
 import { useLook } from '../design/look';
 import { radius, space } from '../design/tokens';
@@ -6,10 +6,10 @@ import { S } from '../strings';
 import { T } from '../ui/T';
 
 function One({ label, meter, id }: { label: string; meter: Meter; id: string }) {
-  const { colors } = useLook();
+  const { colors } = useLook(); const { fontScale } = useWindowDimensions();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-      <T kind="small" tone="quiet" style={{ width: 38 }}>{label}</T>
+      <T kind="small" tone="quiet" style={{ width: 38 * fontScale }}>{label}</T>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ height: 4, borderRadius: radius.full, backgroundColor: colors.line }}>{meter.fill !== null && <View style={{ height: 4, width: `${meter.fill * 100}%`, borderRadius: radius.full, backgroundColor: colors.text }} />}</View>
         <T testID={id} kind="small" tone="quiet">{meter.text}</T>

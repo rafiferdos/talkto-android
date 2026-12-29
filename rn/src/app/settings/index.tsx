@@ -25,7 +25,7 @@ function List() {
   const row = (cat: Cat, title: string, line: string | undefined, id: string, press: () => void) => {
     const Icon = cats.find((c) => c[0] === cat)![2];
     return (
-      <Press key={id} testID={id} onPress={press} style={{ flexDirection: 'row', gap: space.l, minHeight: 68, paddingHorizontal: space.xl, borderBottomWidth: 1, borderColor: colors.line }}>
+      <Press key={id} testID={id} onPress={press} style={{ flexDirection: 'row', gap: space.l, minHeight: 68, paddingVertical: space.s, paddingHorizontal: space.xl, borderBottomWidth: 1, borderColor: colors.line }}>
         <Icon size={22} color={colors.quiet} />
         <View style={{ flex: 1 }}><T kind="cardTitle">{title}</T>{line !== undefined && <T kind="small" tone="quiet" numberOfLines={1}>{line}</T>}</View>
         <ChevronRight size={20} color={colors.quiet} />

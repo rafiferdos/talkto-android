@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import type { Row } from '../bridge/models';
 import { space } from '../design/tokens';
 import { Sheet } from '../refine/Sheet';
@@ -10,8 +10,9 @@ import { fmt } from './Download';
 const one = (n: number) => n.toFixed(1);
 
 export function Details({ r, remove, close }: { r: Row; remove(): void; close(): void }) {
+  const { fontScale } = useWindowDimensions();
   const line = (label: string, value: string, id: string) => (
-    <View style={{ flexDirection: 'row', gap: space.m }}><T kind="small" tone="quiet" style={{ width: 96 }}>{label}</T><T testID={id} style={{ flex: 1 }}>{value}</T></View>
+    <View style={{ flexDirection: 'row', gap: space.m }}><T kind="small" tone="quiet" style={{ width: 96 * fontScale }}>{label}</T><T testID={id} style={{ flex: 1 }}>{value}</T></View>
   );
   return (
     <Sheet id={`model-details-${r.id}`} title={r.name} close={close}>

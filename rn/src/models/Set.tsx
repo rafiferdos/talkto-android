@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import type { Batch, Job, SetRow } from '../bridge/models';
@@ -53,6 +53,7 @@ export function SetCard({ r, open, batch, onOpen, onUse }: { r: SetRow; open: bo
   const { colors } = useLook();
   const [name, forWhat] = names[r.id] ?? [r.id, ''];
   const missing = r.parts.filter((p) => !p.installed);
+  const big = useWindowDimensions().fontScale > 1.15;   // large text: the job's name stands above, or words break mid-letter
   const filling = !!batch && r.inUse && missing.length > 0;
   const [filled, setFilled] = useState(false);
   useEffect(() => { if (filling) setFilled(true); }, [filling]);
@@ -76,9 +77,9 @@ export function SetCard({ r, open, batch, onOpen, onUse }: { r: SetRow; open: bo
           {(['english', 'bangla', 'writing', 'helper'] as Job[]).map((j) => {
             const ps = r.parts.filter((p) => p.job === j);
             return ps.length === 0 ? null : (
-              <View key={j} style={{ flexDirection: 'row', gap: space.m }}>
-                <T kind="small" tone="quiet" style={{ width: 76 }}>{jobNames[j]}</T>
-                <T kind="small" style={{ flex: 1 }}>{ps.map((p) => p.name).join(', ')}</T>
+              <View key={j} style={{ flexDirection: big ? 'column' : 'row', gap: big ? 0 : space.m }}>
+                <T kind="small" tone="quiet" style={!big && { width: 76 }}>{jobNames[j]}</T>
+                <T kind="small" style={!big && { flex: 1 }}>{ps.map((p) => p.name).join(', ')}</T>
                 {missing.length > 0 && <T kind="small" tone="quiet">{ps.every((p) => p.installed) ? S.set_here : size(ps.filter((p) => !p.installed).reduce((n, p) => n + p.mb, 0))}</T>}
               </View>
             );
