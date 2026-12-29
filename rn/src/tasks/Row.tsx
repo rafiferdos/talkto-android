@@ -42,7 +42,8 @@ export const Row = memo(function Row({ task, flash, on, swipe = true }: { task: 
 
   const far = width * 0.55;
   const swiped = (dx: number) => {
-    if (dx > NEAR && !task.done) { buzz('light'); on.tick(task.id, true); }
+    // the same held tick as the check, so a tap and a swipe can never write twice
+    if (dx > NEAR && !task.done) { if (!ticking) check(); }
     else if (dx < -far) { buzz('medium'); on.remove(task.id); }
     else if (dx < -NEAR) on.when(task.id);
   };

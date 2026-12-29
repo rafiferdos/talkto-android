@@ -336,3 +336,4 @@ Every case of `TasksScreenTest` is in `TasksRnTest`, and every case of `TasksPar
 
 New: `ticking_twice_fast_is_one_change`, `swiping_left_a_little_asks_when_and_the_day_changes`, `a_dragged_task_lands_where_it_was_dropped_and_stays_there_after_a_restart`.
 - 2026-12-29: phase 2 closed. 1.1.4 to p2 and p1 to p2 upgrades pass on the emulator; numbers measured; no phone was reachable.
+- 2026-12-29: self-review of the branch (no second reviewer). Fixed: a swipe right just after a tick wrote twice, moving a repeating task two steps (`a_swipe_right_just_after_a_tick_is_one_change` failed, then `TasksRnTest` and `TasksParityRnTest` 38 / 0). The APK sizes, numbers and upgrade runs above were taken before this one-line change.

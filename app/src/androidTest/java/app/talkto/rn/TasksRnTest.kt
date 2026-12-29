@@ -239,6 +239,18 @@ class TasksRnTest : TasksBase() {
         assertEquals(day(1), every().single().dueAt)
     }
 
+    @Test fun a_swipe_right_just_after_a_tick_is_one_change() {
+        val t = seed("Water the plants") { copy(dueAt = day(0), repeat = "daily") }
+        page()
+        val check = rn.see("task-check-${t.id}").visibleCenter
+        val w = rn.device.displayWidth
+        rn.device.click(check.x, check.y)
+        rn.device.swipe((w * 0.2).toInt(), check.y, (w * 0.8).toInt(), check.y, 10)
+        until("moved on") { every().single().dueAt != day(0) }
+        Thread.sleep(1_500)
+        assertEquals("one tick, however it was given", day(1), every().single().dueAt)
+    }
+
     @Test fun swiping_right_finishes_and_undo_brings_it_back() {
         val t = seed("Pay rent")
         page()
